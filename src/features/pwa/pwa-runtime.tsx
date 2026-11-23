@@ -9,7 +9,7 @@ import { useSession } from "@/lib/auth/use-session";
 import {
   INSTALL_DISMISSED_KEY, VISITS_KEY, isIosSafari, parseCount, parseStamp, shouldOfferInstall,
 } from "@/lib/pwa/install";
-import { applyUpdate, purgePrivateCaches, registerServiceWorker } from "@/lib/pwa/register";
+import { notifyRouteChange, purgePrivateCaches, registerServiceWorker } from "@/lib/pwa/register";
 import { setPwaState, useOnline, usePwaState } from "@/lib/pwa/store";
 
 /** The browser's install event (not in lib.dom). */
@@ -22,14 +22,14 @@ const write = (key: string, value: string) => { try { window.localStorage.setIte
  * Everything the installable app adds to the page, mounted once in the root layout:
  *  - registers the service worker (production only),
  *  - a strip when offline / showing saved data (never claims data is current),
- *  - "new version available — refresh",
+ *  - applies new deployments silently (no banner, see `lib/pwa/update.ts`),
  *  - a dismissible install card (Android/desktop) or "Add to Home Screen" hint (iPhone Safari),
  *  - purges the saved pages and catalog answers when the session ends.
  */
 export function PwaRuntime() {
   const t = useT();
   const online = useOnline();
-  const { updateReady, savedData } = usePwaState();
+  const { savedData } = usePwaState();
   const session = useSession();
 
   useEffect(() => { void registerServiceWorker(); }, []);
@@ -47,8 +47,6 @@ export function PwaRuntime() {
     else if (session.status === "signed_out" && wasSignedIn.current) { wasSignedIn.current = false; void purgePrivateCaches(); }
   }, [session.status]);
 
-  const [laterUpdate, setLaterUpdate] = useState(false);
-  const showUpdate = updateReady && !laterUpdate;
   const offline = !online;
 
   return (
@@ -63,16 +61,21 @@ export function PwaRuntime() {
         </div>
       )}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[65] flex flex-col items-center gap-2 p-3 sm:items-start sm:p-5">
-        {showUpdate && (
-          <Card testId="update-card" title={t("pwa.updateTitle")} text={t("pwa.updateText")}>
-            <Button size="sm" onClick={applyUpdate}>{t("pwa.updateNow")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setLaterUpdate(true)}>{t("pwa.later")}</Button>
-          </Card>
-        )}
-        <Suspense fallback={null}><InstallGuidance /></Suspense>
+        <Suspense fallback={null}><InstallGuidance /><UpdateOnRouteChange /></Suspense>
       </div>
     </>
   );
+}
+
+/** A page change is a safe moment to apply a waiting deployment (the page that was being edited is already gone). Renders nothing. */
+function UpdateOnRouteChange() {
+  const pathname = usePathname();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    notifyRouteChange();
+  }, [pathname]);
+  return null;
 }
 
 function Card({ title, text, children, testId, onClose }: { title: string; text: string; children: ReactNode; testId: string; onClose?: () => void }) {

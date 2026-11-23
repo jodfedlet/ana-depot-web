@@ -9,6 +9,7 @@ const OWNER = [...MANAGER, "SETTINGS_MANAGE", "TEAM_MANAGE"];
 describe("administration page access by role", () => {
   it.each([
     ["/admin", true, true, true],
+    ["/admin/dashboard", true, true, true],
     ["/admin/reservations", true, true, true],
     ["/admin/reservations/ANA-ABC123", true, true, true],
     ["/admin/inventory", true, true, true],

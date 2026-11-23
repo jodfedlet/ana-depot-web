@@ -1,3 +1,4 @@
+import { holdUpdates } from "@/lib/pwa/busy";
 import { ApiError } from "../http";
 import { attemptKey, endAttempt } from "../idempotency";
 import { completeImageUpload, requestImageUpload } from "./endpoints";
@@ -15,7 +16,9 @@ export type PutFn = (ticket: UploadTicket, file: Blob, onProgress: (fraction: nu
 /** Direct upload with real progress (XMLHttpRequest: fetch cannot report upload progress). */
 export const putWithXhr: PutFn = (ticket, file, onProgress, signal) =>
   new Promise<void>((resolve, reject) => {
+    const release = holdUpdates("upload"); // an upload in progress is never interrupted by a silent update (lib/pwa/busy.ts)
     const xhr = new XMLHttpRequest();
+    xhr.addEventListener("loadend", release);
     xhr.open(ticket.upload.method || "PUT", ticket.upload.url);
     for (const [k, v] of Object.entries(ticket.upload.headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };

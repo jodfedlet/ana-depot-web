@@ -23,7 +23,7 @@ var name = function (kind) { return P.cacheName(VERSION, kind); };
 var PRECACHE_PAGES = P.LOCALES.flatMap(function (l) { return ["/" + l, "/" + l + "/cart"]; });
 
 self.addEventListener("install", function (event) {
-  // No skipWaiting here: a new version waits until the page offers "refresh" (SKIP_WAITING message) or every tab is closed.
+  // No skipWaiting here: a new version waits until a page says it is a safe moment (SKIP_WAITING message from lib/pwa/update.ts, never while the person is busy) or every tab is closed.
   event.waitUntil(precache());
 });
 

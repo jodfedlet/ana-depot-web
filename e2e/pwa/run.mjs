@@ -279,15 +279,16 @@ if (process.env.PWA_REBUILD_CMD && process.env.PWA_EXPECT_NEXT) {
   check("the new worker installs and WAITS (the open tab is not swapped under the user)", wait.waiting, JSON.stringify(wait));
   const mid = Object.keys(await cacheDump(up));
   check("while waiting, the old version's caches are still used", mid.some((n) => n.startsWith(`ana-${ENV_VERSION}-`)) && mid.some((n) => n.startsWith(`ana-${next}-`)), mid.join(","));
-  check("the page offers 'new version available — refresh'", await up.getByTestId("update-card").isVisible({ timeout: 8000 }).catch(() => false));
-  await shot(up, "pwa-update-card-desktop");
-  await up.getByRole("button", { name: "Actualiser" }).click();
+  check("nothing is announced: no update card, no banner, no button", !(await up.getByTestId("update-card").count()) && !/Nouvelle version|Actualiser/.test(await up.locator("body").innerText()));
+  // applied silently at the next safe moment: a client-side page change with nothing in progress (silent update, see ./update.mjs for every busy/blocked case)
+  await up.locator('a[href="/fr/cart"]').first().click();
+  await up.waitForURL("**/fr/cart", { timeout: 10000 });
   await up.waitForLoadState("load"); await sleep(3500); await settle(up, 1500);
   const after = Object.keys(await cacheDump(up));
-  check("after refreshing, only the new version's caches remain (old ones deleted)", after.length > 0 && after.every((n) => n.startsWith(`ana-${next}-`)), after.join(","));
+  check("after the silent update, only the new version's caches remain (old ones deleted)", after.length > 0 && after.every((n) => n.startsWith(`ana-${next}-`)), after.join(","));
   const swNow = await up.evaluate(async () => (await (await fetch("/sw.js", { cache: "no-store" })).text()).match(/"version":"[^"]+"/)?.[0]);
   check("/sw.js now reports the new version and the tab is controlled by it", swNow === `"version":"${next}"` && await controlled(up), swNow);
-  check("the update card is gone after refreshing", !(await up.getByTestId("update-card").isVisible().catch(() => false)));
+  check("no update card after the update either", !(await up.getByTestId("update-card").count()));
   await uc.close();
 } else {
   console.log("SKIP  update flow (set PWA_REBUILD_CMD and PWA_EXPECT_NEXT)");

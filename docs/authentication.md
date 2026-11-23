@@ -151,6 +151,11 @@ A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) 
 | Backend unreachable / malformed answer | "Cannot verify your permissions": **denied** |
 | Signed in, `staff: true` | admin shell renders |
 
+**Entry point.** `/admin` (also reached from the bare, language-less URL through the proxy) is the one place to start: it sits behind this gate and, for a verified team member, redirects to `/{locale}/admin/dashboard`.
+After signing in through `/auth/login?next=/admin` the same gate runs again, so an administrator lands on the dashboard and a customer gets "Access denied". There is no separate admin sign-in, no admin sign-up and no second account:
+an administrator is an ordinary Supabase account that also has a `staff_members` row in the backend. The first administrator is provisioned through the backend (`ANA_BOOTSTRAP_ADMIN_SUBJECT`, then invitation codes): see `../ana-depot-api/docs/auth.md`.
+Browser check: `npm run e2e:admin-entry` (stub stack; what the backend refuses per endpoint and role is proven by the API's `AdminAccessMatrixIntegrationTest`).
+
 Caveat: layouts do not re-run on client-side navigations. The real protection for data is the backend, which
 authorizes every `/api/v1/admin/**` request from the bearer token; the gate decides what the first render shows. Hiding links is never the mechanism.
 

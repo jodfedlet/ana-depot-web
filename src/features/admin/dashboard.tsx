@@ -31,7 +31,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   const lt = useLText();
   const fmt = useFormat();
   const money = useMoneyText();
-  const url = useUrlState("/admin");
+  const url = useUrlState("/admin/dashboard");
   const from = url.get("from"), to = url.get("to");
   const range = { from: from || undefined, to: to || undefined };
 

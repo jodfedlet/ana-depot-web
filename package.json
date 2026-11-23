@@ -23,6 +23,7 @@
     "e2e:auth-flows": "node e2e/real-supabase/auth-flows.mjs",
     "e2e:oauth": "node e2e/real-supabase/oauth-flows.mjs",
     "e2e:stub": "node e2e/stub-supabase/run.mjs",
+    "e2e:admin-entry": "node e2e/stub-supabase/admin-entry.mjs",
     "e2e:unavailable": "node e2e/unavailable/run.mjs",
     "e2e:storefront": "node e2e/storefront/run.mjs",
     "e2e:admin": "node e2e/admin/run.mjs",
@@ -36,6 +37,7 @@
     "e2e:stripe": "node e2e/storefront/stripe.mjs",
     "e2e:stripe-real": "node e2e/storefront/stripe-real.mjs",
     "e2e:pwa": "node e2e/pwa/run.mjs",
+    "e2e:pwa-update": "node e2e/pwa/update.mjs",
     "cf:smoke": "node scripts/cf-smoke.mjs",
     "cf:soak": "node scripts/cf-soak.mjs",
     "cf:browser-smoke": "node scripts/cf-browser-smoke.mjs"

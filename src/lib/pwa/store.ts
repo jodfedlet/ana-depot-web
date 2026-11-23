@@ -1,18 +1,17 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * What the page knows about the service worker and the network, as a tiny external store (no context, no effects needed to read it).
- *  - `updateReady`: a newer worker is installed and waiting; the UI offers "refresh".
+ * What the page knows about the network and saved copies, as a tiny external store (no context, no effects needed to read it).
  *  - `savedData`: the worker answered from its saved copy because the network failed (so what is shown may be old).
  */
-export interface PwaState { updateReady: boolean; savedData: boolean }
+export interface PwaState { savedData: boolean }
 
-let state: PwaState = { updateReady: false, savedData: false };
+let state: PwaState = { savedData: false };
 const listeners = new Set<() => void>();
 export const getPwaState = () => state;
 export function setPwaState(patch: Partial<PwaState>) {
   const next = { ...state, ...patch };
-  if (next.updateReady === state.updateReady && next.savedData === state.savedData) return;
+  if (next.savedData === state.savedData) return;
   state = next;
   listeners.forEach((l) => l());
 }

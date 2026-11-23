@@ -15,6 +15,7 @@ import { type AdminSignals, useAdminSignals } from "@/lib/api/admin/signals";
 import { cn } from "@/lib/cn";
 import { useSession } from "@/lib/auth/use-session";
 import { useAdminSession } from "./admin-identity";
+import { holdUpdates } from "@/lib/pwa/busy";
 import { canOpenAdminPage } from "@/lib/admin/access";
 import { EmptyState } from "@/components/ui/states";
 import { ShieldAlert } from "lucide-react";
@@ -33,7 +34,8 @@ export function useUnsavedChanges(dirty: boolean) {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", handler);
-    return () => { window.removeEventListener("beforeunload", handler); };
+    const release = holdUpdates("unsaved-changes"); // a new deployment is never applied over unsaved work (lib/pwa/busy.ts)
+    return () => { window.removeEventListener("beforeunload", handler); release(); };
   }, [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
 }
@@ -67,7 +69,7 @@ function Popover({ label, trigger, children, align = "right" }: { label: string;
 // ---------- shell ----------
 type NavItem = { href: string; key: MessageKey; icon: typeof LayoutDashboard; exact?: boolean; badge?: "pending" | "stock"; alsoActive?: string[] };
 const navItems: NavItem[] = [
-  { href: "/admin", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/admin/dashboard", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
   { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
   { href: "/admin/products", key: "admin.nav.products", icon: Package },
@@ -119,7 +121,7 @@ function PageAccess({ children }: { children: ReactNode }) {
   if (canOpenAdminPage(permissions, pathname)) return <>{children}</>;
   return (
     <EmptyState icon={<ShieldAlert aria-hidden />} title={t("adminRole.noAccessTitle")} description={t("adminRole.noAccessText", { role: role ? t(`adminRole.role.${role as "OWNER" | "MANAGER" | "STAFF"}`) : "—" })}>
-      <ButtonLink href="/admin" variant="outline">{t("adminRole.backToDashboard")}</ButtonLink>
+      <ButtonLink href="/admin/dashboard" variant="outline">{t("adminRole.backToDashboard")}</ButtonLink>
     </EmptyState>
   );
 }
@@ -153,7 +155,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <GuardContext.Provider value={guard}>
       <div className="min-h-dvh bg-sand-50 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-4 lg:flex">
-          <div className="px-1 pt-1"><Wordmark href="/admin" /><p className="text-eyebrow mt-2 pl-[2.625rem] text-ink-muted">{t("admin.brand")}</p></div>
+          <div className="px-1 pt-1"><Wordmark href="/admin/dashboard" /><p className="text-eyebrow mt-2 pl-[2.625rem] text-ink-muted">{t("admin.brand")}</p></div>
           <Suspense fallback={<Skeleton className="h-40 w-full" />}><NavList signals={signals} /></Suspense>
           <div className="mt-auto"><Link href="/" className="text-label inline-flex min-h-11 items-center px-3 font-semibold text-brand-700 hover:underline">{t("admin.nav.viewStore")} →</Link></div>
         </aside>

@@ -1,26 +1,12 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { Dashboard } from "@/features/admin/dashboard";
+import { notFound, redirect } from "next/navigation";
 import { isLocale } from "@/i18n/config";
-import { getT } from "@/i18n/server";
 
-export async function generateMetadata({ params }: PageProps<"/[locale]/admin">): Promise<Metadata> {
-  const { locale } = await params;
-  return isLocale(locale) ? { title: getT(locale)("admin.dashboard.title") } : {};
-}
-
-export default async function AdminDashboardPage({ params }: PageProps<"/[locale]/admin">) {
+/**
+ * `/admin` is the administration's entry point. It sits inside the server-side staff gate (`(app)/layout.tsx`), so this line only ever runs for a verified
+ * team member: anyone else was already redirected to sign in or shown the "not available" screen. The dashboard itself lives at `/admin/dashboard`.
+ */
+export default async function AdminEntryPage({ params }: PageProps<"/[locale]/admin">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const t = getT(locale);
-  return (
-    <>
-      <header className="mb-6">
-        <h1 className="text-h1">{t("admin.dashboard.title")}</h1>
-        <p className="text-body mt-1 text-ink-soft">{t("admin.dashboard.subtitle")}</p>
-      </header>
-      <Suspense><Dashboard /></Suspense>
-    </>
-  );
+  redirect(`/${locale}/admin/dashboard`);
 }

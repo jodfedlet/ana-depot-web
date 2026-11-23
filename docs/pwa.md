@@ -29,7 +29,14 @@ Pages are saved from the shared, pre-rendered shell (it contains no personal dat
 
 ## Cache hygiene
 - Caches are named `ana-<PWA_VERSION>-<kind>` (`PWA_VERSION` = one value per build from `next.config.ts`, or pin it with the `PWA_VERSION` env var). On activation every `ana-*` cache of another version is deleted.
-- Update flow: the new worker installs and **waits** (no silent swap under an open tab); the page shows "Nouvelle version disponible — Actualiser"; "Actualiser" sends `SKIP_WAITING`, the worker claims the tab and the page reloads once. The cart (`localStorage`) is kept. The page also checks for a new worker when the tab becomes visible and hourly.
+- **Updates are silent** (no banner, card, toast or button; the visitor never hears about versions). The new worker installs and **waits**, so an open page keeps the assets it was built with. `src/lib/pwa/update.ts` activates it (`SKIP_WAITING`) and reloads onto it **once**, only at a moment that cannot cost work (`update-policy.ts`, `busy.ts`):
+  - safe moments: the person moves to another page, the tab goes to the background, or a visible tab has had no click/key for 5 min;
+  - never while busy: a write (`POST/PUT/PATCH/DELETE`) is in flight, an image upload runs, a form field holds typed text, or a page declared unsaved changes (`useUnsavedChanges`, which also shows the browser's leave warning);
+  - never on `/reserve`, `/reservations/**`, `/auth/**` (a reservation, a payment or a sign-in is a multi-step task), and not within 60 s of the previous automatic reload (stamp in `sessionStorage`: no reload loop; at most one reload per page load);
+  - if another tab activated the new worker first, this tab learns it through `controllerchange` and reloads at its own next safe moment, never at once;
+  - the very first worker taking control (first visit) is the install, not an update: no reload. The cart (`localStorage`) and everything the server holds are untouched by a reload; typed text is protected by the rules above rather than restored.
+  - The browser hands over to a waiting worker once the old one is idle, so applying can lag by up to ~30 s after the safe moment; the request is repeated (bounded) meanwhile. Old caches (`ana-<old>-*`) are deleted when the new worker activates.
+  The page also checks for a new worker when the tab becomes visible and hourly. Installation guidance (the install card) is a separate feature and unaffected.
 - Session end (signed in → signed out: the sign-out button, an expired session, or signing out in another tab) deletes the `pages` and `api` caches, from the page and by message to the worker. Nothing private is stored by design; this is defence in depth. The hashed assets, images and offline notice are kept (nothing private in them).
 - Never stored, by construction and by test (`src/pwa/policy.test.ts`, `e2e/pwa`): staff pages or data, account, auth callbacks/tokens, reservation creation or tracking (reference + phone), Supabase traffic, any request with `Authorization`, non-GET requests.
 
@@ -47,8 +54,8 @@ Pages are saved from the shared, pre-rendered shell (it contains no personal dat
 - Service workers need a secure context: HTTPS in production (localhost/127.0.0.1 count as secure for testing). The worker is registered in production builds only (`next dev` is unaffected).
 
 ## Verification
-`npm test` (pure rules) and `npm run e2e:pwa` (production build, real Chromium, see `e2e/pwa/run.mjs`): manifest + icons, installability via CDP, registration, offline home/product/cart, offline notice for private pages, Cache Storage enumeration while signed in as staff, sign-out purge (including from another tab), install card gating, iPhone UA hint, Creole at 390 px, and — with `PWA_REBUILD_CMD`/`PWA_EXPECT_NEXT` — the v1 → v2 update.
-Not verified: installation on a physical phone, real Safari/iOS behaviour (hint only checked with an iPhone user agent), Firefox, a real flaky mobile network (Chromium offline emulation only), HTTPS deployment.
+`npm test` (pure rules: `update-policy`, `busy`, `update` coordinator), `npm run e2e:pwa-update` (silent update in a real Chromium service worker; a proxy serves `/sw.js` under a new version to simulate a deployment, see the file header) and `npm run e2e:pwa` (production build, real Chromium, see `e2e/pwa/run.mjs`): manifest + icons, installability via CDP, registration, offline home/product/cart, offline notice for private pages, Cache Storage enumeration while signed in as staff, sign-out purge (including from another tab), install card gating, iPhone UA hint, Creole at 390 px, and — with `PWA_REBUILD_CMD`/`PWA_EXPECT_NEXT` — the v1 → v2 update with a real rebuild.
+Not verified: a real deployment (Cloudflare Workers) updating a real open tab, installation on a physical phone, real Safari/iOS behaviour (hint only checked with an iPhone user agent), Firefox, a real flaky mobile network (Chromium offline emulation only), HTTPS deployment.
 
 ## Decisions for the owner
 - Whether the shop should be browsable offline at all after sign-out (today sign-out clears saved pages and catalog answers).

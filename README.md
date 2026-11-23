@@ -28,7 +28,7 @@ Languages: French (`/fr`, default) and Haitian Creole (`/ht`). Launch market Hai
 
 ## Administration (`/fr|/ht/admin/…`, noindex)
 **Access:** Supabase session **and** `staff: true` from the backend (`GET /api/v1/me`), checked on the server for every `/admin/**` page (deny by default; no public admin registration).
-`/admin` dashboard (reservations / payments received / outstanding / collected, HTG and USD apart; quick actions) · `/admin/reservations` (search, status, date, sort, pagination; table → cards on mobile) ·
+`/admin` (entry point: signed-out → sign-in, non-staff → access denied, team member → `/admin/dashboard`) · `/admin/dashboard` (reservations / payments received / outstanding / collected, HTG and USD apart; quick actions) · `/admin/reservations` (search, status, date, sort, pagination; table → cards on mobile) ·
 `/admin/reservations/[ref]` (accept, reject, ready, record payment, collect, cancel, expire, notes, change pickup, history) ·
 `/admin/pickup-settings` (address, contact, hours, bilingual instructions, enable/disable, hold period, preview, history) ·
 `/admin/products` (list, filters, activate/deactivate) · `/admin/products/new` and `/admin/products/[id]` (guided form: category → basics → images →

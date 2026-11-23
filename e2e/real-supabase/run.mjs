@@ -247,10 +247,10 @@ await run("admin", async () => {
   await staff.page.goto(`${WEB}/fr/admin`); await staff.page.waitForLoadState("networkidle"); // redirected to the block login with next=/admin
   await staff.page.getByLabel("E-mail").fill(process.env.STAFF_EMAIL); await staff.page.getByLabel("Mot de passe", { exact: true }).fill(process.env.STAFF_PASSWORD);
   await staff.page.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await staff.page.waitForURL(/\/fr\/admin$/, { timeout: 20000 });
+  await staff.page.waitForURL(/\/fr\/admin\/dashboard$/, { timeout: 20000 }); // /admin is the entry point, the dashboard lives at /admin/dashboard
   await staff.page.getByText("Tableau de bord").first().waitFor({ timeout: 15000 });
   const ts = await text(staff.page);
-  check("REAL: the real staff user (member in the backend table) reaches the admin shell", /Tableau de bord/.test(ts) && /Inventaire/.test(ts), staff.page.url());
+  check("REAL: the real staff user (member in the backend table) reaches the admin dashboard (/admin -> /admin/dashboard)", /Tableau de bord/.test(ts) && /Inventaire/.test(ts), staff.page.url());
   await staff.ctx.close();
 });
 
