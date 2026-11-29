@@ -26,7 +26,7 @@ const MAP = [
   ["password-based-auth-nextjs", BLOCK + "app/auth/sign-up-success/page.tsx", "src/components/auth-block/sign-up-success.tsx"],
   ["password-based-auth-nextjs", BLOCK + "app/auth/error/page.tsx", "src/app/[locale]/(store)/auth/error/page.tsx"],
   ["password-based-auth-nextjs", BLOCK + "app/auth/confirm/route.ts", "src/app/[locale]/auth/callback/route.ts"],
-  ["social-auth-nextjs", SOCIAL + "components/login-form.tsx", "src/components/auth-block/social-login-form.tsx"],
+  ["social-auth-nextjs", SOCIAL + "components/login-form.tsx", "src/components/auth-block/oauth-provider-buttons.tsx"],
   ["safe-next-path", "registry/default/blocks/safe-next-path/lib/safe-next-path.ts", "src/lib/safe-next-path.ts"],
   ["shadcn:button", "registry/new-york-v4/ui/button.tsx", "src/components/auth-block/ui/button.tsx"],
   ["shadcn:card", "registry/new-york-v4/ui/card.tsx", "src/components/auth-block/ui/card.tsx"],

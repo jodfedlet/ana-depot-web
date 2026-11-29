@@ -41,7 +41,7 @@ give the store owner access to the administration and deploy it without searchin
 | keep a cart on their device | see and adjust stock (add, reduce, recount with a reason) |
 | reserve as a guest in three steps, optionally with an account | review reservations: accept, reject, mark ready, record payments, collect, cancel, expire, add notes |
 | track a reservation (reference + phone, or from their account) and cancel it before the store prepares it | read customers (derived from reservations) and reports per currency |
-| create an account (optional), sign in with e-mail or Google, recover a password | set pickup details (address, hours, hold period, instructions), see notification outcomes |
+| create an account (optional), sign in with e-mail or with any OAuth provider the store enables (Google, Apple, Facebook, GitHub…), recover a password | set pickup details (address, hours, hold period, instructions), see notification outcomes |
 | install the site as an app and browse recently seen pages offline | invite colleagues with one-time codes, with three fixed roles (Owner, Manager, Staff), and protect sign-in with a second factor |
 
 The product rules (catalog attributes, per-currency pricing, stock, money contract) are in [docs/product-model.md](docs/product-model.md); the open business decisions and their status are in
@@ -58,7 +58,7 @@ Only technologies that are actually used:
 | Authentication client | `@supabase/supabase-js` 2.x, `@supabase/ssr` (cookie sessions, PKCE) |
 | Backend ([`ana-depot-api`](../ana-depot-api)) | **Spring Boot 4.1.2**, **Java 25**, Maven, Spring Data JPA, Flyway (schema migrations V1…V20), Hibernate in `validate` mode |
 | Database | **PostgreSQL 14+ on any standard host** (Azure, AWS RDS, Supabase-hosted, self-hosted…). The database is **independent of Supabase** (ADR 0016): the API connects over plain JDBC, uses no Supabase API, role or extension, and is tested on plain PostgreSQL 14–18. Plain PostgreSQL 17 locally |
-| Identity | **Supabase Auth, and only that** (users, sign-in, Google, MFA, auth e-mails). The API only *verifies* Supabase JWTs (ES256/RS256 through the project's JWKS); it never sees passwords and holds no Supabase secret key |
+| Identity | **Supabase Auth, and only that** (users, sign-in, OAuth providers, MFA, auth e-mails). The API only *verifies* Supabase JWTs (ES256/RS256 through the project's JWKS); it never sees passwords and holds no Supabase secret key |
 | Product images | **Cloudflare R2** (S3 API, presigned uploads); **MinIO** stands in locally. Supabase Storage is deliberately not used |
 | Online payment (optional, off by default) | **Stripe Checkout** (hosted page), webhooks to the API |
 | E-mail to customers | SMTP from the API (`ANA_MAIL_*`); `log` mode writes files instead in development |
@@ -77,7 +77,7 @@ Only technologies that are actually used:
                                  ▼                           ▼                      ▼
    ┌──────────────────────────────────┐   ┌──────────────────────────────┐   ┌────────────────────┐
    │ Supabase Auth (GoTrue)           │   │ ana-depot-api (Spring Boot)  │   │ Cloudflare R2      │
-   │ users, Google, e-mail+password,  │◄──┤ verifies the JWT via JWKS    │──►│ product images     │
+   │ users, OAuth, e-mail+password,   │◄──┤ verifies the JWT via JWKS    │──►│ product images     │
    │ MFA (TOTP), e-mails              │   │ decides STAFF from its own   │   └────────────────────┘
    └──────────────────────────────────┘   │ table staff_members          │   ┌────────────────────┐
                  ▲                        │ rules: reservations, stock,  │──►│ Stripe (optional)  │
@@ -225,7 +225,7 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | `SECURITY_CSP_REPORT_ONLY` | `true` = observe the CSP without blocking | no | `true` | |
 | `API_BASE_URL` | server-only API address if different from the public one (e.g. internal network) | no | `http://api.internal:8080` | runtime variable |
 | `AUTH_SETTINGS_TTL_SECONDS` | how long the server remembers which sign-in methods Supabase offers. Default 60; `0` = every request | no | `60` | |
-| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | **optional fallback only**: `google` shows the Google button when Supabase's settings cannot be read. Normally leave empty (§6.3) | no | `google` | |
+| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | **optional allow-list and order** of the OAuth providers offered, comma-separated Supabase identifiers (`google,apple,facebook,github,azure`…; `microsoft` is read as `azure`; unsupported names are ignored and logged). Empty = offer every provider the Supabase project reports as enabled (§6.3). Providers not enabled in Supabase are never shown. **Build-time** | no | `google,apple` | |
 | `PWA_VERSION` | pin the service-worker cache name (default: one per build) | no | `2026-11-29` | |
 | `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | tests only (fake Stripe). Never set | no | | |
 
@@ -270,7 +270,7 @@ The database is **not** part of the Supabase project. Use any standard PostgreSQ
 |---|---|---|
 | **Authentication → Sign In / Providers** | *Allow new users to sign up*: **ON** to let customers (and the owner) create accounts | manual |
 | Authentication → Sign In / Providers → **Email** | provider **enabled**, **Confirm email ON**, minimum password length 8 or more | manual |
-| Authentication → Sign In / Providers → **Google** | enabled with the Google client id/secret (§6.3) | manual |
+| Authentication → Sign In / Providers → **each OAuth provider** you want to offer (Google, Apple, Facebook, GitHub…) | enabled with that provider's client id/secret (§6.3) | manual |
 | Authentication → Sign In / Providers → multi-factor section | **TOTP** enabled (enrol + verify). Needed because production staff sign-in requires a second factor | manual |
 | **Authentication → URL Configuration** | **Site URL** = your site origin; **Redirect URLs** = `https://<origin>/fr/auth/callback` and `https://<origin>/ht/auth/callback` (plus `http://127.0.0.1:3000/...` if a dev app uses this project). The `?next=` query is not part of the match | manual |
 | **Authentication → Emails** (Templates) | *Confirm signup* and *Reset password* use the **token-hash links** from [`ana-depot-api/dev/supabase/templates/`](../ana-depot-api/dev/supabase/templates) (bilingual fr/ht) | manual |
@@ -280,8 +280,8 @@ The database is **not** part of the Supabase project. Use any standard PostgreSQ
 What is **not** configured by hand: the application's tables and indexes (Flyway), the staff table (Flyway; filled by §6), and the sign-in screens (they read Supabase's settings at run time, §6.3).
 Details and rationale: [docs/authentication.md](docs/authentication.md).
 
-### 5.4 Google OAuth
-Needs a Google Cloud OAuth client; the full, exact procedure is in §6.3.
+### 5.4 OAuth providers
+Each provider needs its own OAuth client at the provider (Google Cloud, Apple Developer, Meta, GitHub…); the full procedure, with Google as the worked example, is in §6.3.
 
 ### 5.5 Storage (product images)
 Images use **Cloudflare R2**, not Supabase Storage. *Cloudflare dashboard → R2*: create a bucket; create an API token limited to that bucket (*Object Read & Write*); give the bucket a public domain
@@ -304,7 +304,7 @@ No account is an administrator by default, there is no default password, and **n
 
 Pick **one** way.
 
-**A. On the website (recommended).** Open `https://<your-site>/fr/auth/sign-up` (or `/ht/auth/sign-up`). Enter your e-mail and a password, then open the verification e-mail and click its link. You can also use **Continue with Google** if it is enabled (§6.3).
+**A. On the website (recommended).** Open `https://<your-site>/fr/auth/sign-up` (or `/ht/auth/sign-up`). Enter your e-mail and a password, then open the verification e-mail and click its link. You can also use **Continue with Google** (or any other provider) if it is enabled (§6.3).
 If the page says **"Création de compte fermée / Account creation closed"**, new sign-ups are switched off in Supabase: dashboard → **Authentication → Sign In / Providers → Allow new users to sign up → ON**, or use option B.
 
 **B. In the Supabase dashboard (no e-mail needed).** **Authentication → Users → Add user → Create new user**, enter your e-mail and a password and tick **Auto Confirm User**. Then sign in at `https://<your-site>/fr/auth/login`.
@@ -318,10 +318,17 @@ Your *account ID* (a UUID such as `3f1c2a52-8d2e-4a43-9f0e-5b2f6c1d7a10`) identi
 - **From the website.** Sign in, then open `https://<your-site>/fr/admin`. Because you are not yet an administrator the page says **"Accès refusé"** and, below, shows **"Identifiant de votre compte"** with a **Copy** button. (This page only ever shows *your own* ID.)
 - **From Supabase.** Dashboard → **Authentication → Users** → click your row → **User UID**.
 
-### 6.3 Step 3 (optional, any time): turn on Google sign-in
+### 6.3 Step 3 (optional, any time): turn on social sign-in (Google, Apple, Facebook, GitHub, …)
 
-Google sign-in is **code-complete but off until you configure it**: nothing in this repository can switch it on for you, because it needs *your* Google and Supabase accounts.
-The sign-in page asks Supabase which methods are enabled and shows **"Continuer avec Google"** exactly when Google is enabled there. **No rebuild and no website setting is needed**; allow up to a minute (`AUTH_SETTINGS_TTL_SECONDS`).
+Social sign-in is **code-complete but off until you configure it**: nothing in this repository can switch a provider on for you, because each one needs *your* account at the provider and in Supabase.
+The sign-in and sign-up pages are **provider-agnostic**: they show **one card** (e-mail form, a divider "Ou continuer avec / Oswa kontinye ak", then one button per provider) and the same buttons serve sign-in and sign-up (OAuth creates the account of a new person or signs in an existing one). There is no code per provider.
+
+**Which providers appear.** Two inputs decide, and a provider must satisfy both when you use both:
+1. **Supabase (run time).** The pages read the project's public settings (`GET <project>/auth/v1/settings`, which lists every provider as enabled or not) and show only providers **enabled and configured in the Supabase dashboard**. No rebuild is needed; allow up to a minute (`AUTH_SETTINGS_TTL_SECONDS`).
+2. **Your list (build time, optional).** `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google,apple,facebook,github` is an allow-list **and** the display order. Leave it empty to offer every provider Supabase reports as enabled. Changing it needs a new build (it is a `NEXT_PUBLIC_*` value). If Supabase's settings cannot be read, the list is shown as written. Names the application cannot start (anything outside the Supabase SDK's provider list, e.g. `myspace`) are skipped and logged once, never rendered. Custom OIDC providers can be listed as `custom:<name>` (Supabase does not report them, so the list is the only input for those).
+Providers without a dedicated icon (all but Google, Apple, Facebook, GitHub, Microsoft and X) get a lettered mark, so a new provider works by configuration alone.
+
+**Worked example, Google.**
 
 **In Google Cloud** (<https://console.cloud.google.com> → *Google Auth Platform*):
 1. *Branding / consent screen*: app name, support e-mail; scopes `openid`, `email`, `profile`. While in *Testing* mode add the Google accounts allowed to sign in.
@@ -332,10 +339,11 @@ The sign-in page asks Supabase which methods are enabled and shows **"Continuer 
 1. **Authentication → Sign In / Providers → Google**: enable, paste the Client ID and Client secret, save. Keep *Skip nonce checks* off. The secret lives **only here**: never in Git, a chat, a Cloudflare variable or any `NEXT_PUBLIC_*`.
 2. **Authentication → URL Configuration**: Site URL `https://<your-site>`; Redirect URLs `https://<your-site>/fr/auth/callback` and `https://<your-site>/ht/auth/callback`.
 
-**Why Google was not visible before:** the button used to be shown only when a *build* variable (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`) had been set and the site rebuilt, and nothing said so. Enabling Google in Supabase therefore changed nothing. The pages now read the project's real settings
-(`GET <project>/auth/v1/settings`) at run time. If Supabase cannot be reached, the build variable is used as a fallback.
-**Order of events** (do not mix the two callbacks): browser → Supabase `/auth/v1/authorize` → **Google** → **Supabase** `https://<project-ref>.supabase.co/auth/v1/callback` (the URI Google must allow) → **your site** `https://<your-site>/<locale>/auth/callback` (the URL Supabase must allow).
-*Verified locally:* the settings are read from a real local GoTrue, the button hides when Google is disabled and the callback/PKCE code exchange works. *Not verified:* a real Google round trip, which needs your Google client. After configuring, test: sign in with Google on `/fr/auth/login`, then check **Authentication → Users** shows provider `google`.
+Other providers follow the same pattern (client id/secret created at the provider, entered under *Sign In / Providers → \<provider\>*, the provider's redirect URI set to the same `https://<project-ref>.supabase.co/auth/v1/callback`); each provider's own console has its own steps. To add or remove one: enable/disable it in Supabase (and edit your list if you use one).
+
+**Why Google was not visible before:** the button used to be shown only when a *build* variable (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`) had been set and the site rebuilt, and nothing said so. Enabling Google in Supabase therefore changed nothing, and Google sat in a separate card. The pages now read the project's real settings at run time.
+**Order of events** (do not mix the two callbacks): browser → Supabase `/auth/v1/authorize` → **the provider** → **Supabase** `https://<project-ref>.supabase.co/auth/v1/callback` (the URI the provider must allow) → **your site** `https://<your-site>/<locale>/auth/callback` (the URL Supabase must allow).
+*Verified locally (stub and local GoTrue, not a real provider):* the settings are read from a real local GoTrue, buttons hide when a provider is disabled, any provider id enabled in the settings is rendered in the same card and starts Supabase's authorize endpoint with PKCE and the locale callback, and the callback/PKCE code exchange works. *Not verified:* a real round trip with Google or any other provider: that needs your provider client and Supabase configuration. After configuring, test each provider on `/fr/auth/login`, then check **Authentication → Users** shows that provider.
 Note that if a customer signs up with e-mail and later uses Google with the same address, whether Supabase merges the two identities is a Supabase project setting (*automatic linking*): check it before launch.
 
 ### 6.4 Step 4: make your account the first administrator
@@ -415,7 +423,7 @@ There is no "contact an administrator" dead end: the first administrator is crea
 | Find my account ID | the "Accès refusé" page, or Supabase → Authentication → Users → User UID |
 | Become the first administrator | set `ANA_BOOTSTRAP_ADMIN_SUBJECT` on the API once (§6.4) |
 | Open the dashboard | `/fr/admin` · footer "Administration" · Account → Administration |
-| Enable Google | Google Cloud client + Supabase → Providers → Google + redirect URLs (§6.3) |
+| Enable Google (or another provider) | the provider's OAuth client + Supabase → Providers → enable + redirect URLs (§6.3) |
 | Enable account creation | Supabase → Authentication → Sign In / Providers → Allow new users to sign up |
 | Add staff | Administration → Équipe → invitation code → colleague opens `/account/join-team` |
 | Reference for developers | [docs/authentication.md](docs/authentication.md#store-owner-setup), [`ana-depot-api/docs/auth.md`](../ana-depot-api/docs/auth.md#store-owner-setup) |
@@ -461,7 +469,7 @@ All commands from `ana-depot-web` unless stated. Everything marked **local** nee
 
 Safety: browser suites that **write** data refuse to run unless every URL is explicitly named and loopback (`scripts/e2e-target-guard.mjs`). Never point them at a real store.
 
-Example, stub-stack run (exercises the administration entry point, Google visibility, closed sign-up, e-mail registration, locale routes):
+Example, stub-stack run (exercises the administration entry point, provider buttons (any provider, one card), closed sign-up, e-mail registration, locale routes):
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
 node e2e/stub-supabase/stub.mjs &
@@ -495,7 +503,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 1. Worker/Pages build is green; the API's *Verify the new revision* step passes (readiness `UP`).
 2. `node scripts/cf-smoke.mjs https://<site>` (read-only HTTP matrix; fails on any 5xx).
 3. `node ../ana-depot-api/dev/staging/probe.mjs --web https://<site> --api https://<api>` (TLS, HSTS, CSP, CORS, 401s, no secrets in public JS).
-4. In a browser: `/fr` and `/ht` load, `/fr/auth/login` shows the sign-in form (and Google if enabled), `/fr/admin` redirects a signed-out visitor to sign-in, a team member reaches the dashboard.
+4. In a browser: `/fr` and `/ht` load, `/fr/auth/login` shows the sign-in form (and the OAuth providers you enabled), `/fr/admin` redirects a signed-out visitor to sign-in, a team member reaches the dashboard.
 5. `https://<site>/sw.js` contains the version of the new build; reload twice and confirm the old tab updates.
 
 ### Roll back
@@ -513,8 +521,8 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | **Supabase connection fails** (sign-in error "Impossible de joindre le service de connexion") | wrong project URL, project paused, network | open `<NEXT_PUBLIC_SUPABASE_URL>/auth/v1/settings` in a browser: it should return JSON |
 | API does not start: *datasource* errors | wrong `SPRING_DATASOURCE_*`, database not running (`docker compose up -d postgres`), pooler on port 6543 | see [`docs/database-providers.md`](../ana-depot-api/docs/database-providers.md) |
 | Every API call is 401 | the API does not know your Supabase project | set `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` (exact `https://<ref>.supabase.co/auth/v1`) |
-| **Google sign-in does not appear** | Google is not enabled in Supabase (the page follows Supabase), or the settings are cached (≤ 60 s), or Supabase was unreachable and the fallback variable is empty | Supabase → Authentication → Sign In / Providers → Google → enable; reload after a minute. Check `<supabase-url>/auth/v1/settings` shows `"google":true` |
-| **OAuth redirect error** (`redirect_uri_mismatch` from Google, or a Supabase "redirect URL not allowed" page, or `/auth/error?reason=oauth`) | the Google *Authorized redirect URI* is not exactly `https://<ref>.supabase.co/auth/v1/callback`, or the site's `/<locale>/auth/callback` is not in Supabase *Redirect URLs*, or Site URL is wrong | fix those two lists (§6.3); they are different URLs for different hops |
+| **A social sign-in button (e.g. Google) does not appear** | the provider is not enabled in Supabase (the page follows Supabase), or it is missing from / misspelled in `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` (if you use that list; an unsupported name is logged by the web server as "cannot start … will ignore"), or the settings are cached (≤ 60 s), or Supabase was unreachable | Supabase → Authentication → Sign In / Providers → enable the provider; reload after a minute. Check `<supabase-url>/auth/v1/settings` shows `"<provider>":true`; if you set the list, include the provider and rebuild |
+| **OAuth redirect error** (`redirect_uri_mismatch` from Google, or a Supabase "redirect URL not allowed" page, or `/auth/error?reason=oauth`) | the provider's *authorized redirect URI* (e.g. Google's) is not exactly `https://<ref>.supabase.co/auth/v1/callback`, or the site's `/<locale>/auth/callback` is not in Supabase *Redirect URLs*, or Site URL is wrong | fix those two lists (§6.3); they are different URLs for different hops |
 | Verification e-mail never arrives / link says invalid | built-in sender limits or no SMTP; templates not the token-hash ones; link opened in another browser for a PKCE flow | configure SMTP and the templates (§5.3); locally read Mailpit |
 | **A customer cannot open the administration** | correct: customers are denied | the account must be provisioned (§6.4) or hold an invitation code |
 | **First administrator provisioning fails** | value is an e-mail, not a UUID; the API was not restarted; staff table already non-empty; the account was created in a different Supabase project than the API trusts | follow §6.4 *Check that it worked* and §6.7 |

@@ -5,6 +5,7 @@ import { Link } from "@/i18n/link";
 import { useLocaleRouter } from "@/i18n/navigation";
 import { useLocale, useT } from "@/i18n/provider";
 import { type AuthErrorCode, mapAuthError } from "@/lib/auth/errors";
+import type { OAuthProviderId } from "@/lib/auth/oauth-providers";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { cn } from "@/lib/utils";
@@ -12,15 +13,18 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { OAuthProviderButtons } from "./oauth-provider-buttons";
 
 /**
  * Official Supabase UI block `password-based-auth-nextjs` (https://supabase.com/ui/r/password-based-auth-nextjs.json): components/login-form.tsx.
  * Same structure, state and `supabase.auth.signInWithPassword` call as the registry file. Deviations, all required by this app:
  *  - strings come from the app's i18n dictionaries (the block has no localization mechanism); the error is a Supabase error CODE mapped to a fr/ht message;
  *  - the shared browser client (`getBrowserClient`) instead of the registry's `createClient`; locale-aware `Link` / router; `/account` instead of `/protected`;
- *  - GAPS of the block (no official equivalent): `status` banners after sign-out / session expiry, and "resend" for an unverified address (`supabase.auth.resend`).
+ *  - GAPS of the block (no official equivalent): `status` banners after sign-out / session expiry, and "resend" for an unverified address (`supabase.auth.resend`);
+ *  - OAuth: when the project offers providers (`providers`), the SAME card continues with a divider and one button per provider (`OAuthProviderButtons`, from the official `social-auth-nextjs` block);
+ *    `showEmail={false}` (the project has the e-mail provider off) leaves only those buttons.
  */
-export function LoginForm({ className, status, ...props }: React.ComponentPropsWithoutRef<"div"> & { status?: "expired" | "signed_out" }) {
+export function LoginForm({ className, status, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { status?: "expired" | "signed_out"; providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const router = useLocaleRouter();
@@ -70,41 +74,44 @@ export function LoginForm({ className, status, ...props }: React.ComponentPropsW
         </CardHeader>
         <CardContent>
           {status && <p role="status" className="mb-4 text-sm text-muted-foreground">{status === "expired" ? t("auth.sessionExpired") : t("auth.signedOut")}</p>}
-          <form method="post" onSubmit={handleLogin}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">{t("auth.email")}</Label>
-                <Input id="email" name="email" type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">{t("auth.password")}</Label>
-                  <Link href="/auth/forgot-password" className="ml-auto inline-block text-sm underline-offset-4 hover:underline">
-                    {t("auth.login.forgot")}
-                  </Link>
+          {showEmail && (
+            <form method="post" onSubmit={handleLogin}>
+              <div className="flex flex-col gap-6">
+                <div className="grid gap-2">
+                  <Label htmlFor="email">{t("auth.email")}</Label>
+                  <Input id="email" name="email" type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                <Input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              {error && <p role="alert" className="text-sm text-destructive">{t(`auth.errors.${error}`)}</p>}
-              {error === "email_not_confirmed" && (
-                <div>
-                  <Button type="button" variant="outline" size="sm" disabled={resend === "loading"} onClick={handleResend}>
-                    {resend === "loading" ? t("auth.login.resending") : t("auth.login.resend")}
-                  </Button>
-                  {resend === "sent" && <p role="status" className="mt-2 text-sm text-muted-foreground">{t("auth.login.resent")}</p>}
+                <div className="grid gap-2">
+                  <div className="flex items-center">
+                    <Label htmlFor="password">{t("auth.password")}</Label>
+                    <Link href="/auth/forgot-password" className="ml-auto inline-block text-sm underline-offset-4 hover:underline">
+                      {t("auth.login.forgot")}
+                    </Link>
+                  </div>
+                  <Input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-              )}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? t("auth.login.submitting") : t("auth.login.submit")}
-              </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              {t("auth.login.noAccount")}{" "}
-              <Link href="/auth/sign-up" className="underline underline-offset-4">
-                {t("auth.login.signUp")}
-              </Link>
-            </div>
-          </form>
+                {error && <p role="alert" className="text-sm text-destructive">{t(`auth.errors.${error}`)}</p>}
+                {error === "email_not_confirmed" && (
+                  <div>
+                    <Button type="button" variant="outline" size="sm" disabled={resend === "loading"} onClick={handleResend}>
+                      {resend === "loading" ? t("auth.login.resending") : t("auth.login.resend")}
+                    </Button>
+                    {resend === "sent" && <p role="status" className="mt-2 text-sm text-muted-foreground">{t("auth.login.resent")}</p>}
+                  </div>
+                )}
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? t("auth.login.submitting") : t("auth.login.submit")}
+                </Button>
+              </div>
+            </form>
+          )}
+          <OAuthProviderButtons providers={providers} showDivider={showEmail} className={showEmail ? "mt-6" : undefined} />
+          <div className="mt-4 text-center text-sm">
+            {t("auth.login.noAccount")}{" "}
+            <Link href="/auth/sign-up" className="underline underline-offset-4">
+              {t("auth.login.signUp")}
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

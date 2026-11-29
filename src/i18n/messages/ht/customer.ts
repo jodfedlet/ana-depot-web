@@ -317,8 +317,8 @@ export const customer: typeof frCustomer = {
       verifyAgain: "Konekte pou w voye imèl verifikasyon an ankò",
       resetAgain: "Mande yon nouvo lyen pou chanje modpas",
       backToStore: "Tounen nan magazen an",
-      oauthTitle: "Koneksyon ak Google pa mache",
-      oauthDescription: "Koneksyon ak Google la te anile oswa li pa mache. Pa gen anyen ki chanje. Ou ka eseye ankò, oswa konekte ak imèl ou.",
+      oauthTitle: "Koneksyon ekstèn pa mache",
+      oauthDescription: "Koneksyon ak sèvis ou te chwazi a te anile oswa li pa mache. Pa gen anyen ki chanje. Ou ka eseye ankò, oswa konekte ak imèl ou.",
       oauthAgain: "Tounen nan koneksyon",
     },
     unavailable: {
@@ -327,11 +327,10 @@ export const customer: typeof frCustomer = {
       shop: "Gade pwodwi yo",
       cart: "Kontinye san kont",
     },
-    social: {
-      title: "Oswa kontinye ak Google",
-      description: "Sèvi ak kont Google ou pou konekte oswa kreye yon kont.",
-      google: "Kontinye ak Google",
-      submitting: "Y ap voye w…",
+    oauth: {
+      divider: "Oswa kontinye ak",
+      continueWith: "Kontinye ak {provider}",
+      redirecting: "Y ap voye w…",
     },
     errors: {
       invalid_credentials: "Imèl la oswa modpas la pa kòrèk.",

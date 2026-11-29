@@ -173,21 +173,55 @@ for (const loc of ["fr", "ht"]) {
   await ctx.close();
 }
 
-// 7. Sign-in methods follow the Supabase project's real settings (read at run time; this server runs with AUTH_SETTINGS_TTL_SECONDS=0)
-const GOOGLE = { fr: "Continuer avec Google", ht: "Kontinye ak Google" };
+// 7. Sign-in methods follow the Supabase project's real settings (read at run time; this server runs with AUTH_SETTINGS_TTL_SECONDS=0).
+//    Providers are generic: the stub switches ANY provider id on, exactly like the dashboard, and the same unchanged build shows them all, in ONE card with the e-mail form.
+const CONTINUE = { fr: "Continuer avec", ht: "Kontinye ak" };
+const DIVIDER = { fr: "Ou continuer avec", ht: "Oswa kontinye ak" };
 const CLOSED = { fr: "Création de compte fermée", ht: "Kreyasyon kont fèmen" };
+/** What a visitor gets on /<loc>/auth/<page> for a given stub configuration. */
+async function authCard(loc, page_, query) {
+  await ctl(`/__settings${query}`);
+  const { ctx, page } = await open(`/${loc}/auth/${page_}`);
+  const cards = page.locator("main [data-slot=card]");
+  const info = {
+    cards: await cards.count(),
+    buttons: await page.locator("main [data-provider]").evaluateAll((els) => els.map((e) => e.getAttribute("data-provider"))),
+    inCardWithEmail: await page.locator("main [data-slot=card]:has(input[type=email]) [data-provider]").count(),
+    emailInputs: await page.locator("main input[type=email]").count(),
+    separator: await page.locator("main [role=separator]").count(),
+    body: await text(page),
+  };
+  return { ctx, page, info };
+}
 for (const loc of ["fr", "ht"]) {
   await ctl("/__reset");
   for (const page_ of ["login", "sign-up"]) {
-    const visible = async (query) => { await ctl(`/__settings${query}`); const { ctx, page } = await open(`/${loc}/auth/${page_}`); const body = await text(page); const hasEmail = (await page.locator("input[type=email]").count()) > 0; await ctx.close(); return { body, hasEmail }; };
-    let r = await visible("?google=0");
-    check(`[${loc}] ${page_}: Google disabled in Supabase -> no Google button, e-mail form present`, !r.body.includes(GOOGLE[loc]) && r.hasEmail);
-    r = await visible("?google=1");
-    check(`[${loc}] ${page_}: Google enabled in Supabase -> "${GOOGLE[loc]}" appears with no rebuild, next to the e-mail form`, r.body.includes(GOOGLE[loc]) && r.hasEmail);
-    r = await visible("?google=1&down=1");
-    check(`[${loc}] ${page_}: settings unreadable -> falls back to the build default (no Google here), e-mail form still offered`, !r.body.includes(GOOGLE[loc]) && r.hasEmail);
+    const tag = `[${loc}] ${page_}`;
+    let r = await authCard(loc, page_, "?providers=");
+    check(`${tag}: no provider enabled -> the e-mail form only: no divider, no empty section, one card`, r.info.buttons.length === 0 && r.info.separator === 0 && !r.info.body.includes(DIVIDER[loc]) && r.info.emailInputs === 1 && r.info.cards === 1);
+    await r.ctx.close();
+    r = await authCard(loc, page_, "?providers=google");
+    check(`${tag}: one provider enabled in Supabase -> one "${CONTINUE[loc]} Google" button, no rebuild`, r.info.buttons.join() === "google" && r.info.body.includes(`${CONTINUE[loc]} Google`) && r.info.body.includes(DIVIDER[loc]));
+    await r.ctx.close();
+    r = await authCard(loc, page_, "?providers=google,apple,github");
+    check(`${tag}: three providers -> three buttons in the SAME card as the e-mail form (one card, localized divider)`, r.info.buttons.join() === "google,apple,github" && r.info.cards === 1 && r.info.inCardWithEmail === 3 && r.info.separator === 1 && r.info.body.includes(DIVIDER[loc]), JSON.stringify({ ...r.info, body: undefined }));
+    await r.ctx.close();
+    r = await authCard(loc, page_, "?providers=google,apple,github,facebook,azure");
+    check(`${tag}: the list grows with the Supabase settings alone (five providers, same build)`, r.info.buttons.join() === "google,apple,facebook,azure,github" && r.info.cards === 1, r.info.buttons.join());
+    await r.ctx.close();
+    r = await authCard(loc, page_, "?providers=google,snapchat");
+    check(`${tag}: a provider this SDK cannot start (snapchat) is never rendered`, r.info.buttons.join() === "google");
+    await r.ctx.close();
+    r = await authCard(loc, page_, "?providers=google,apple&down=1");
+    check(`${tag}: settings unreadable and no owner list -> no OAuth section, e-mail form still offered`, r.info.buttons.length === 0 && r.info.emailInputs === 1 && r.info.separator === 0);
+    await r.ctx.close();
   }
-  await ctl("/__settings?google=0&signup=0");
+  // layout at phone width and the visible labels
+  { const { ctx, page, info } = await authCard(loc, "login", "?providers=google,apple,github");
+    check(`[${loc}] the buttons show provider names and 44px targets, and nothing overflows horizontally at 390px`, info.body.includes(`${CONTINUE[loc]} Apple`) && info.body.includes(`${CONTINUE[loc]} GitHub`)
+      && (await page.locator("main [data-provider]").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44))) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)));
+    await ctx.close(); }
+  await ctl("/__settings?providers=&signup=0");
   { const { ctx, page } = await open(`/${loc}/auth/sign-up`); const body = await text(page);
     check(`[${loc}] sign-up closed in Supabase -> a clear notice and NO form`, body.includes(CLOSED[loc]) && (await page.locator("main input").count()) === 0);
     check(`[${loc}] sign-up closed -> the notice links to sign-in`, (await page.locator(`a[href="/${loc}/auth/login"]`).count()) >= 1);
@@ -195,29 +229,40 @@ for (const loc of ["fr", "ht"]) {
   { const { ctx, page } = await open(`/${loc}/auth/login`);
     check(`[${loc}] sign-up closed -> sign-in still works for existing accounts`, (await page.locator("input[type=email]").count()) === 1);
     await ctx.close(); }
-  await ctl("/__settings?google=1&email=0");
-  { const { ctx, page } = await open(`/${loc}/auth/login`); const body = await text(page);
-    check(`[${loc}] e-mail provider off, Google on -> only Google is offered`, body.includes(GOOGLE[loc]) && (await page.locator("input[type=email]").count()) === 0);
-    await ctx.close(); }
-  await ctl("/__settings?google=0&email=0");
-  { const { ctx, page } = await open(`/${loc}/auth/login`);
-    check(`[${loc}] no method enabled at all -> the localized "unavailable" state, no inputs`, (await page.locator("main input").count()) === 0 && (await text(page)).length > 0);
-    await ctx.close(); }
-  // Google button behaviour: it starts the PKCE flow towards Supabase's authorize endpoint with this site's locale callback
-  await ctl("/__settings?google=1");
-  { const { ctx, page } = await open(`/${loc}/auth/login?next=%2Faccount%2Fprofile`);
+  { const r = await authCard(loc, "login", "?providers=google&email=0");
+    check(`[${loc}] e-mail provider off, one OAuth provider on -> the sign-in card holds only that button (no form, no divider)`, r.info.buttons.join() === "google" && r.info.emailInputs === 0 && r.info.separator === 0 && r.info.cards === 1);
+    await r.ctx.close(); }
+  { const r = await authCard(loc, "sign-up", "?providers=google&email=0");
+    check(`[${loc}] e-mail provider off, sign-up open -> OAuth still offers account creation (no e-mail step needed)`, r.info.buttons.join() === "google" && r.info.emailInputs === 0);
+    await r.ctx.close(); }
+  { const r = await authCard(loc, "sign-up", "?providers=google&signup=0");
+    check(`[${loc}] sign-up closed -> OAuth does not offer registration either (the notice shows)`, r.info.buttons.length === 0 && r.info.body.includes(CLOSED[loc]));
+    await r.ctx.close(); }
+  { const r = await authCard(loc, "login", "?providers=&email=0");
+    check(`[${loc}] no method enabled at all -> the localized "unavailable" state, no inputs, no buttons`, (await r.page.locator("main input").count()) === 0 && r.info.buttons.length === 0 && r.info.body.length > 0);
+    await r.ctx.close(); }
+  // every provider starts Supabase's native OAuth flow through the SAME code: provider id, PKCE challenge, this site's locale callback with the safe ?next
+  await ctl("/__settings?providers=google,apple,github,facebook");
+  for (const id of ["google", "apple", "github", "facebook"]) {
+    const { ctx, page } = await open(`/${loc}/auth/login?next=%2Faccount%2Fprofile`);
     let authorize = null;
     await page.route("**/auth/v1/authorize**", (route) => { authorize = new URL(route.request().url()); return route.fulfill({ status: 200, contentType: "text/html", body: "stub authorize" }); });
-    await page.getByRole("button", { name: GOOGLE[loc] }).click();
+    await page.locator(`[data-provider="${id}"]`).click();
     await page.waitForURL(/auth\/v1\/authorize/, { timeout: 10000 }).catch(() => {});
-    check(`[${loc}] the Google button goes to Supabase's authorize endpoint (provider=google, PKCE challenge)`, authorize?.searchParams.get("provider") === "google" && authorize?.searchParams.get("code_challenge_method") === "s256", authorize?.search);
     const redirect = authorize?.searchParams.get("redirect_to") ?? "";
-    check(`[${loc}] the OAuth return URL is this site's ${loc} callback, keeping the safe ?next`, redirect.endsWith(`/${loc}/auth/callback?next=%2Faccount%2Fprofile`), redirect);
+    check(`[${loc}] "${id}" button -> Supabase authorize with provider=${id}, an S256 PKCE challenge and the ${loc} callback keeping the safe ?next`, authorize?.searchParams.get("provider") === id && authorize?.searchParams.get("code_challenge_method") === "s256" && redirect.endsWith(`/${loc}/auth/callback?next=%2Faccount%2Fprofile`), `${authorize?.searchParams.get("provider")} ${redirect}`);
+    await ctx.close();
+  }
+  { const { ctx, page } = await open(`/${loc}/auth/sign-up?next=%2F%2Fevil.example`);
+    let authorize = null;
+    await page.route("**/auth/v1/authorize**", (route) => { authorize = new URL(route.request().url()); return route.fulfill({ status: 200, contentType: "text/html", body: "stub authorize" }); });
+    await page.locator('[data-provider="apple"]').click();
+    await page.waitForURL(/auth\/v1\/authorize/, { timeout: 10000 }).catch(() => {});
+    check(`[${loc}] sign-up: the provider button works the same way and an open-redirect ?next is replaced by /account`, authorize?.searchParams.get("provider") === "apple" && (authorize?.searchParams.get("redirect_to") ?? "").endsWith(`/${loc}/auth/callback?next=%2Faccount`), authorize?.searchParams.get("redirect_to"));
     await ctx.close(); }
 }
-
 // 8. Email registration (account creation) through the official block, and the verification message
-await ctl("/__reset"); await ctl("/__settings?google=0");
+await ctl("/__reset"); await ctl("/__settings?providers=");
 for (const loc of ["fr", "ht"]) {
   const { ctx, page } = await open(`/${loc}/auth/sign-up`);
   await page.locator("input[type=email]").fill(`new.owner.${loc}@example.com`);

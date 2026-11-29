@@ -82,7 +82,7 @@ All four scripts pass `--config <file>` to the OpenNext CLI, which forwards it t
 | `NEXT_PUBLIC_SITE_URL` | Build | yes | public https origin of the storefront (canonical URLs, sitemap, robots) |
 | `NEXT_PUBLIC_TERMS_VERSION` | Build | yes | must equal the API's `ANA_TERMS_VERSION` |
 | `NEXT_PUBLIC_TERMS_URL` | Build | no | e.g. `/info/terms` |
-| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build | no | **Fallback only.** The login and sign-up pages read from the Supabase project at run time whether Google (and account creation) is enabled, so enabling Google in the dashboard needs no variable and no rebuild (docs/authentication.md, "Which methods are offered"). `google` here only shows the button while the project's settings cannot be read. Never a secret |
+| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build | no | **Optional allow-list and order** (comma-separated provider ids, e.g. `google,apple,github`). The login and sign-up pages read from the Supabase project at run time which providers (and whether account creation) are enabled, so enabling a provider in the dashboard needs no variable and no rebuild; empty = offer every enabled provider (docs/authentication.md, "Which methods are offered"). Never a secret; a change needs a rebuild |
 | `AUTH_SETTINGS_TTL_SECONDS` | Runtime (Text) or Build | no | how long the Worker remembers the project's sign-in settings (default 60; `0` = every request) |
 | `NEXT_PUBLIC_ASSET_ORIGINS` | Build | yes in production | public image origin(s) (R2/CDN custom domain); becomes the CSP `img-src`/`connect-src` |
 | `SECURITY_HTTPS_ONLY` | Build | yes in production | `true`: HSTS, `upgrade-insecure-requests`, Secure auth cookies. Set only when every hostname serves valid HTTPS |

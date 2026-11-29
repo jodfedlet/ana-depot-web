@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { GuestLink } from "@/components/auth-block/guest-link";
 import { AuthPage } from "@/components/auth-block/auth-page";
 import { LoginForm } from "@/components/auth-block/login-form";
-import { SocialLoginForm } from "@/components/auth-block/social-login-form";
 import { getAuthMethods } from "@/lib/auth/auth-methods";
 import { AuthUnavailable } from "@/components/auth-block/auth-unavailable";
 import { getSupabaseConfig } from "@/lib/auth/config";
@@ -18,14 +17,15 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/auth/log
 
 async function Content({ locale, searchParams }: { locale: "fr" | "ht"; searchParams: PageProps<"/[locale]/auth/login">["searchParams"] }) {
   const { status } = await searchParams;
-  await connection();   // per-request: Google appears as soon as it is enabled in the Supabase dashboard (lib/auth/auth-methods.ts), with no rebuild
+  await connection();   // per-request: a provider appears as soon as it is enabled in the Supabase dashboard (lib/auth/auth-methods.ts), with no rebuild
   const methods = await getAuthMethods();
   return (
     <>
       <AuthPage locale={locale}>
-        {methods.emailPassword && <LoginForm status={status === "expired" || status === "signed_out" ? status : undefined} />}
-        {methods.google && <SocialLoginForm className={methods.emailPassword ? "mt-6" : undefined} />}
-        {!methods.emailPassword && !methods.google && <AuthUnavailable locale={locale} />}
+        {/* ONE card: e-mail form, divider, one button per OAuth provider (none when there are none). Nothing to offer at all = the localized "unavailable" state. */}
+        {methods.emailPassword || methods.providers.length > 0
+          ? <LoginForm status={status === "expired" || status === "signed_out" ? status : undefined} providers={methods.providers} showEmail={methods.emailPassword} />
+          : <AuthUnavailable locale={locale} />}
       </AuthPage>
       {getSupabaseConfig() && <GuestLink locale={locale} />}
     </>

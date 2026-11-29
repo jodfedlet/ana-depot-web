@@ -8,7 +8,7 @@
  *     callback as `redirect_to` (and the safe `next`);
  *   - the callback route's `?code=` branch: a REAL PKCE code issued by GoTrue (through a magic link, which returns to the app with exactly the same `?code=` an OAuth provider
  *     round trip does) is exchanged with `exchangeCodeForSession` using the verifier cookie, session cookies are written, `next` is honoured, open redirects are not;
- *   - a used/invalid code and a cancelled/failed provider round trip end on /auth/error?reason=oauth with the Google wording, and never create a session.
+ *   - a used/invalid code and a cancelled/failed provider round trip end on /auth/error?reason=oauth with the provider-neutral wording, and never create a session.
  * The Google consent screen and Google -> Supabase hand-back cannot be tested here (they need a Google OAuth client and an enabled provider).
  *
  * Build the app and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
@@ -96,7 +96,7 @@ await run("button visibility", async () => {
     const { ctx, page } = await newPage();
     await page.goto(`${WEB}/${loc}${path}`); await settle(page);
     const slots = await page.$$eval("main [data-slot]", (els) => els.map((e) => e.getAttribute("data-slot")));
-    check(`${loc} ${path}: the Google button (official social block card) shows, and the e-mail/password form is still there`, (await page.getByRole("button", { name: label }).isVisible()) && (await page.locator('main input[type="password"]').count()) >= 1 && slots.filter((s) => s === "card").length === 2);
+    check(`${loc} ${path}: the Google button shows INSIDE the sign-in/sign-up card (one card), and the e-mail/password form is still there`, (await page.getByRole("button", { name: label }).isVisible()) && (await page.locator('main input[type="password"]').count()) >= 1 && slots.filter((s) => s === "card").length === 1);
     await ctx.close();
   }
 });
@@ -172,11 +172,11 @@ await run("failure callbacks", async () => {
     ["invalid code", "?code=not-a-real-code"],
     ["code without a verifier cookie", "?code=00000000-0000-0000-0000-000000000000"],
   ];
-  for (const [loc, title] of [["fr", "Connexion avec Google impossible"], ["ht", "Koneksyon ak Google pa mache"]]) for (const [name, q] of cases) {
+  for (const [loc, title] of [["fr", "Connexion externe impossible"], ["ht", "Koneksyon ekstèn pa mache"]]) for (const [name, q] of cases) {
     const { ctx, page } = await newPage();
     await page.goto(`${WEB}/${loc}/auth/callback${q}&next=%2Fadmin`); await settle(page);
     const t = await body(page);
-    check(`${loc}: ${name} -> /auth/error?reason=oauth with the Google wording, no session, nothing about links`, new RegExp(`/${loc}/auth/error\\?reason=oauth`).test(page.url()) && t.includes(title) && (await authCookies(ctx)).length === 0 && !/lien|lyen/i.test(t.replace(/Retour à la boutique|Tounen nan magazen an/g, "")), page.url());
+    check(`${loc}: ${name} -> /auth/error?reason=oauth with the provider-neutral wording, no session, nothing about links`, new RegExp(`/${loc}/auth/error\\?reason=oauth`).test(page.url()) && t.includes(title) && (await authCookies(ctx)).length === 0 && !/lien|lyen/i.test(t.replace(/Retour à la boutique|Tounen nan magazen an/g, "")), page.url());
     await ctx.close();
   }
   const { ctx, page } = await newPage();

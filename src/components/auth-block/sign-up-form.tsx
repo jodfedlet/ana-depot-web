@@ -5,12 +5,14 @@ import { Link } from "@/i18n/link";
 import { useLocaleRouter } from "@/i18n/navigation";
 import { useLocale, useT } from "@/i18n/provider";
 import { mapAuthError } from "@/lib/auth/errors";
+import type { OAuthProviderId } from "@/lib/auth/oauth-providers";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { OAuthProviderButtons } from "./oauth-provider-buttons";
 
 /** Where the sign-up-success screen finds the address to resend to (this browser tab only; never put an e-mail address in a URL). */
 export const PENDING_EMAIL_KEY = "ana.auth.pendingEmail";
@@ -21,9 +23,10 @@ export const PENDING_EMAIL_KEY = "ana.auth.pendingEmail";
  *  - i18n strings and fr/ht error messages (mapped from Supabase error codes); shared browser client; locale-aware `Link` / router;
  *  - `emailRedirectTo` goes through the locale callback route, and `options.data.locale` lets the e-mail template pick French or Haitian Creole;
  *  - PRIVACY RULE of this project: an already-registered address ends on the same success screen as a new one (Supabase may answer `user_already_exists`),
- *    so this form never says whether an account exists. The address is kept in sessionStorage for the resend action (a GAP of the block).
+ *    so this form never says whether an account exists. The address is kept in sessionStorage for the resend action (a GAP of the block);
+ *  - OAuth: the same card continues with a divider and one button per configured provider (`OAuthProviderButtons`); signing up with a provider needs no e-mail/password step.
  */
-export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+export function SignUpForm({ className, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const router = useLocaleRouter();
@@ -74,36 +77,39 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
           <CardDescription>{t("auth.signUp.description")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form method="post" onSubmit={handleSignUp}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">{t("auth.email")}</Label>
-                <Input id="email" name="email" type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">{t("auth.password")}</Label>
+          {showEmail && (
+            <form method="post" onSubmit={handleSignUp}>
+              <div className="flex flex-col gap-6">
+                <div className="grid gap-2">
+                  <Label htmlFor="email">{t("auth.email")}</Label>
+                  <Input id="email" name="email" type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                <Input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="repeat-password">{t("auth.repeatPassword")}</Label>
+                <div className="grid gap-2">
+                  <div className="flex items-center">
+                    <Label htmlFor="password">{t("auth.password")}</Label>
+                  </div>
+                  <Input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                <Input id="repeat-password" name="repeat-password" type="password" autoComplete="new-password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+                <div className="grid gap-2">
+                  <div className="flex items-center">
+                    <Label htmlFor="repeat-password">{t("auth.repeatPassword")}</Label>
+                  </div>
+                  <Input id="repeat-password" name="repeat-password" type="password" autoComplete="new-password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+                </div>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? t("auth.signUp.submitting") : t("auth.signUp.submit")}
+                </Button>
               </div>
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? t("auth.signUp.submitting") : t("auth.signUp.submit")}
-              </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              {t("auth.signUp.haveAccount")}{" "}
-              <Link href="/auth/login" className="underline underline-offset-4">
-                {t("auth.signUp.signIn")}
-              </Link>
-            </div>
-          </form>
+            </form>
+          )}
+          <OAuthProviderButtons providers={providers} showDivider={showEmail} className={showEmail ? "mt-6" : undefined} />
+          <div className="mt-4 text-center text-sm">
+            {t("auth.signUp.haveAccount")}{" "}
+            <Link href="/auth/login" className="underline underline-offset-4">
+              {t("auth.signUp.signIn")}
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -314,8 +314,8 @@ export const customer = {
       verifyAgain: "Se connecter pour renvoyer l'e-mail de vérification",
       resetAgain: "Demander un nouveau lien de réinitialisation",
       backToStore: "Retour à la boutique",
-      oauthTitle: "Connexion avec Google impossible",
-      oauthDescription: "La connexion avec Google a été annulée ou a échoué. Rien n'a été modifié. Vous pouvez réessayer, ou vous connecter avec votre e-mail.",
+      oauthTitle: "Connexion externe impossible",
+      oauthDescription: "La connexion avec le service choisi a été annulée ou a échoué. Rien n'a été modifié. Vous pouvez réessayer, ou vous connecter avec votre e-mail.",
       oauthAgain: "Revenir à la connexion",
     },
     unavailable: {
@@ -324,11 +324,10 @@ export const customer = {
       shop: "Voir les produits",
       cart: "Continuer sans compte",
     },
-    social: {
-      title: "Ou continuez avec Google",
-      description: "Utilisez votre compte Google pour vous connecter ou créer un compte.",
-      google: "Continuer avec Google",
-      submitting: "Redirection…",
+    oauth: {
+      divider: "Ou continuer avec",
+      continueWith: "Continuer avec {provider}",
+      redirecting: "Redirection…",
     },
     errors: {
       invalid_credentials: "L'e-mail ou le mot de passe est incorrect.",

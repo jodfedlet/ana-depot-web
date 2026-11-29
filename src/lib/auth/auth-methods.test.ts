@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchAuthSettings, getAuthMethods, parseAuthSettings, resetAuthMethodsCache, resolveAuthMethods } from "./auth-methods";
 
 const config = { url: "https://abc.supabase.co/", anonKey: "sb_publishable_0123456789abcdef0123" };
-const settingsBody = (over: { google?: boolean; email?: boolean; disable_signup?: boolean } = {}) => ({
-  external: { google: over.google ?? false, email: over.email ?? true, github: false },
+const settingsBody = (over: { google?: boolean; email?: boolean; disable_signup?: boolean; on?: string[] } = {}) => ({
+  external: { google: over.google ?? false, email: over.email ?? true, github: false, phone: false, anonymous_users: false, apple: false, ...Object.fromEntries((over.on ?? []).map((p) => [p, true])) },
   disable_signup: over.disable_signup ?? false,
   mailer_autoconfirm: false,
 });
@@ -12,12 +12,17 @@ const reply = (body: unknown, status = 200) => vi.fn(async () => new Response(JS
 afterEach(() => { resetAuthMethodsCache(); vi.unstubAllEnvs(); });
 
 describe("parseAuthSettings", () => {
-  it("reads Google, e-mail and sign-up from GoTrue's public settings", () => {
-    expect(parseAuthSettings(settingsBody({ google: true }))).toEqual({ googleEnabled: true, emailEnabled: true, signUpOpen: true });
-    expect(parseAuthSettings(settingsBody({ disable_signup: true }))).toEqual({ googleEnabled: false, emailEnabled: true, signUpOpen: false });
+  it("reads the enabled OAuth providers (any of them), the e-mail switch and sign-up from GoTrue's public settings", () => {
+    expect(parseAuthSettings(settingsBody({ google: true }))).toEqual({ enabledProviders: ["google"], emailEnabled: true, signUpOpen: true });
+    expect(parseAuthSettings(settingsBody({ disable_signup: true }))).toEqual({ enabledProviders: [], emailEnabled: true, signUpOpen: false });
+    expect(parseAuthSettings(settingsBody({ google: true, on: ["github", "azure", "facebook", "apple"] }))?.enabledProviders).toEqual(["google", "apple", "facebook", "azure", "github"]);
+  });
+  it("non-provider switches and providers this SDK cannot start never become buttons", () => {
+    const body = { external: { email: true, phone: true, anonymous_users: true, google: false, snapchat: true, saml_enabled: true, "custom:x": true }, disable_signup: false };
+    expect(parseAuthSettings(body)?.enabledProviders).toEqual([]);
   });
   it("treats anything unexpected as unknown, never as a guess", () => {
-    for (const bad of [null, "x", {}, { external: {}, disable_signup: false }, { external: { google: true }, disable_signup: false }, { external: { google: true, email: true } }, { external: { google: "yes", email: true }, disable_signup: false }]) {
+    for (const bad of [null, "x", {}, { external: {}, disable_signup: false }, { external: { google: true }, disable_signup: false }, { external: { google: true, email: true } }, { external: { google: true, email: "yes" }, disable_signup: false }]) {
       expect(parseAuthSettings(bad)).toBeNull();
     }
   });
@@ -26,7 +31,7 @@ describe("parseAuthSettings", () => {
 describe("fetchAuthSettings", () => {
   it("calls <project>/auth/v1/settings with the PUBLIC key only", async () => {
     const f = reply(settingsBody({ google: true }));
-    expect(await fetchAuthSettings({ config, fetchImpl: f })).toMatchObject({ googleEnabled: true });
+    expect(await fetchAuthSettings({ config, fetchImpl: f })).toMatchObject({ enabledProviders: ["google"] });
     const [url, init] = (f as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
     expect(url).toBe("https://abc.supabase.co/auth/v1/settings");
     expect(init.headers).toEqual({ apikey: config.anonKey, Accept: "application/json" });
@@ -39,18 +44,28 @@ describe("fetchAuthSettings", () => {
 });
 
 describe("resolveAuthMethods", () => {
-  it("Google appears exactly when the project enables it, whatever the build variable says", () => {
-    expect(resolveAuthMethods({ googleEnabled: true, emailEnabled: true, signUpOpen: true }, [])).toMatchObject({ google: true, source: "supabase" });
-    expect(resolveAuthMethods({ googleEnabled: false, emailEnabled: true, signUpOpen: true }, ["google"])).toMatchObject({ google: false, source: "supabase" });
+  const settings = (enabledProviders: string[], over: Partial<{ emailEnabled: boolean; signUpOpen: boolean }> = {}) => ({ enabledProviders: enabledProviders as never[], emailEnabled: true, signUpOpen: true, ...over });
+  it("no list: every provider enabled in Supabase is offered (adding one in the dashboard is enough)", () => {
+    expect(resolveAuthMethods(settings(["google"]), []).providers).toEqual(["google"]);
+    expect(resolveAuthMethods(settings(["google", "apple", "github"]), []).providers).toEqual(["google", "apple", "github"]);
+    expect(resolveAuthMethods(settings([]), [])).toMatchObject({ providers: [], source: "supabase" });
   });
-  it("closed registration or a disabled e-mail provider closes account creation", () => {
-    expect(resolveAuthMethods({ googleEnabled: false, emailEnabled: true, signUpOpen: false }).signUp).toBe(false);
-    expect(resolveAuthMethods({ googleEnabled: true, emailEnabled: false, signUpOpen: true })).toMatchObject({ signUp: false, emailPassword: false, google: true });
-    expect(resolveAuthMethods({ googleEnabled: false, emailEnabled: true, signUpOpen: true })).toMatchObject({ signUp: true, emailPassword: true });
+  it("the owner's list is an allow-list in the owner's order, and a provider Supabase does not report as enabled is never offered", () => {
+    expect(resolveAuthMethods(settings(["google", "apple", "github"]), ["github", "google"]).providers).toEqual(["github", "google"]);
+    expect(resolveAuthMethods(settings(["google"]), ["google", "apple", "facebook"]).providers).toEqual(["google"]);
   });
-  it("with the settings unreadable it falls back to the build variable and keeps the e-mail forms", () => {
-    expect(resolveAuthMethods(null, [])).toEqual({ google: false, emailPassword: true, signUp: true, source: "fallback" });
-    expect(resolveAuthMethods(null, ["google"]).google).toBe(true);
+  it("closed registration or a disabled e-mail provider closes e-mail account creation; OAuth sign-up follows only the project's sign-up switch", () => {
+    expect(resolveAuthMethods(settings([], { signUpOpen: false }), [])).toMatchObject({ signUp: false, signUpOpen: false });
+    expect(resolveAuthMethods(settings(["google"], { emailEnabled: false }), [])).toMatchObject({ signUp: false, signUpOpen: true, emailPassword: false, providers: ["google"] });
+    expect(resolveAuthMethods(settings([]), [])).toMatchObject({ signUp: true, emailPassword: true });
+  });
+  it("the list changes with the configuration alone (same code, other input)", () => {
+    expect(resolveAuthMethods(settings(["google", "apple", "facebook"]), ["google"]).providers).toEqual(["google"]);
+    expect(resolveAuthMethods(settings(["google", "apple", "facebook"]), ["google", "apple", "facebook"]).providers).toEqual(["google", "apple", "facebook"]);
+  });
+  it("with the settings unreadable the owner's list is shown as written and the e-mail forms stay", () => {
+    expect(resolveAuthMethods(null, [])).toEqual({ providers: [], emailPassword: true, signUp: true, signUpOpen: true, source: "fallback" });
+    expect(resolveAuthMethods(null, ["google", "apple"]).providers).toEqual(["google", "apple"]);
   });
 });
 
@@ -62,7 +77,7 @@ describe("getAuthMethods (server)", () => {
     const f = reply(settingsBody({ google: true }));
     vi.stubGlobal("fetch", f);
     let clock = 1_000;
-    expect((await getAuthMethods(() => clock)).google).toBe(true);
+    expect((await getAuthMethods(() => clock)).providers).toEqual(["google"]);
     clock += 30_000;
     await getAuthMethods(() => clock);
     expect(f).toHaveBeenCalledTimes(1);
@@ -96,6 +111,19 @@ describe("getAuthMethods (server)", () => {
     await getAuthMethods(() => 1);
     await getAuthMethods(() => 1);
     expect(f).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("identifiers in NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS that cannot be started are ignored and reported once", async () => {
+    env();
+    vi.stubEnv("NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS", "Google, nope ,microsoft");
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", reply(settingsBody({ google: true, on: ["azure"] })));
+    expect((await getAuthMethods(() => 1)).providers).toEqual(["google", "azure"]);
+    await getAuthMethods(() => 2);
+    expect(err.mock.calls.filter((c) => String(c[0]).includes("NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS"))).toHaveLength(1);
+    expect(String(err.mock.calls[0][0])).toContain("nope");
+    err.mockRestore();
     vi.unstubAllGlobals();
   });
 

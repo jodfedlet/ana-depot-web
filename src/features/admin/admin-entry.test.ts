@@ -55,11 +55,11 @@ describe("the sign-in screens follow the project's real configuration", () => {
     for (const file of ["app/[locale]/(store)/auth/login/page.tsx", "app/[locale]/(store)/auth/sign-up/page.tsx"]) {
       const src = read(file);
       expect(src, file).toContain("getAuthMethods");
-      expect(src, file).not.toContain("enabledOAuthProviders");
+      expect(src, file).not.toMatch(/enabledOAuthProviders|SocialLoginForm/);
     }
   });
   it("a closed registration shows a notice and no form", () => {
     const src = read("app/[locale]/(store)/auth/sign-up/page.tsx");
-    expect(src).toMatch(/methods\.signUp \? <SignUpForm \/> : <SignUpClosed/);
+    expect(src).toMatch(/methods\.signUp\s*\?\s*<SignUpForm providers=\{methods\.providers\} \/>[\s\S]*<SignUpClosed/);
   });
 });
