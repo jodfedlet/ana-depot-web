@@ -20,10 +20,10 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto flex max-w-md flex-col items-center px-4 py-14 text-center", className)}>
-      {icon && <div className="mb-4 grid size-14 place-items-center rounded-full bg-sand-100 text-ink-soft [&_svg]:size-6">{icon}</div>}
+    <div className={cn("mx-auto flex max-w-lg flex-col items-center rounded-panel border border-dashed border-line-strong bg-surface/60 px-6 py-12 text-center sm:py-14", className)}>
+      {icon && <div className="mb-5 grid size-16 place-items-center rounded-full bg-brand-50 text-brand-700 [&_svg]:size-7">{icon}</div>}
       <h2 className="text-h2">{title}</h2>
-      {description && <div className="text-body mt-2 text-ink-soft">{description}</div>}
+      {description && <div className="text-body mt-2 max-w-md text-pretty text-ink-soft">{description}</div>}
       {children && <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{children}</div>}
     </div>
   );
@@ -32,8 +32,8 @@ export function EmptyState({
 export function ErrorState({ title, message, onRetry, className }: { title?: string; message?: string; onRetry?: () => void; className?: string }) {
   const t = useT();
   return (
-    <div role="alert" className={cn("mx-auto flex max-w-md flex-col items-center px-4 py-14 text-center", className)}>
-      <div className="mb-4 grid size-14 place-items-center rounded-full bg-danger-bg text-danger-fg">
+    <div role="alert" className={cn("mx-auto flex max-w-lg flex-col items-center rounded-panel border border-line bg-surface px-6 py-12 text-center shadow-card sm:py-14", className)}>
+      <div className="mb-5 grid size-16 place-items-center rounded-full bg-danger-bg text-danger-fg">
         <TriangleAlert aria-hidden className="size-6" />
       </div>
       <h2 className="text-h2">{title ?? t("errorPage.title")}</h2>

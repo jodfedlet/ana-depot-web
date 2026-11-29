@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
+import { PasswordInput } from "./password-input";
 import { Label } from "./ui/label";
 import { OAuthProviderButtons } from "./oauth-provider-buttons";
 
@@ -73,7 +74,7 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
           <CardDescription>{t("auth.login.description")}</CardDescription>
         </CardHeader>
         <CardContent>
-          {status && <p role="status" className="mb-4 text-sm text-muted-foreground">{status === "expired" ? t("auth.sessionExpired") : t("auth.signedOut")}</p>}
+          {status && <p role="status" className="mb-5 rounded-control border border-info-fg/15 bg-info-bg px-3.5 py-2.5 text-sm text-info-fg">{status === "expired" ? t("auth.sessionExpired") : t("auth.signedOut")}</p>}
           {showEmail && (
             <form method="post" onSubmit={handleLogin}>
               <div className="flex flex-col gap-6">
@@ -84,13 +85,13 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
                 <div className="grid gap-2">
                   <div className="flex items-center">
                     <Label htmlFor="password">{t("auth.password")}</Label>
-                    <Link href="/auth/forgot-password" className="ml-auto inline-block text-sm underline-offset-4 hover:underline">
+                    <Link href="/auth/forgot-password" className="ml-auto inline-flex min-h-8 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
                       {t("auth.login.forgot")}
                     </Link>
                   </div>
-                  <Input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                {error && <p role="alert" className="text-sm text-destructive">{t(`auth.errors.${error}`)}</p>}
+                {error && <p role="alert" className="rounded-control border border-destructive/20 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-destructive">{t(`auth.errors.${error}`)}</p>}
                 {error === "email_not_confirmed" && (
                   <div>
                     <Button type="button" variant="outline" size="sm" disabled={resend === "loading"} onClick={handleResend}>
@@ -106,9 +107,9 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
             </form>
           )}
           <OAuthProviderButtons providers={providers} showDivider={showEmail} className={showEmail ? "mt-6" : undefined} />
-          <div className="mt-4 text-center text-sm">
+          <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
             {t("auth.login.noAccount")}{" "}
-            <Link href="/auth/sign-up" className="underline underline-offset-4">
+            <Link href="/auth/sign-up" className="font-semibold text-primary underline underline-offset-4 hover:text-brand-800">
               {t("auth.login.signUp")}
             </Link>
           </div>

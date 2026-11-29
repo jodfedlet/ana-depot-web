@@ -251,6 +251,16 @@ export const customer: typeof frCustomer = {
     },
   },
   auth: {
+    showPassword: "Montre modpas la",
+    hidePassword: "Kache modpas la",
+    shell: {
+      label: "Avantaj kont lan",
+      eyebrow: "Kont Ana Dépôt ou",
+      title: "Kont ou kenbe rezèvasyon w yo ak enfòmasyon w yo.",
+      p1: "Jwenn tout rezèvasyon w yo ak kote yo ye",
+      p2: "Enfòmasyon w yo ranpli davans pou pwochen rezèvasyon w yo",
+      p3: "Ou ka toujou rezève san kont",
+    },
     email: "Imèl",
     emailPlaceholder: "non@egzanp.com",
     password: "Modpas",

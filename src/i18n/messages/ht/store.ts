@@ -38,6 +38,11 @@ export const store: typeof frStore = {
     link: "Ki jan sa mache",
   },
   nav: {
+    categories: "Kategori",
+    browse: "Navige nan boutik la",
+    mySpace: "Espas mwen",
+    createAccount: "Kreye yon kont",
+    cart: "Panye",
     main: "Navigasyon prensipal",
     mobile: "Navigasyon mobil",
     menu: "Meni",
@@ -57,6 +62,8 @@ export const store: typeof frStore = {
     label: { one: "Panye, {count} atik", other: "Panye, {count} atik" },
   },
   footer: {
+    hours: "Lè pou retire",
+    storeInfo: "Magazen an",
     shop: "Magazen",
     reservations: "Rezèvasyon",
     help: "Èd",
@@ -91,12 +98,30 @@ export const store: typeof frStore = {
     pickupLive: "Enfòmasyon retrè aktyèl yo",
   },
   home: {
+    points: {
+      label: "Angajman nou yo",
+      noPayment: "Okenn peman pou rezève",
+      noAccount: "Pa bezwen kont",
+      pickup: "Pri an gwo selon kantite a",
+    },
+    steps: {
+      eyebrow: "Kijan sa mache",
+      title: "Yon rezèvasyon, etap pa etap",
+    },
+    categoriesText: "Jwenn sa w ap chèche rapidman.",
+    featuredText: "Dènye pwodwi ki antre nan katalòg la.",
+    pickup: {
+      eyebrow: "Retrè nan magazen",
+      title: "Ki kote pou w pran pwodwi w yo",
+      text: "Magazen an egzamine rezèvasyon w lan epi l ap avèti w lè pwodwi w yo pare. Montre referans ou nan kontwa a pou w pran yo.",
+      pending: "Adrès ak lè magazen an ap pibliye byento.",
+    },
     // NATIVE REVIEW REQUIRED before production (docs/creole-review.md): initial translation supplied by the business owner, not yet checked by a native speaker.
     hero: {
-      eyebrow: "FÈ REZÈVASYON SOU ENTÈNÈT · VIN RANMSE NAN MAGAZEN AN",
-      title: "Tout sa w bezwen. Nan kèk klik sèlman.",
-      description: "Dekouvri anpil kalite pwodwi, fè rezèvasyon w fasil sou entènèt epi vin pran kòmann ou nan magazen an. Achte an detay oswa an gwo, selon sa ki disponib.",
-      primary: "Dekouvri pwodwi yo",
+      eyebrow: "Vant an detay ak an gwo",
+      title: "Rezève sou entènèt. Retire nan magazen an.",
+      description: "Tout kalite pwodwi, an detay oswa an gwo. Chwazi yo sou entènèt, voye rezèvasyon w lan san w pa peye, epi vin pran yo nan magazen an lè magazen an avèti w yo pare. Pou kèk pwodwi, pri pa inite a bese ak kantite a.",
+      primary: "Gade pwodwi yo",
       secondary: "Gade kategori yo",
       imageAlt: "Ilistrasyon egzanp: yon seleksyon pwodwi diferan — yon chèz, tiyo, dra, yon soulye, yon chodyè, kòd, yon bokit ak yon kartonn",
     },
@@ -124,7 +149,6 @@ export const store: typeof frStore = {
       title: "Achte pa inite oswa an kantite",
       description: "Pri chak inite a make pou chak kantite: w ap wè total la anvan w rezève.",
       cta: "Gade pwodwi ki gen pri an gwo",
-      imageAlt: "Ilistrasyon egzanp: yon kartonn, apre sa twa, apre sa sis",
     },
   },
   catalog: {

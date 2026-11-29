@@ -46,8 +46,8 @@ function useCatalogNav(data: CatalogFilterData) {
 
 function Group({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
-    <fieldset className="border-b border-line py-5 first:pt-0 last:border-b-0">
-      <legend className="text-h3 mb-3">{legend}</legend>
+    <fieldset className="border-b border-line py-5 first:pt-0 last:border-b-0 last:pb-0">
+      <legend className="text-eyebrow mb-3 text-ink-muted">{legend}</legend>
       <div className="space-y-2.5">{children}</div>
     </fieldset>
   );
@@ -84,8 +84,8 @@ function FilterFields({ data, go }: { data: CatalogFilterData; go: (p: Partial<C
     go({ minPrice: lo, maxPrice: hi });
   };
 
-  const numberInput = "min-h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-body tabular-nums placeholder:text-ink-muted";
-  const catLink = (active: boolean) => cn("text-label flex min-h-10 items-center rounded-control px-2 hover:bg-sand-100", active && "bg-sand-100 font-semibold");
+  const numberInput = "min-h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-body tabular-nums shadow-card placeholder:text-ink-muted hover:border-ink-muted focus-visible:border-brand-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20";
+  const catLink = (active: boolean) => cn("text-label relative flex min-h-10 items-center rounded-control px-3 transition-colors", active ? "bg-brand-50 font-semibold text-brand-800 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-700" : "text-ink-soft hover:bg-sand-50 hover:text-ink");
 
   return (
     <div>
@@ -180,7 +180,7 @@ export function FilterSidebar({ data }: { data: CatalogFilterData }) {
   const t = useT();
   const { go, data: live } = useCatalogNav(data);
   return (
-    <aside aria-label={t("catalog.filters")} className="hidden lg:block">
+    <aside aria-label={t("catalog.filters")} className="hidden h-fit rounded-card border border-line bg-surface p-5 shadow-card lg:sticky lg:top-36 lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
       <FilterFields key={JSON.stringify([data.query.minPrice, data.query.maxPrice])} data={live} go={go} />
     </aside>
   );
@@ -213,7 +213,7 @@ export function CatalogToolbar({ data: serverData }: { data: CatalogFilterData }
 
   return (
     <div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 rounded-card border border-line bg-surface p-2 pl-3 shadow-card">
         <Button variant="outline" className="lg:hidden" onClick={() => setOpen(true)} aria-haspopup="dialog">
           <SlidersHorizontal aria-hidden className="size-4" />
           {t("catalog.filters")}{count > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-brand-700 px-1 text-xs text-white">{count}</span>}
@@ -223,7 +223,7 @@ export function CatalogToolbar({ data: serverData }: { data: CatalogFilterData }
         </p>
         <div className="ml-auto flex items-center gap-2">
           <label htmlFor="sort" className="text-label hidden text-ink-soft sm:block">{t("catalog.sortBy")}</label>
-          <select id="sort" aria-label={t("catalog.sortBy")} value={query.sort ?? (query.q ? "relevance" : "newest")} onChange={(e) => go({ sort: e.target.value as SortKey })} className="text-label min-h-11 rounded-control border border-line-strong bg-surface px-3">
+          <select id="sort" aria-label={t("catalog.sortBy")} value={query.sort ?? (query.q ? "relevance" : "newest")} onChange={(e) => go({ sort: e.target.value as SortKey })} className="text-label min-h-11 cursor-pointer rounded-control border border-line-strong bg-surface px-3 font-semibold hover:border-ink-muted focus-visible:border-brand-600">
             {sortKeys.filter((k) => k !== "relevance" || query.q).map((k) => <option key={k} value={k}>{t(`catalog.sort.${k}`)}</option>)}
           </select>
         </div>
@@ -235,7 +235,7 @@ export function CatalogToolbar({ data: serverData }: { data: CatalogFilterData }
         <ul aria-label={t("catalog.activeFilters")} className="mt-4 flex flex-wrap items-center gap-2">
           {chips.map((c) => (
             <li key={c.label}>
-              <button type="button" onClick={c.remove} className="text-caption inline-flex min-h-8 items-center gap-1.5 rounded-full bg-sand-100 pl-3 pr-2 font-medium hover:bg-sand-200">
+              <button type="button" onClick={c.remove} className="text-caption inline-flex min-h-8 items-center gap-1.5 rounded-control border border-brand-200 bg-brand-50 pl-3 pr-2 font-medium text-brand-800 hover:bg-brand-100">
                 {c.label}
                 <X aria-hidden className="size-3.5" />
                 <span className="sr-only">{t("catalog.removeFilter")}</span>

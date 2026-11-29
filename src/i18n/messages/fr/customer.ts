@@ -248,6 +248,16 @@ export const customer = {
     },
   },
   auth: {
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
+    shell: {
+      label: "Avantages du compte",
+      eyebrow: "Votre compte Ana Dépôt",
+      title: "Votre compte garde vos réservations et vos coordonnées.",
+      p1: "Retrouvez toutes vos réservations et leur statut",
+      p2: "Vos coordonnées préremplies pour vos prochaines réservations",
+      p3: "Vous pouvez toujours réserver sans compte",
+    },
     email: "E-mail",
     emailPlaceholder: "nom@exemple.com",
     password: "Mot de passe",

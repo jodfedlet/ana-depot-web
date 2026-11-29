@@ -24,34 +24,42 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   const soldOut = product.availability === "out_of_stock";
   const showAvailability = product.availability === "low_stock" || product.availability === "preorder";
 
+  const dot = product.availability === "low_stock" ? "bg-warning-fg" : product.availability === "preorder" ? "bg-info-fg" : "bg-success-fg";
+
   return (
-    <article className="group relative flex h-full flex-col">
-      <div className="relative overflow-hidden rounded-card">
-        <ProductImage image={product.images[0]} sizes={CARD_IMAGE_SIZES} priority={priority} className="transition-transform duration-300 group-hover:scale-[1.03]" />
-        <div className="absolute left-2 top-2 flex flex-col items-start gap-1.5">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface transition-colors hover:border-ink-muted">
+      <div className="relative overflow-hidden">
+        <ProductImage image={product.images[0]} sizes={CARD_IMAGE_SIZES} priority={priority} />
+        <div className="absolute left-2 top-2 flex flex-col items-start gap-1.5 sm:left-3 sm:top-3">
           {pct > 0 && <Badge tone="accent">{t("product.off", { pct })}</Badge>}
-          {product.isNew && <Badge tone="brand">{t("product.new")}</Badge>}
+          {product.isNew && <Badge tone="brand" className="bg-surface/95 text-brand-800 shadow-card">{t("product.new")}</Badge>}
         </div>
         {soldOut && (
-          <div className="absolute inset-0 grid place-items-center bg-canvas/55">
+          <div className="absolute inset-0 grid place-items-center bg-canvas/60">
             <Badge className="bg-surface text-ink shadow-card">{t("product.soldOut")}</Badge>
           </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col pt-3">
+      <div className="flex flex-1 flex-col border-t border-line p-3 sm:p-4">
         {product.brand && <p className="text-caption text-ink-muted">{product.brand}</p>}
-        <h3 className="text-h3 mt-0.5">
+        <h3 className="text-label sm:text-h3 mt-0.5 font-semibold leading-snug">
           {/* Stretched link: the whole card is clickable; the Add button sits above it */}
-          <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 after:content-[''] hover:underline underline-offset-2">
+          <Link href={`/products/${product.slug}`} className="line-clamp-2 underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline">
             {product.name}
           </Link>
         </h3>
-        <Price price={price} compareAt={from ? undefined : product.compareAtPrice} from={from} unit={product.unit} className="mt-1.5" />
+        <Price price={price} compareAt={from ? undefined : product.compareAtPrice} from={from} unit={product.unit} className="mt-2" />
         {product.offers.slice(1).map((o) => <p key={o.currency} className="text-caption mt-0.5 text-ink-soft">{t("pricing.alsoIn")} <MoneyText value={o.price} /></p>)}
-        {firstTier && <p className="text-caption mt-1 font-medium text-accent-700">{t("pricing.wholesaleFrom", { qty: firstTier.minQty, unit: unitLabel(product.unit, firstTier.minQty) })}{product.offers.length > 1 && tiered ? ` (${tiered.currency})` : ""}</p>}
-        {showAvailability && <p className="text-caption mt-1 font-medium text-warning-fg">{t(`availability.${product.availability}`)}</p>}
-        <div className="relative z-10 mt-auto pt-3">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {firstTier && <span className="text-caption inline-flex items-center rounded-control bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">{t("pricing.wholesaleFrom", { qty: firstTier.minQty, unit: unitLabel(product.unit, firstTier.minQty) })}{product.offers.length > 1 && tiered ? ` (${tiered.currency})` : ""}</span>}
+          {!soldOut && (
+            <span className={`text-caption inline-flex items-center gap-1.5 font-medium ${showAvailability ? "text-warning-fg" : "text-ink-soft"}`}>
+              <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />{t(`availability.${product.availability}`)}
+            </span>
+          )}
+        </div>
+        <div className="relative z-10 mt-auto pt-3.5">
           <QuickAdd product={product} withOptions={hasVariants(product) || product.offers.length > 1} />
         </div>
       </div>
@@ -61,7 +69,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
 
 export function ProductGrid({ products, priorityCount = 0 }: { products: Product[]; priorityCount?: number }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:gap-x-6 xl:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
       {products.map((p, i) => (
         <li key={p.id} className="flex">
           <div className="flex w-full flex-col">

@@ -38,8 +38,10 @@ export function ProductPageView({ slug, initial }: { slug: string; initial?: Pro
         </ProductExperience>
       </div>
       {related.length > 0 && (
-        <section aria-labelledby="related-title" className="mt-16 sm:mt-24">
-          <h2 id="related-title" className="text-h2 mb-6">{t("product.youMayAlsoLike")}</h2>
+        <section aria-labelledby="related-title" className="mt-14 sm:mt-20">
+          <div className="mb-6 flex items-end justify-between gap-4 border-t border-line pt-10 sm:mb-8">
+            <h2 id="related-title" className="text-h2">{t("product.youMayAlsoLike")}</h2>
+          </div>
           <ProductGrid products={related} />
         </section>
       )}

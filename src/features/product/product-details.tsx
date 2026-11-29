@@ -8,7 +8,7 @@ import type { Product } from "@/lib/catalog-types";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { useCardOffered } from "@/lib/api/payment-capabilities";
 
-const section = "border-t border-line py-5";
+const section = "rounded-card border border-line bg-surface p-5 shadow-card";
 
 /** Description, specifications (built from the category's attributes) and a short pickup/payment note. */
 export function ProductDetails({ product }: { product: Product }) {
@@ -23,7 +23,7 @@ export function ProductDetails({ product }: { product: Product }) {
     ...product.specifications,
   ].filter((r) => r.value);
   return (
-    <div>
+    <div className="space-y-4">
       {product.description.length > 0 && (
         <section className={section} aria-labelledby="desc-title">
           <h2 id="desc-title" className="text-h3">{t("product.description")}</h2>
@@ -33,9 +33,9 @@ export function ProductDetails({ product }: { product: Product }) {
 
       <section className={section} aria-labelledby="spec-title">
         <h2 id="spec-title" className="text-h3">{t("product.specifications")}</h2>
-        <dl className="mt-3 divide-y divide-line">
+        <dl className="mt-2 divide-y divide-line">
           {rows.map((s) => (
-            <div key={s.label} className="text-label grid grid-cols-[8rem_1fr] gap-3 py-2.5 sm:grid-cols-[10rem_1fr]">
+            <div key={s.label} className="text-label grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <dt className="font-normal text-ink-soft">{s.label}</dt>
               <dd>{s.value}</dd>
             </div>
@@ -55,7 +55,7 @@ export function ProductDetails({ product }: { product: Product }) {
             <p className="text-label font-normal text-ink-soft">{t(cardOffered ? "product.payAtStoreBoth" : "product.payAtStore")}</p>
           </li>
         </ul>
-        <p className="text-caption mt-3 text-ink-muted">{t("product.needsApproval")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></p>
+        <p className="text-caption mt-3 border-t border-line pt-3 text-ink-muted">{t("product.needsApproval")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></p>
       </section>
     </div>
   );

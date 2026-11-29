@@ -53,9 +53,9 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
             <CardTitle>{t("auth.forgot.sentTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p role="status" className="text-sm text-muted-foreground">{t("auth.forgot.sentText")}</p>
-            <div className="mt-4 text-center text-sm">
-              <Link href="/auth/login" className="underline underline-offset-4">{t("auth.forgot.back")}</Link>
+            <p role="status" className="rounded-control border border-success-fg/15 bg-success-bg px-3.5 py-3 text-sm text-success-fg">{t("auth.forgot.sentText")}</p>
+            <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
+              <Link href="/auth/login" className="font-semibold text-primary underline underline-offset-4 hover:text-brand-800">{t("auth.forgot.back")}</Link>
             </div>
           </CardContent>
         </Card>
@@ -72,13 +72,13 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                   <Label htmlFor="email">{t("auth.email")}</Label>
                   <Input id="email" name="email" type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {error && <p role="alert" className="rounded-control border border-destructive/20 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? t("auth.forgot.submitting") : t("auth.forgot.submit")}
                 </Button>
               </div>
-              <div className="mt-4 text-center text-sm">
-                <Link href="/auth/login" className="underline underline-offset-4">{t("auth.forgot.back")}</Link>
+              <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
+                <Link href="/auth/login" className="font-semibold text-primary underline underline-offset-4 hover:text-brand-800">{t("auth.forgot.back")}</Link>
               </div>
             </form>
           </CardContent>

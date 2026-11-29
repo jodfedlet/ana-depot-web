@@ -147,12 +147,12 @@ export function ReserveFlow() {
   const termsMissing = terms === null;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-      <div>
-        <Stepper steps={stepIds.map((s) => t(`reserve.steps.${s}`))} current={stepIndex} onJump={(i) => setStep(stepIds[i])} />
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+      <div className="min-w-0">
+        <div className="rounded-card border border-line bg-surface px-3 shadow-card sm:px-5"><Stepper steps={stepIds.map((s) => t(`reserve.steps.${s}`))} current={stepIndex} onJump={(i) => setStep(stepIds[i])} /></div>
 
         {/* Compact summary on small screens */}
-        <details className="group mt-6 rounded-card border border-line bg-surface lg:hidden">
+        <details className="group mt-4 rounded-card border border-line bg-surface shadow-card lg:hidden">
           <summary className="text-label flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold">
             <span className="inline-flex items-center gap-2">{t("cart.summary")} <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /></span>
             <MoneyTotals totals={totals} />
@@ -160,7 +160,7 @@ export function ReserveFlow() {
           <div className="border-t border-line p-4"><OrderLines lines={cart.lines} /></div>
         </details>
 
-        <div className="mt-8">
+        <div className="mt-4 rounded-panel border border-line bg-surface p-5 shadow-card sm:mt-6 sm:p-7">
           {step === "contact" && (
             <form method="post" ref={formRef} onSubmit={continueContact} noValidate className="space-y-6">
               <h2 ref={headingRef} tabIndex={-1} className={heading}>{t("reserve.contact.title")}</h2>
@@ -195,7 +195,7 @@ export function ReserveFlow() {
                 {pickup.error != null && <ApiErrorState className="py-6" error={pickup.error} onRetry={pickup.reload} />}
                 {pickup.error == null && !view && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-40 w-full" /></div>}
                 {view?.status === "available" && (
-                  <div className="rounded-card border border-line bg-surface p-4"><PickupInfo location={view.location} instructions={view.instructions} /></div>
+                  <div className="rounded-card border border-line bg-sand-50/70 p-4"><PickupInfo location={view.location} instructions={view.instructions} /></div>
                 )}
                 {view?.status === "disabled" && (
                   <Alert tone="warning" live="polite" title={t("reserve.pickup.disabledTitle")}>{lt(view.message) || t("pickup.unavailableDefault")}</Alert>
@@ -273,8 +273,8 @@ export function ReserveFlow() {
         </div>
       </div>
 
-      <aside aria-label={t("cart.summary")} className="hidden h-fit rounded-card border border-line bg-surface p-5 lg:sticky lg:top-40 lg:block">
-        <h2 className="text-h3 mb-4">{t("cart.summary")}</h2>
+      <aside aria-label={t("cart.summary")} className="hidden h-fit rounded-panel border border-line bg-surface p-6 shadow-card lg:sticky lg:top-36 lg:block">
+        <h2 className="text-h2 mb-5">{t("cart.summary")}</h2>
         <OrderLines lines={cart.lines} />
         <MoneyRows label={t("reserve.review.total")} totals={totals} className="text-label mt-5 border-t border-line pt-4" valueClassName="text-h3" />
         <p className="text-caption mt-2 text-ink-muted">{t(cardOffered ? "cart.noOnlinePaymentBoth" : "cart.noOnlinePayment")}</p>

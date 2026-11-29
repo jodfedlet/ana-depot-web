@@ -179,8 +179,8 @@ export function Timeline({ entries, label, internalLabel, storeMessageLabel }: {
 
 export function SectionCard({ title, children, className, action }: { title: string; children: ReactNode; className?: string; action?: ReactNode }) {
   return (
-    <section className={cn("rounded-card border border-line bg-surface p-5", className)}>
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <section className={cn("rounded-card border border-line bg-surface p-5 shadow-card", className)}>
+      <div className="-mx-5 -mt-1 mb-4 flex items-center justify-between gap-3 border-b border-line px-5 pb-3">
         <h2 className="text-h3">{title}</h2>
         {action}
       </div>

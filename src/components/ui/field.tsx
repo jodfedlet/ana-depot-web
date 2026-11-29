@@ -5,7 +5,8 @@ import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full min-h-11 rounded-control border bg-surface px-3 text-body text-ink placeholder:text-ink-muted " +
+  "w-full min-h-11 rounded-control border bg-surface px-3 text-body text-ink shadow-card transition-[border-color,box-shadow] placeholder:text-ink-muted " +
+  "hover:border-ink-muted focus-visible:border-brand-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 " +
   "disabled:bg-sand-50 disabled:text-ink-muted";
 
 interface FieldShellProps {
@@ -111,7 +112,7 @@ export function Checkbox({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-5 shrink-0 rounded border-line-strong accent-brand-700"
+        className="mt-0.5 size-5 shrink-0 cursor-pointer rounded border-line-strong accent-brand-700"
         {...props}
       />
       <label htmlFor={id} className="text-label cursor-pointer text-ink">

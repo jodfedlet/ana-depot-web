@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
+import { PasswordInput } from "./password-input";
 import { Label } from "./ui/label";
 import { OAuthProviderButtons } from "./oauth-provider-buttons";
 
@@ -88,15 +89,15 @@ export function SignUpForm({ className, providers = [], showEmail = true, ...pro
                   <div className="flex items-center">
                     <Label htmlFor="password">{t("auth.password")}</Label>
                   </div>
-                  <Input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <PasswordInput id="password" name="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
                 <div className="grid gap-2">
                   <div className="flex items-center">
                     <Label htmlFor="repeat-password">{t("auth.repeatPassword")}</Label>
                   </div>
-                  <Input id="repeat-password" name="repeat-password" type="password" autoComplete="new-password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+                  <PasswordInput id="repeat-password" name="repeat-password" autoComplete="new-password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
                 </div>
-                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {error && <p role="alert" className="rounded-control border border-destructive/20 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? t("auth.signUp.submitting") : t("auth.signUp.submit")}
                 </Button>
@@ -104,9 +105,9 @@ export function SignUpForm({ className, providers = [], showEmail = true, ...pro
             </form>
           )}
           <OAuthProviderButtons providers={providers} showDivider={showEmail} className={showEmail ? "mt-6" : undefined} />
-          <div className="mt-4 text-center text-sm">
+          <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
             {t("auth.signUp.haveAccount")}{" "}
-            <Link href="/auth/login" className="underline underline-offset-4">
+            <Link href="/auth/login" className="font-semibold text-primary underline underline-offset-4 hover:text-brand-800">
               {t("auth.signUp.signIn")}
             </Link>
           </div>
