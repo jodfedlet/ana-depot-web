@@ -11,7 +11,7 @@ import { MoneyTotals } from "@/components/ui/price";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { PaymentStatusBadge, ReservationStatusBadge } from "@/features/reservations/shared";
-import { dialCodes } from "@/config/market";
+import { dialCodes, market } from "@/config/market";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/i18n/link";
 import { useLocalePathname } from "@/i18n/navigation";
@@ -19,21 +19,27 @@ import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/cn";
 import { useCustomerProfile } from "@/lib/api/account-hooks";
 import { apiErrorKey, fieldProblems, isSessionProblem } from "@/lib/api/errors";
-import { saveProfile } from "@/lib/api/public";
+import { savePreferences, saveProfile } from "@/lib/api/public";
 import { useMyReservations } from "@/lib/api/reservation-hooks";
 import type { CustomerReservation } from "@/lib/reservations/customer-view";
 import { useAdminEntry } from "@/lib/auth/use-admin-entry";
+import { appContext, useAppContext } from "@/lib/auth/use-app-context";
 import { useSession } from "@/lib/auth/use-session";
 import { focusFirstInvalid, isBlank, isValidPhone } from "@/lib/validation";
 
 /**
- * Client-side companion of the server gate in the account layout: shows the page once Supabase has confirmed the user.
- * The authoritative check (valid session cookie) happens on the server before this renders.
+ * Client-side companion of the server gate in the account layout. The page body is rendered ONLY when Supabase has confirmed the user AND the backend's application context
+ * (`GET /api/v1/me`) has said the account is active: until then nothing protected is shown and no account request is made (the hooks live in the body, which is not mounted).
+ * A suspended account, an unreadable answer and an API that cannot be reached each get their own explanation; none of them grants anything.
  */
 export function RequireSession({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { status } = useSession();
-  if (status === "loading") return <div role="status" aria-label={t("common.loading")}><Skeleton className="h-8 w-56" /><Skeleton className="mt-4 h-40 w-full" /></div>;
+  const context = useAppContext();
+  const loading = (
+    <div role="status" aria-label={t("common.loading")}><Skeleton className="h-8 w-56" /><Skeleton className="mt-4 h-40 w-full" /></div>
+  );
+  if (status === "loading") return loading;
   if (status === "signed_out") {
     return (
       <EmptyState icon={<LogIn aria-hidden />} title={t("account.gate.title")} description={t("account.gate.text")}>
@@ -42,7 +48,32 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
       </EmptyState>
     );
   }
-  return <>{children}</>;
+  switch (context.status) {
+    case "ready":
+      return <>{children}</>;
+    case "suspended":
+      return (
+        <Alert tone="warning" live="polite" title={t("account.suspended.title")}>
+          <p>{t("account.suspended.text")}</p>
+          <div className="mt-3"><LogoutButton variant="outline">{t("account.nav.signOut")}</LogoutButton></div>
+        </Alert>
+      );
+    case "unauthorized":
+      return (
+        <Alert tone="warning" live="polite" title={t("apiErrors.session_expired")}>
+          <Link href="/auth/login?next=%2Faccount" className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>
+        </Alert>
+      );
+    case "unavailable":
+      return (
+        <Alert tone="danger" live="polite" title={t("account.context.unavailableTitle")}>
+          <p>{t("account.context.unavailableText")}</p>
+          <div className="mt-3"><Button variant="outline" onClick={() => void appContext.refresh()}>{t("account.context.retry")}</Button></div>
+        </Alert>
+      );
+    default:
+      return loading;
+  }
 }
 
 export function AccountNav() {
@@ -113,14 +144,19 @@ function ReservationRow({ r }: { r: CustomerReservation }) {
 }
 
 export function OverviewView() {
+  return <RequireSession><OverviewBody /></RequireSession>;
+}
+
+function OverviewBody() {
   const t = useT();
-  const { session } = useSession();
+  const context = useAppContext();
   const profile = useCustomerProfile();
   const recent = useMyReservations(0, 3);
-  const name = profile.data?.firstName || session?.firstName || "";
+  // The greeting uses the APPLICATION profile (the backend's answer), never the provider's metadata.
+  const name = (context.status === "ready" ? context.me.profile.firstName ?? context.me.profile.displayName : null) ?? profile.data?.firstName ?? "";
   const failure = profile.error ?? recent.error;
   return (
-    <RequireSession>
+    <>
       <h1 className="text-h1">{t("account.overview.hello", { name })}</h1>
       <p className="text-body mt-1 text-ink-soft">{t("account.overview.intro")}</p>
       {failure != null && <div className="mt-5"><AccountError error={failure} onRetry={() => { profile.reload(); recent.reload(); }} /></div>}
@@ -146,18 +182,22 @@ export function OverviewView() {
         <div className="mb-3 flex items-baseline justify-between"><h2 id="recent-title" className="text-h2">{t("account.overview.recent")}</h2><Link href="/account/reservations" className="text-label font-semibold text-brand-700 underline underline-offset-2">{t("account.overview.viewAll")}</Link></div>
         {recent.loading && !recent.items.length ? <Skeleton className="h-16 w-full" /> : recent.items.length === 0 ? <p className="text-label font-normal text-ink-soft">{t("account.reservations.empty")}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{recent.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>}
       </section>
-    </RequireSession>
+    </>
   );
 }
 
 const PAGE_SIZE = 10;
 
 export function ReservationsView() {
+  return <RequireSession><ReservationsBody /></RequireSession>;
+}
+
+function ReservationsBody() {
   const t = useT();
   const [page, setPage] = useState(0);
   const mine = useMyReservations(page, PAGE_SIZE);
   return (
-    <RequireSession>
+    <>
       <h1 className="text-h1">{t("account.reservations.title")}</h1>
       {mine.error != null ? (
         <div className="mt-6"><AccountError error={mine.error} onRetry={mine.reload} /></div>
@@ -177,20 +217,68 @@ export function ReservationsView() {
           )}
         </>
       )}
-    </RequireSession>
+    </>
   );
 }
 
 export function ProfileView() {
+  return <RequireSession><ProfileBody /></RequireSession>;
+}
+
+function ProfileBody() {
   const t = useT();
   const profile = useCustomerProfile();
   return (
-    <RequireSession>
+    <>
       <h1 className="text-h1">{t("account.profile.title")}</h1>
       {profile.error != null ? <div className="mt-6"><AccountError error={profile.error} onRetry={profile.reload} /></div>
         : profile.data ? <ProfileForm initial={profile.data} />
         : <div role="status" aria-label={t("common.loading")} className="mt-6"><Skeleton className="h-64 max-w-xl" /></div>}
-    </RequireSession>
+      <PreferencesForm />
+    </>
+  );
+}
+
+/**
+ * The preferred currency. It is stored by the API (`PUT /api/v1/me/preferences`) and what the form shows afterwards is the API's answer; nothing is kept in the browser. Choosing
+ * a currency never converts a price: it only picks which of a product's own prices is shown first, where the product has one in that currency.
+ */
+function PreferencesForm() {
+  const t = useT();
+  const toast = useToast();
+  const context = useAppContext();
+  const stored = context.status === "ready" ? context.me.preferences : null;
+  const canEdit = context.status === "ready" && context.me.capabilities.includes("EDIT_PREFERENCES");
+  const [choice, setChoice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
+  if (!stored || !canEdit) return null;
+  const value = choice ?? stored.currency ?? "";
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSaving(true);
+    setFailure(undefined);
+    try {
+      const saved = await savePreferences({ currency: value || null, locale: stored.locale });
+      appContext.applyPreferences({ currency: saved.currency === "HTG" || saved.currency === "USD" ? saved.currency : null, locale: saved.locale === "fr" || saved.locale === "ht" ? saved.locale : null });
+      setChoice(null);
+      toast.show({ tone: "success", message: t("account.preferences.saved") });
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form method="post" onSubmit={submit} className="mt-6 grid max-w-2xl gap-4 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-7" aria-labelledby="prefs-title">
+      <h2 id="prefs-title" className="text-h3">{t("account.preferences.title")}</h2>
+      {failure != null && (isSessionProblem(failure) ? <AccountError error={failure} onRetry={() => setFailure(undefined)} /> : <Alert tone="danger" live="assertive">{t(apiErrorKey(failure))}</Alert>)}
+      <SelectField label={t("account.preferences.currencyLabel")} hint={t("account.preferences.currencyHint")} value={value} onChange={(e) => setChoice(e.target.value)}>
+        <option value="">{t("account.preferences.currencyNone")}</option>
+        {market.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+      </SelectField>
+      <div><Button type="submit" loading={saving} disabled={value === (stored.currency ?? "")}>{t("account.preferences.save")}</Button></div>
+    </form>
   );
 }
 
@@ -218,6 +306,7 @@ function ProfileForm({ initial }: { initial: { firstName: string | null; lastNam
       const saved = await saveProfile({ firstName: draft.firstName.trim(), lastName: draft.lastName.trim(), dialCode: draft.dialCode, phone: draft.phone.trim(), email: email || undefined });
       setDraft({ firstName: saved.firstName ?? "", lastName: saved.lastName ?? "", dialCode: saved.dialCode ?? draft.dialCode, phone: saved.phone ?? "" });
       toast.show({ tone: "success", message: t("account.profile.saved") });
+      void appContext.refresh();   // the header and greeting show the NAME the backend now holds
     } catch (err) {
       const fields = fieldProblems(err);
       const mapped: Record<string, string> = {};

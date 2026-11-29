@@ -8,6 +8,7 @@ export const api: typeof frApi = {
     timeout: "Sèvè a pran twòp tan pou reponn. Eseye ankò talè konsa.",
     invalid_response: "Sèvè a bay yon repons nou pa tann. Eseye ankò talè konsa.",
     session_expired: "Sesyon ou an fini. Konekte ankò pou kontinye.",
+    account_suspended: "Kont ou sispann. Kontakte magazen an.",
     unauthenticated: "Sesyon ou an fini. Konekte ankò pou kontinye.",
     forbidden: "Ou pa gen aksè nan paj sa a.",
     not_found: "Nou pa jwenn sa.",

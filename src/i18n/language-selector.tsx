@@ -11,7 +11,7 @@ function persistLocale(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** Visible FR | KR switch. Remembers the choice in a cookie (read by the proxy on the next visit). */
+/** Visible FR | HT switch. Remembers the choice in a cookie (read by the proxy on the next visit). */
 export function LanguageSelector({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useT();

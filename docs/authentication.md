@@ -101,13 +101,20 @@ is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the l
 **Verified locally with the real Supabase stack (`npm run e2e:oauth`, 27 checks; not Google):** button in fr and ht next to the unchanged e-mail form; click stores the PKCE verifier cookie and navigates to `/auth/v1/authorize?provider=google` with an S256 challenge and the exact locale callback; open-redirect `next` replaced; a REAL PKCE `?code=` issued by GoTrue (via magic link, the same callback shape) is exchanged, session cookies written, `next` honoured, `//evil.example` refused, reuse of the code refused; cancelled, failed, invalid and verifier-less callbacks end on the Google error page in fr and ht without a session. Observation: after an exchange the main verifier cookie is removed, but supabase-js leaves its own per-flow bookkeeping cookies (`…-auth-token-flow-<hash>-code-verifier`, `…-flows-code-verifier`); they are library internals.
 
 ## Concepts (keep them apart)
-1. **Supabase user identity** — who signed in (`auth.users`). Created by sign-up; e-mail verified by Supabase.
+1. **Supabase user identity** — who signed in (`auth.users`). Created by sign-up; e-mail verified by Supabase. This is the only thing Supabase decides.
 2. **Ana Dépôt customer profile** — optional business record linked to that identity (`customerProfileId` in `/me`), owned by the backend.
-3. **Staff membership** — a backend record (`staff_members`) created by a trusted administrative process, **never** by registration and never from `user_metadata`.
-4. **Store permissions** — what a staff member may do. The role model/permission matrix is an **open business decision**; the frontend only asks
-   `canAccessAdmin(me)` (`src/lib/auth/authorization.ts`) and carries `permissions` opaquely for later.
+3. **Account settings** — `user_accounts` in the API database: `ACTIVE` or `SUSPENDED`, plus the preferred currency (`HTG` or `USD`) and locale. A missing row is an active account with no preference. Not Supabase user metadata.
+4. **Staff membership** — a backend record (`staff_members`) created by a trusted administrative process, **never** by registration and never from `user_metadata`.
+5. **Store permissions** — the member's role (`OWNER`, `MANAGER`, `STAFF`) in that same table. The API turns it into permissions on every request (`../ana-depot-api/docs/auth.md`). The frontend only uses them to decide what to show.
 
 Registering an account never makes anyone staff. An authenticated customer opening `/admin` gets "access denied".
+
+## Application context (after sign-in)
+Supabase proves identity. The API is the source of the profile, the preferences, the account status and what the interface may offer. After the session exists, the browser calls `GET /api/v1/me` with `Authorization: Bearer <access token>` (`src/lib/auth/app-context.ts`, one shared in-flight load per user, reused until the user changes, the answer is unusable, or it is older than five minutes). The answer is kept in that store. Protected account screens render nothing of their data until it has loaded: a suspended account sees the suspension notice and a sign-out (no `/me/profile` call), an expired token sees a sign-in link, an API failure sees a retry. A failed context request never shows the account as open.
+
+`capabilities` decides which actions to offer (`RESERVE`, `OWN_RESERVATIONS`, `EDIT_PROFILE`, `EDIT_PREFERENCES`, `ADMINISTRATION`, `COMPLETE_STAFF_MFA`). Hiding a link is not authorization: `/admin` and every `/api/v1/**` write are checked again on the server. The header shows `profile.displayName` and `profile.avatarUrl` from that answer (the avatar only when the API returned an `https` URL). Preferred currency is `PUT /api/v1/me/preferences` and only reorders which of the product's own prices is shown first; prices are never converted. A guest makes no `/me` request and keeps the existing default currency.
+
+Verified against a local GoTrue, Mailpit and the real API: `npm run e2e:app-context` (see the file header for the required local URLs). Not verified against a hosted Supabase project.
 
 ## Configuration
 Copy `.env.example` to `.env.local`:
@@ -123,8 +130,8 @@ Copy `.env.example` to `.env.local`:
 
 **`NEXT_PUBLIC_*` variables are inlined at BUILD time**: changing them requires a rebuild (`npm run build`), not just a restart.
 
-Which calls are made from where: **browser -> Supabase Auth** (sign-in/up, recovery, refresh) and, once screens are connected, **browser -> API** through `browserApiClient()`
-(bearer token read from the current Supabase session on every call; never logged). **Server (Next) -> API**: only `GET /api/v1/me` for the admin gate and the account gate.
+Which calls are made from where: **browser -> Supabase Auth** (sign-in/up, recovery, refresh) and **browser -> API** through `browserApiClient()`
+(bearer token read from the current Supabase session on every call; never logged), including `GET /api/v1/me` for the application context. **Server (Next) -> API**: `GET /api/v1/me` for the admin gate and the account gate.
 `NEXT_PUBLIC_*` values are inlined at **build** time: change them and rebuild.
 
 The **service-role key is not used by this app** and must never be added to the web project or exposed to the browser. Never commit real values

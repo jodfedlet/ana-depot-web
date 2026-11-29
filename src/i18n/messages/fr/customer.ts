@@ -218,6 +218,16 @@ export const customer = {
   },
   account: {
     nav: { label: "Sections du compte", overview: "Aperçu", reservations: "Réservations", profile: "Profil", administration: "Administration", signOut: "Se déconnecter" },
+    suspended: { title: "Votre compte est suspendu", text: "Le magasin a suspendu l'accès à votre compte. Vos réservations en cours ne sont pas affectées. Contactez le magasin pour en savoir plus." },
+    context: { unavailableTitle: "Impossible de charger votre compte", unavailableText: "Nous n'avons pas pu joindre le service. Rien n'a été modifié. Réessayez dans un instant.", retry: "Réessayer" },
+    preferences: {
+      title: "Préférences",
+      currencyLabel: "Devise préférée",
+      currencyHint: "Les produits vendus dans cette devise s'affichent d'abord avec leur prix dans cette devise. Aucune conversion n'est faite : chaque devise a son propre prix.",
+      currencyNone: "Aucune préférence",
+      save: "Enregistrer la préférence",
+      saved: "Préférence enregistrée.",
+    },
     gate: { title: "Connectez-vous pour voir votre compte", text: "Vos réservations et votre profil se trouvent ici." },
     overview: {
       hello: "Bonjour, {name}",

@@ -6,6 +6,7 @@ import { LanguageSelector } from "@/i18n/language-selector";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
 import { usePickupView } from "@/lib/api/pickup-hooks";
+import { useSession } from "@/lib/auth/use-session";
 import { useNavItems } from "./use-nav-items";
 
 const heading = "text-eyebrow mb-3 text-brand-200";
@@ -18,6 +19,8 @@ const linkCls = "text-label inline-flex min-h-9 items-center font-normal text-br
 export function Footer() {
   const t = useT();
   const nav = useNavItems();
+  const { status } = useSession();
+  const signedIn = status === "signed_in";
   const { view } = usePickupView();
   const loc = view?.status === "available" ? view.location : null;
   return (
@@ -42,8 +45,15 @@ export function Footer() {
           <ul className="space-y-1">
             <li><Link className={linkCls} href="/reservations">{t("nav.trackReservation")}</Link></li>
             <li><Link className={linkCls} href="/cart">{t("footer.cart")}</Link></li>
-            <li><Link className={linkCls} href="/auth/login">{t("nav.signIn")}</Link></li>
-            <li><Link className={linkCls} href="/auth/sign-up">{t("footer.createAccount")}</Link></li>
+            {/* Mirror the header: signed-in people get their account, guests get sign-in / create account. */}
+            {signedIn ? (
+              <li><Link className={linkCls} href="/account">{t("nav.account")}</Link></li>
+            ) : (
+              <>
+                <li><Link className={linkCls} href="/auth/login">{t("nav.signIn")}</Link></li>
+                <li><Link className={linkCls} href="/auth/sign-up">{t("footer.createAccount")}</Link></li>
+              </>
+            )}
           </ul>
           <h2 className={`${heading} mt-7`}>{t("footer.help")}</h2>
           <ul className="space-y-1">

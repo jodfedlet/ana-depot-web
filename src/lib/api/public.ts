@@ -1,7 +1,7 @@
 import { type CatalogQuery, type SortKey } from "../catalog-types";
 import { currencyDigits } from "../money";
 import { anonymousApiClient } from "./client";
-import type { CategoryDto, MeDto, PageDto, PickupDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
+import type { CategoryDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
 import { ApiError, newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
 
@@ -103,6 +103,8 @@ export const cancelReservation = (reference: string, phone: string, reason: stri
 // ---- customer account (token required) --------------------------------------------------------------------------------------------------------
 
 export const getMe = async (o: Opts = {}) => (await customerClient()).get<MeDto>("/api/v1/me", undefined, o);
+export const savePreferences = async (body: { currency?: string | null; locale?: string | null }, o: Opts = {}) =>
+  (await customerClient()).put<PreferencesDto>("/api/v1/me/preferences", body, o);
 export const getProfile = async (o: Opts = {}) => (await customerClient()).get<ProfileDto>("/api/v1/me/profile", undefined, o);
 export const saveProfile = async (body: { firstName: string; lastName: string; dialCode: string; phone: string; email?: string }, o: Opts = {}) =>
   (await customerClient()).put<ProfileDto>("/api/v1/me/profile", body, o);

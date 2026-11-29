@@ -52,6 +52,7 @@ export const store: typeof frStore = {
     wholesale: "Pri an gwo",
     trackReservation: "Swiv rezèvasyon m",
     account: "Kont",
+    accountOf: "Kont {name}",
     administration: "Administrasyon",
     signIn: "Konekte",
     searchOpen: "Chèche pwodwi",

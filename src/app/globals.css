@@ -1,10 +1,25 @@
 @import "tailwindcss";
 
 /*
+ * Force the deep-brand utilities into every CSS build. Turbopack's incremental scan has dropped
+ * `bg-brand-900` / `text-brand-200` (and their CSS variables) from the DEV stylesheet while the
+ * production build stayed correct — footer, auth brand panel and announcement bar rendered as pale
+ * text on the canvas (docs/audit-2026-11-29.md UX-09; docs/design-system.md). `@source inline` is
+ * Tailwind's allow-list: the classes stay generated even when a scan miss happens.
+ */
+@source inline("bg-brand-900");
+@source inline("bg-brand-900/40");
+@source inline("text-brand-200");
+@source inline("decoration-brand-200");
+@source inline("border-brand-200");
+
+/*
  * Ana Dépôt — design tokens.
  * Single source of truth for color, type, radius and shadow. Components use the
  * semantic names (canvas, surface, ink, line, brand, accent...) — never raw hex.
  * To rebrand: change the brand/accent/sand values below.
+ *
+ * ONE `@theme` block only (Turbopack kept only the last of several; see docs/design-system.md).
  */
 @theme {
   /* Surfaces */

@@ -6,6 +6,8 @@ import { ProductImage } from "@/components/ui/product-image";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
 import type { Product } from "@/lib/catalog-types";
+import { withPreferredCurrency } from "@/lib/catalog/offers";
+import { usePreferredCurrency } from "@/lib/auth/use-app-context";
 import { discountPercent } from "@/lib/money";
 import { displayPrice, hasVariants } from "@/lib/product";
 import { QuickAdd } from "./quick-add";
@@ -13,8 +15,10 @@ import { QuickAdd } from "./quick-add";
 export const CARD_IMAGE_SIZES = "(min-width:1280px) 22vw, (min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw";
 
 /** Every optional field (compare price, rating, badge, availability) may be absent. */
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({ product: sold, priority = false }: { product: Product; priority?: boolean }) {
   const t = useT();
+  // The signed-in person's preferred currency (stored by the API) puts that price first; guests and people without a preference see the product as before.
+  const product = withPreferredCurrency(sold, usePreferredCurrency());
   const unitLabel = useUnitLabel();
   const { price, from } = displayPrice(product);
   // The wholesale hint comes from the first currency that has tiers (each currency has its own tiers).

@@ -95,7 +95,8 @@ Two rules shape everything:
 
 - **Identity is not authorization.** Supabase says *who* someone is. Only a row in the backend's `staff_members` table makes them staff. A customer account is never staff, and nothing in a token's
   metadata can grant access. The administration is checked **on the server** (`/admin` renders nothing for anyone the API does not confirm as staff) and again by the API on every `/api/v1/admin/**` call.
-- **The backend is the rule engine.** The web app never computes prices, stock or statuses; it displays what the API answers.
+- **The backend owns the application context.** After sign-in the web app calls `GET /api/v1/me` and shows the profile, the preferred currency and the account status from that answer. Preferences live in the API database (`user_accounts`), not in Supabase. A suspended account is refused by the API on the next request; hiding a button is not the protection.
+- **The backend is the rule engine.** The web app never computes prices, stock or statuses; it displays what the API answers. A preferred currency only chooses which of a product's own prices (HTG or USD) is shown first. Prices are never converted.
 
 ### Repository structure
 
@@ -461,6 +462,7 @@ All commands from `ana-depot-web` unless stated. Everything marked **local** nee
 | **Production build** | `npm run build` (plain Next build) · `npm run cf:build:dev` / `cf:build:prod` (Worker bundle + guards) | env vars of §4.6 |
 | **Browser, stub stack** | `npm run e2e:stub`, `npm run e2e:admin-entry`, `npm run e2e:unavailable` | a build, Chromium, `WEB_URL` (see each file's header); the stub (`e2e/stub-supabase/stub.mjs`) is a **fake** Supabase + `/me` |
 | **Browser, real local Supabase** | `npm run e2e:auth-flows`, `npm run e2e:oauth` | local Supabase + Mailpit, `node e2e/real-supabase/stub-api.mjs` |
+| **Application context** | `npm run e2e:app-context` | local Supabase + Mailpit + the real API (`e2e/real-supabase/app-context.mjs`); not a hosted project |
 | **Browser, real local stack** (Supabase + the real API + MinIO) | `npm run e2e:real`, `e2e:storefront`, `e2e:admin`, `e2e:roles`, `e2e:cancel`, `e2e:notifications`, `e2e:a11y` | see `e2e/storefront/README.md`, `e2e/admin/README.md` |
 | MFA / team | `npm run e2e:team` | the API started with `ANA_STAFF_REQUIRE_MFA=true` (the other suites need it off) |
 | PWA | `npm run e2e:pwa`, `npm run e2e:pwa-update` | production build, Chromium |

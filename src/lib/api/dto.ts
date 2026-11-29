@@ -124,5 +124,7 @@ export interface ReservationViewDto {
 }
 
 /** `staff` is true only for a session that may use the administration; `mfaRequired`: an active team member whose session still needs a second factor. */
-export interface MeDto { userId: string; email: string | null; emailVerified: boolean; staff: boolean; mfaRequired?: boolean; mfaRecovered?: boolean; role?: string | null; permissions: string[]; customerProfileId: string | null }
+export interface MeDto { userId: string; email: string | null; emailVerified: boolean; staff: boolean; mfaRequired?: boolean; mfaRecovered?: boolean; role?: string | null; permissions: string[]; customerProfileId: string | null; accountStatus?: "ACTIVE" | "SUSPENDED"; profile?: unknown; preferences?: unknown; capabilities?: string[] }
+/** `PUT /api/v1/me/preferences`: the preferences as the API stored them. */
+export interface PreferencesDto { currency: string | null; locale: string | null }
 export interface ProfileDto { id: string | null; firstName: string | null; lastName: string | null; dialCode: string | null; phone: string | null; email: string | null }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fr } from "./messages/fr";
 import { ht } from "./messages/ht";
-import { negotiateLocale } from "./config";
+import { localeNames, negotiateLocale } from "./config";
 import { formatDate, formatDateTime } from "./format";
 import { localizeHref, stripLocale } from "./navigation";
 import { createT } from "./types";
@@ -98,6 +98,10 @@ describe("locale helpers", () => {
     expect(negotiateLocale("en-US,fr;q=0.8")).toBe("fr");
     expect(negotiateLocale("en-US")).toBe("fr"); // default language
     expect(negotiateLocale(null)).toBe("fr");
+  });
+  it("labels Haitian Creole as HT (ISO 639-1), never KR (Korea)", () => {
+    expect(localeNames.ht.short).toBe("HT");
+    expect(localeNames.fr.short).toBe("FR");
   });
   it("prefixes internal links only", () => {
     expect(localizeHref("/products?x=1", "ht")).toBe("/ht/products?x=1");

@@ -105,3 +105,21 @@ describe("cart keeps each line's currency (HTG and USD never merged or converted
     expect(cartSubtotals(up).map((t) => t.currency)).toEqual(["HTG", "USD"]);
   });
 });
+
+describe("preferred currency (stored by the API) chooses WHICH price is shown, never converts one", () => {
+  const both = make(dto("sofa", [price("HTG", "9000.00"), price("USD", "70.00")]));
+  const htgOnly = make(dto("rug", [price("HTG", "500.00")]));
+  it("puts the preferred currency's own price first and keeps the other price", async () => {
+    const { withPreferredCurrency } = await import("./catalog/offers");
+    const usd = withPreferredCurrency(both, "USD");
+    expect(usd.price).toMatchObject({ currency: "USD", amount: G(70) });
+    expect(usd.offers.map((o) => o.currency)).toEqual(["USD", "HTG"]);
+    expect(buildCartLine(usd, undefined, 1).unitPrice).toMatchObject({ currency: "USD", amount: G(70) });
+  });
+  it("is the product as it was for a guest, for no preference, for a product not sold in that currency", async () => {
+    const { withPreferredCurrency } = await import("./catalog/offers");
+    expect(withPreferredCurrency(both, null)).toBe(both);
+    expect(withPreferredCurrency(both, "HTG")).toBe(both);
+    expect(withPreferredCurrency(htgOnly, "USD")).toBe(htgOnly);   // never generated or converted from HTG
+  });
+});

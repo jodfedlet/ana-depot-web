@@ -16,6 +16,7 @@ import { snapshotFor, unitPriceFor } from "@/lib/catalog/pricing";
 import { inCurrency } from "@/lib/catalog/offers";
 import type { Product } from "@/lib/catalog-types";
 import { availabilityTone, findVariant, hasVariants } from "@/lib/product";
+import { usePreferredCurrency } from "@/lib/auth/use-app-context";
 import { useCart } from "@/lib/stores/cart-store";
 import { OptionPicker } from "./option-picker";
 import { ProductGallery } from "./product-gallery";
@@ -40,7 +41,10 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const cart = useCart();
   const toast = useToast();
   // One product, possibly several currencies: the customer picks the currency to reserve in (never inferred from location).
-  const [chosenCurrency, setChosenCurrency] = useState(allOffers.offers[0]?.currency ?? allOffers.price.currency);
+  // Until they choose here, the signed-in person's preferred currency (stored by the API) is used when the product is sold in it; otherwise the product's first price, as for a guest.
+  const preferred = usePreferredCurrency();
+  const [picked, setChosenCurrency] = useState<string | null>(null);
+  const chosenCurrency = picked ?? (preferred && allOffers.offers.some((o) => o.currency === preferred) ? preferred : (allOffers.offers[0]?.currency ?? allOffers.price.currency));
   const product = useMemo(() => inCurrency(allOffers, chosenCurrency) ?? allOffers, [allOffers, chosenCurrency]);
   const [selection, setSelection] = useState(() => initialSelection(product));
   const [quantityRaw, setQuantity] = useState(product.minOrderQty);

@@ -50,6 +50,7 @@ export const store = {
     wholesale: "Prix de gros",
     trackReservation: "Suivre ma réservation",
     account: "Compte",
+    accountOf: "Compte de {name}",
     administration: "Administration",
     signIn: "Se connecter",
     searchOpen: "Rechercher des produits",

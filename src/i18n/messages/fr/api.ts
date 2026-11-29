@@ -6,6 +6,7 @@ export const api = {
     timeout: "Le serveur met trop de temps à répondre. Réessayez dans un instant.",
     invalid_response: "Réponse inattendue du serveur. Réessayez dans un instant.",
     session_expired: "Votre session a expiré. Reconnectez-vous pour continuer.",
+    account_suspended: "Votre compte est suspendu. Contactez le magasin.",
     unauthenticated: "Votre session a expiré. Reconnectez-vous pour continuer.",
     forbidden: "Vous n'avez pas accès à cette page.",
     not_found: "Élément introuvable.",

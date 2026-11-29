@@ -13,6 +13,9 @@ describe("the way into the administration is discoverable and stays safe", () =>
     const footer = read("components/layout/footer.tsx");
     expect(footer).toMatch(/<Link href="\/admin"[^>]*>\{t\("footer\.administration"\)\}/);
     expect(footer).not.toContain("next/link");
+    // Signed-in visitors see Compte, not Se connecter / Créer un compte (the session store decides).
+    expect(footer).toContain("useSession");
+    expect(footer).toMatch(/signedIn \?[\s\S]*href="\/account"[\s\S]*:[\s\S]*href="\/auth\/login"/);
   });
 
   it("the account navigation and the mobile menu offer it only through the staff check", () => {
@@ -27,8 +30,10 @@ describe("the way into the administration is discoverable and stays safe", () =>
 
   it("the storefront never imports the staff API or an admin feature to decide that (only /me)", () => {
     const hook = read("lib/auth/use-admin-entry.ts");
-    expect(hook).toContain('from "@/lib/api/public"');
-    expect(hook).not.toMatch(/api\/admin|features\/admin/);
+    const context = read("lib/auth/use-app-context.ts");
+    expect(hook).toContain('from "./use-app-context"');   // the shared application context: ONE /me per user, not a second request
+    expect(context).toContain('from "@/lib/api/public"');
+    expect(hook + context).not.toMatch(/api\/admin|features\/admin/);
     expect(hook).toContain("canSeeAdminEntry");
   });
 

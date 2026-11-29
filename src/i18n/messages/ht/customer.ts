@@ -221,6 +221,16 @@ export const customer: typeof frCustomer = {
   },
   account: {
     nav: { label: "Seksyon kont lan", overview: "Apèsi", reservations: "Rezèvasyon", profile: "Pwofil", administration: "Administrasyon", signOut: "Dekonekte" },
+    suspended: { title: "Kont ou sispann", text: "Magazen an sispann aksè a kont ou. Rezèvasyon ou deja fè yo pa chanje. Kontakte magazen an pou plis enfòmasyon." },
+    context: { unavailableTitle: "Nou pa ka chaje kont ou", unavailableText: "Nou pa t ka rive jwenn sèvis la. Anyen pa chanje. Eseye ankò talè konsa.", retry: "Eseye ankò" },
+    preferences: {
+      title: "Preferans",
+      currencyLabel: "Lajan ou pi pito",
+      currencyHint: "Pwodwi ki vann nan lajan sa a parèt an premye ak pri yo nan lajan sa a. Pa gen konvèsyon : chak lajan gen pwòp pri li.",
+      currencyNone: "Pa gen preferans",
+      save: "Anrejistre preferans lan",
+      saved: "Preferans lan anrejistre.",
+    },
     gate: { title: "Konekte pou w wè kont ou", text: "Rezèvasyon w yo ak pwofil ou yo la." },
     overview: {
       hello: "Bonjou, {name}",

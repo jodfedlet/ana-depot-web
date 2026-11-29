@@ -38,7 +38,8 @@ search field use the control radius. Never invent products, reviews, testimonial
 Rules: primary buttons are `brand-700`; `accent` only for discounts/promotions/wholesale hints; text on `brand-700`, `brand-800/900`,
 `accent-600` is white (all ≥ 4.5:1); secondary text on deep brand surfaces is `brand-100`, headings/eyebrows `brand-200`.
 **One `@theme` block only** in `globals.css` (the shadcn aliases for the auth block live in it too): the Turbopack dev server kept only the last of several
-`@theme` blocks, which once left the sign-in button without a background in development.
+`@theme` blocks, which once left the sign-in button without a background in development. Deep-brand utilities (`bg-brand-900`, `text-brand-200`, …) are also listed with
+`@source inline(…)` at the top of that file so Turbopack cannot drop them from the DEV stylesheet (production was always correct; see audit UX-09).
 
 ## Typography
 Two families: **Fraunces** (display/headings, `font-display`) and **Geist Sans** (everything else).

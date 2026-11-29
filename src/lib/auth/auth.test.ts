@@ -12,7 +12,8 @@ import { safeNextPath } from "../safe-next-path";
  * access decisions, state transitions). The auth forms' Supabase calls are covered by the browser suites (e2e/stub-supabase, e2e/real-supabase). They do NOT prove that a real Supabase project accepts the
  * calls — that needs a real project (see docs/auth.md) and is not covered here.
  */
-const me = { userId: "u1", email: "a@b.co", emailVerified: true, staff: false, mfaRequired: false, mfaRecovered: false, role: null as string | null, permissions: [] as string[], customerProfileId: null };
+const me = { userId: "u1", email: "a@b.co", emailVerified: true, staff: false, mfaRequired: false, mfaRecovered: false, role: null as string | null, permissions: [] as string[], customerProfileId: null,
+  accountStatus: "ACTIVE" as "ACTIVE" | "SUSPENDED", profile: { displayName: null, firstName: null, lastName: null, avatarUrl: null, complete: false }, preferences: { currency: null as "HTG" | "USD" | null, locale: null as "fr" | "ht" | null }, capabilities: [] as string[] };
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwtWithRole = (role: string) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ iss: "supabase", role })}.${"s".repeat(20)}`;
