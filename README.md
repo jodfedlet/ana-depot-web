@@ -57,8 +57,8 @@ Only technologies that are actually used:
 | Authentication UI | The official **Supabase UI Library** blocks `password-based-auth-nextjs` and `social-auth-nextjs`, copied as source into `src/components/auth-block/` (no custom login/sign-up/recovery forms) |
 | Authentication client | `@supabase/supabase-js` 2.x, `@supabase/ssr` (cookie sessions, PKCE) |
 | Backend ([`ana-depot-api`](../ana-depot-api)) | **Spring Boot 4.1.2**, **Java 25**, Maven, Spring Data JPA, Flyway (schema migrations V1…V20), Hibernate in `validate` mode |
-| Database | **PostgreSQL 14+** (the app is provider-independent; **Supabase PostgreSQL** is the intended host, plain PostgreSQL 17 locally) |
-| Identity | **Supabase Auth**. The API only *verifies* Supabase JWTs (ES256/RS256 through the project's JWKS); it never sees passwords and holds no Supabase secret key |
+| Database | **PostgreSQL 14+ on any standard host** (Azure, AWS RDS, Supabase-hosted, self-hosted…). The database is **independent of Supabase** (ADR 0016): the API connects over plain JDBC, uses no Supabase API, role or extension, and is tested on plain PostgreSQL 14–18. Plain PostgreSQL 17 locally |
+| Identity | **Supabase Auth, and only that** (users, sign-in, Google, MFA, auth e-mails). The API only *verifies* Supabase JWTs (ES256/RS256 through the project's JWKS); it never sees passwords and holds no Supabase secret key |
 | Product images | **Cloudflare R2** (S3 API, presigned uploads); **MinIO** stands in locally. Supabase Storage is deliberately not used |
 | Online payment (optional, off by default) | **Stripe Checkout** (hosted page), webhooks to the API |
 | E-mail to customers | SMTP from the API (`ANA_MAIL_*`); `log` mode writes files instead in development |
@@ -86,7 +86,7 @@ Only technologies that are actually used:
    and GET /auth/v1/settings                             │ JDBC                ┌────────────────────┐
    (which sign-in methods exist)                         ▼                     │ SMTP provider      │
                                           ┌──────────────────────────────┐ ──► │ customer e-mails   │
-                                          │ PostgreSQL (Supabase)        │     └────────────────────┘
+                                          │ PostgreSQL (any provider)    │     └────────────────────┘
                                           │ business data + staff_members│
                                           └──────────────────────────────┘
 ```
@@ -129,7 +129,7 @@ ana-depot/                       (a plain folder of your choice)
 | **npm** | **11.6.1** (`packageManager`) | the web app |
 | **Java (JDK)** | **25** (e.g. Temurin 25 via SDKMAN) | the API |
 | **Maven** | 3.9+ (`mvn`), or the wrapper `./mvnw` in `ana-depot-api` | the API |
-| **Docker** | recent | local PostgreSQL (`compose.yaml`), the local Supabase stack, and every API integration test (Testcontainers) |
+| **Docker** | recent | local PostgreSQL (`compose.yaml`), the local Supabase Auth stack, and every API integration test (Testcontainers) |
 | **Supabase CLI** | 2.67.1 was used | the *local* Supabase stack (not needed if you only use a hosted project) |
 | **Git** | any | cloning |
 | Chromium (Playwright's) | any recent | only for the browser suites in `e2e/`. They look in `~/.cache/ms-playwright`; `CHROMIUM_PATH=/path/to/chrome` overrides |
@@ -140,7 +140,7 @@ Supported development environment: Linux or macOS with Docker. (The commands bel
 
 ## 4. Local development setup
 
-Everything below is *verified locally* unless stated otherwise. You need three things running: a PostgreSQL database, a Supabase Auth, the API, and the web app.
+Everything below is *verified locally* unless stated otherwise. You need four things running: a PostgreSQL database (independent of Supabase), Supabase Auth (identity only), the API, and the web app.
 
 ### 4.1 Clone and install
 
@@ -235,7 +235,7 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | Variable | Purpose | Required | Where to get it |
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | `local` (development) or `prod` (production; **refuses to start** if required settings are missing) | yes | |
-| `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | the PostgreSQL connection (JDBC). *Secret* | yes (`local` profile supplies URL/user) | Supabase → *Connect* (direct or **session** pooler; never the transaction pooler) |
+| `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | the PostgreSQL connection (JDBC). *Secret* | yes (`local` profile supplies URL/user) | your PostgreSQL provider's connection string ([`database-providers.md`](../ana-depot-api/docs/database-providers.md); behind a transaction pooler Flyway needs its own direct connection) |
 | `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` | where tokens are verified (`<url>/auth/v1`). With both empty **every token is rejected** | yes | Supabase → Project Settings → API |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_AUDIENCE` | optional key-set URL override; audience default `authenticated` | no | |
 | `ANA_BOOTSTRAP_ADMIN_SUBJECT` | Supabase user id of the first administrator; used once (§6.4) | only for first setup | Supabase → Authentication → Users → *User UID* |
@@ -251,18 +251,18 @@ Never commit real values: `.env*` files are git-ignored and the repository conta
 
 ## 5. Supabase setup
 
-A Supabase project provides **identity** (Auth) and, in production, the **PostgreSQL database**. Create one project per environment (development and production) and never share keys between them.
+A Supabase project provides **identity (Auth) only**; the application database is a separate, provider-independent PostgreSQL (§5.2). Create one project per environment (development and production) and never share keys between them.
 Dashboard labels below are those at the time of writing (*documented, not verified* against a hosted project).
 
 ### 5.1 Create the project and get the values
-Dashboard → *New project* → choose a region and a strong database password (store it in a password manager). Then **Project Settings → API**: copy the **Project URL** and the **Publishable key** (these go to the web app, §4.6).
+Dashboard → *New project* → choose a region (the project's own database password is not used by this application). Then **Project Settings → API**: copy the **Project URL** and the **Publishable key** (these go to the web app, §4.6).
 Copy the **secret / service-role key nowhere**: neither application uses it.
 
-### 5.2 Database
-The tables are created by the API's Flyway migrations on its first start; you do not run SQL by hand. What *you* configure:
-1. A **dedicated application role** that owns the tables (not `postgres`, never `service_role`), created once in **SQL Editor**; the exact statements, the connection-string choices (direct vs **session pooler**, never the transaction pooler) and TLS settings are in [`ana-depot-api/docs/supabase-database.md`](../ana-depot-api/docs/supabase-database.md).
-2. Put the connection values in the API's `SPRING_DATASOURCE_*` variables (*Connect* button in the dashboard).
-3. **Data API lockdown:** Project Settings → API → remove `public` from *Exposed schemas* (or disable the Data API): the API server never uses it. Migration V11 also enables row-level security on every table. Verification queries are in the same document.
+### 5.2 Database (not a Supabase setting)
+The database is **not** part of the Supabase project. Use any standard PostgreSQL 14+ (a managed service, a container, your own server). The tables are created by the API's Flyway migrations on its first start; you do not run SQL by hand. What *you* configure:
+1. A **dedicated application role** that owns the tables (not a superuser), and a connection string with TLS. Provider-neutral instructions, per-provider notes and what has been verified: [`ana-depot-api/docs/database-providers.md`](../ana-depot-api/docs/database-providers.md).
+2. Put the connection values in the API's `SPRING_DATASOURCE_*` variables.
+3. Nothing in the application needs a Supabase API, role or extension. *Only if you choose to host this database on Supabase,* its provider-specific notes (poolers, Data API lockdown) are in [`supabase-database.md`](../ana-depot-api/docs/supabase-database.md); that is optional and not a requirement.
 
 ### 5.3 Authentication
 
@@ -289,7 +289,7 @@ Images use **Cloudflare R2**, not Supabase Storage. *Cloudflare dashboard → R2
 `NEXT_PUBLIC_ASSET_ORIGINS`. There are no "storage policies" in Supabase for this project. Details and checklist: [`ana-depot-api/docs/storage-r2.md`](../ana-depot-api/docs/storage-r2.md). *Real R2 has not been verified;* the opt-in test is `R2_TEST_ENABLED=true mvn test -Dtest=R2RealIntegrationTest`.
 
 ### 5.6 Migrations
-Applied by the API on start-up. To see the state: `select version, description, success from flyway_schema_history order by installed_rank;` in the SQL Editor (the table sits in the schema the application uses).
+Applied by the API on start-up. To see the state: `select version, description, success from flyway_schema_history order by installed_rank;` with any SQL client connected to the application's database (the table sits in the schema the application uses).
 
 ---
 
@@ -364,7 +364,7 @@ If it says `…is set but IGNORED: the store already has team members`, someone 
 
 **Then clean up (recommended).** Remove the variable (`az containerapp update … --remove-env-vars ANA_BOOTSTRAP_ADMIN_SUBJECT`, or delete it in the portal). It is already inert; removing it just avoids confusion.
 
-**Fallback if you cannot change the API's settings** (you can still open the database): Supabase **SQL Editor**:
+**Fallback if you cannot change the API's settings** (you can still open the application's database with any SQL client, e.g. `psql` or your database provider's console):
 ```sql
 -- 1. which schema holds the table (usually "public" or "ana_depot")
 select table_schema from information_schema.tables where table_name = 'staff_members';
@@ -399,7 +399,7 @@ Roles (fixed): **Owner** (everything, including team and settings), **Manager** 
 | What you see | Meaning | What to do |
 |---|---|---|
 | **"Accès refusé"** with your e-mail | You are signed in but are not a team member | Check the e-mail shown is the account you provisioned. Copy the ID shown and compare it with the value you gave the API. If you never provisioned it: §6.4. If you hold an invitation code: use the link on the same page |
-| API log: `…is set but IGNORED: the store already has team members` | The one-time setup already ran, possibly for a **different** account (a wrong but valid ID uses it up) | Supabase SQL Editor: `select user_id, active, role, note, granted_at from <schema>.staff_members;`. If the wrong account is listed and nobody else uses the administration yet: `delete from <schema>.staff_members where user_id = '<wrong id>';`, then provision again (§6.4). Never do this once real colleagues exist |
+| API log: `…is set but IGNORED: the store already has team members` | The one-time setup already ran, possibly for a **different** account (a wrong but valid ID uses it up) | Any SQL client on the application's database: `select user_id, active, role, note, granted_at from <schema>.staff_members;`. If the wrong account is listed and nobody else uses the administration yet: `delete from <schema>.staff_members where user_id = '<wrong id>';`, then provision again (§6.4). Never do this once real colleagues exist |
 | **"Vérification des autorisations impossible"** | The website cannot reach the API (or got an unexpected answer). Access is refused for safety | Check `NEXT_PUBLIC_API_BASE_URL` (a build variable), that the API is up (`/actuator/health`), and that it can verify tokens (`SUPABASE_URL` set to the **same** project) |
 | You are sent back to sign-in with *session expired* | The login expired or was revoked | Sign in again |
 | The second-factor screen appears | Normal for team members in production | Enrol or enter your code. Lost your phone: use a recovery code ("I lost my authenticator"); without one, an operator must remove your factor in the Supabase dashboard (Authentication → Users; the exact screen is not verified, see [`auth.md`](../ana-depot-api/docs/auth.md)) |
@@ -519,7 +519,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | **A customer cannot open the administration** | correct: customers are denied | the account must be provisioned (§6.4) or hold an invitation code |
 | **First administrator provisioning fails** | value is an e-mail, not a UUID; the API was not restarted; staff table already non-empty; the account was created in a different Supabase project than the API trusts | follow §6.4 *Check that it worked* and §6.7 |
 | Admin shows "Vérification des autorisations impossible" | API unreachable from the **server** of the web app, or CORS/URL wrong | check `NEXT_PUBLIC_API_BASE_URL` / `API_BASE_URL`, API health, `ANA_CORS_ALLOWED_ORIGINS` |
-| **Database migration fails** at API start | the application role does not own the tables, a pooler in transaction mode, or a manually edited schema (`ddl-auto=validate`) | use the direct/session connection and the owning role (`docs/supabase-database.md`); never edit tables by hand |
+| **Database migration fails** at API start | the application role does not own the tables, a pooler in transaction mode, or a manually edited schema (`ddl-auto=validate`) | use a direct (non-transaction-pooled) connection and the owning role (`docs/database-providers.md`); never edit tables by hand |
 | **Application does not update after deployment** | the Worker build did not finish or used old build variables; `NEXT_PUBLIC_*` changed without a rebuild | check the Workers Builds log, trigger a new build, then hard-reload |
 | **PWA shows an old version** | the new service worker is waiting until a safe moment | navigate to another page, or close all tabs of the site and reopen; DevTools → Application → Service Workers → *Unregister* / *Clear storage* for a stuck device. Reserve/tracking/auth pages are intentionally never auto-reloaded |
 | Images do not load or uploads fail | `R2_*` incomplete (uploads disabled by design), CORS rule on the bucket missing, `NEXT_PUBLIC_ASSET_ORIGINS` not set to the public origin | `docs/storage-r2.md` |
@@ -535,7 +535,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | API deployment (Azure, GitHub Actions) and staging runbook | [`github-actions-dev.md`](../ana-depot-api/docs/deployment/github-actions-dev.md), [`docs/staging/`](../ana-depot-api/docs/staging/README.md) |
 | PWA and updates | [docs/pwa.md](docs/pwa.md) |
 | Architecture of the API | [`ana-depot-api/docs/architecture.md`](../ana-depot-api/docs/architecture.md), ADRs in `ana-depot-api/docs/adr/` |
-| Database, migrations, providers | [`database.md`](../ana-depot-api/docs/database.md), [`database-providers.md`](../ana-depot-api/docs/database-providers.md), [`supabase-database.md`](../ana-depot-api/docs/supabase-database.md) |
+| Database, migrations, providers | [`database.md`](../ana-depot-api/docs/database.md), [`database-providers.md`](../ana-depot-api/docs/database-providers.md), [`supabase-database.md`](../ana-depot-api/docs/supabase-database.md) (only if you host the database on Supabase) |
 | API contract | [`ana-depot-api/docs/api.md`](../ana-depot-api/docs/api.md) |
 | Storefront and admin integration | [docs/storefront-integration.md](docs/storefront-integration.md), [docs/admin-integration.md](docs/admin-integration.md) |
 | Product model (catalog, pricing, stock, money) | [docs/product-model.md](docs/product-model.md) |
