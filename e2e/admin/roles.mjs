@@ -1,13 +1,13 @@
 /**
  * STAFF ROLES browser suite (D14, owner-approved: Owner / Manager / Staff) — LOCAL STACK: real API, LOCAL Supabase (throw-away users made with the local secret key).
  * Proves, for each role, what the screens show AND what the server does (a hidden button is never the protection). Run with `npm run e2e:roles`; setup as
- * e2e/storefront/README.md plus SUPABASE_LOCAL_SECRET_KEY. The API must run with ANA_STAFF_REQUIRE_MFA=false (as for the other suites).
+ * e2e/storefront/README.md plus E2E_SUPABASE_SECRET_KEY. The API must run with ANA_STAFF_REQUIRE_MFA=false (as for the other suites).
  */
 import crypto from "node:crypto";
 import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, productBySlug, results, section, settle, shot } from "../storefront/lib.mjs";
 
-const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
-if (!SK) { console.error("Set SUPABASE_LOCAL_SECRET_KEY (the LOCAL Supabase stack's secret key)."); process.exit(2); }
+const SK = process.env.E2E_SUPABASE_SECRET_KEY;
+if (!SK) { console.error("Set E2E_SUPABASE_SECRET_KEY (a SERVER-SIDE secret of the dedicated hosted test project; never used in a browser)."); process.exit(2); }
 const PASSWORD = "Str0ng-pass-1";
 const stamp = Date.now();
 const gotrue = (path, init = {}) => fetch(`${env.SB}/auth/v1${path}`, { ...init, headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });

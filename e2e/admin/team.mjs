@@ -2,13 +2,13 @@
  * TEAM + STAFF SECOND FACTOR browser suite — LOCAL STACK: the real Spring Boot API (started with ANA_STAFF_REQUIRE_MFA=true) and a LOCAL Supabase stack with TOTP MFA enabled
  * (dev/supabase/config.toml). Not a hosted Supabase test. Run with `npm run e2e:team`; setup as e2e/storefront/README.md plus:
  *   - the API MUST run with ANA_STAFF_REQUIRE_MFA=true (the other suites need it OFF: they sign in staff without a second factor)
- *   - SUPABASE_LOCAL_SECRET_KEY = the LOCAL stack's secret key (creates throw-away users, removes their factors; never used in a browser)
+ *   - E2E_SUPABASE_SECRET_KEY = the dedicated test project's secret key, server-side only (creates throw-away users, removes their factors; never used in a browser)
  */
 import crypto from "node:crypto";
 import { bodyText, check, env, launch, newPage, overflow, pageErrors, section, settle, shot, sleep } from "../storefront/lib.mjs";
 
-const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
-if (!SK) { console.error("Set SUPABASE_LOCAL_SECRET_KEY (the LOCAL Supabase stack's secret key)."); process.exit(2); }
+const SK = process.env.E2E_SUPABASE_SECRET_KEY;
+if (!SK) { console.error("Set E2E_SUPABASE_SECRET_KEY (a SERVER-SIDE secret of the dedicated hosted test project; never used in a browser)."); process.exit(2); }
 const PASSWORD = "Str0ng-pass-1";
 const gotrue = (path, init = {}) => fetch(`${env.SB}/auth/v1${path}`, { ...init, headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
 

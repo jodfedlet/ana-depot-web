@@ -182,20 +182,19 @@ A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) 
 
 **Entry point.** `/admin` (also reached from the bare, language-less URL through the proxy) is the one place to start: it sits behind this gate and, for a verified team member, redirects to `/{locale}/admin/dashboard`.
 After signing in through `/auth/login?next=/admin` the same gate runs again, so an administrator lands on the dashboard and a customer gets "Access denied". There is no separate admin sign-in, no admin sign-up and no second account:
-an administrator is an ordinary Supabase account that also has a `staff_members` row in the backend. The first administrator is provisioned through the backend (`ANA_BOOTSTRAP_ADMIN_SUBJECT`, then invitation codes): see `../ana-depot-api/docs/auth.md`.
+an administrator is an ordinary Supabase account that also has a `staff_members` row in the backend. Administrators are Supabase users with a trusted `app_metadata.roles` (synchronized by the backend on sign-in; further staff by invitation codes): see `../ana-depot-api/docs/auth.md`.
 Browser check: `npm run e2e:admin-entry` (stub stack; what the backend refuses per endpoint and role is proven by the API's `AdminAccessMatrixIntegrationTest`).
 
 Caveat: layouts do not re-run on client-side navigations. The real protection for data is the backend, which
 authorizes every `/api/v1/admin/**` request from the bearer token; the gate decides what the first render shows. Hiding links is never the mechanism.
 
 ## Store Owner Setup
-The step-by-step guide for the business owner (create the account, find the account ID, enable social sign-in and account creation, provision the first administrator, open `/admin`, invite staff, what to do when access is denied, local and production) is **[README section 6](../README.md#6-store-owner-setup)**. This is the developer summary of what exists and where it lives.
+The step-by-step guide for the business owner (create the account, find the account ID, enable social sign-in and account creation, give the account the administrator role in Supabase, open `/admin`, invite staff, what to do when access is denied, local and production) is **[README section 6](../README.md#6-store-owner-setup)**. This is the developer summary of what exists and where it lives.
 
 | Need | Mechanism | Where |
 |---|---|---|
 | An account that can become the administrator | an ordinary Supabase account: `/auth/sign-up` (if account creation is open), an OAuth provider, or *Authentication > Users > Add user* in the dashboard | the auth block / Supabase |
-| The account's Supabase user id | shown **to its owner only** on the "Accès refusé" page of `/admin` (`CopyAccountId`, from the verified `/me` answer: `AdminAccess.forbidden.userId`), or *Authentication > Users > User UID* | `features/admin/admin-gate.tsx` |
-| First administrator | the API's one-time `ANA_BOOTSTRAP_ADMIN_SUBJECT` (inserts one OWNER row **only while `staff_members` is empty**, audits it, then is ignored for good), with a documented SQL fallback. **No web screen and no public endpoint**, by design: any such page would be a way to ask for staff rights | `../ana-depot-api/docs/auth.md#store-owner-setup`, `StaffBootstrap` |
+| Administrator | the account's trusted `app_metadata.roles` in Supabase (`admin` = Owner), synchronized by the API on sign-in. **No web screen, no public endpoint and no API variable**, by design: any such page would be a way to ask for staff rights | `../ana-depot-api/docs/auth.md#store-owner-setup` |
 | Further staff | one-time invitation codes: *Administration > Équipe*, redeemed at `/account/join-team` | `features/admin/team.tsx`, `features/account/join-team.tsx` |
 | Finding the administration | `/admin` (permanent entry point, locale-aware: `/fr/admin`, `/ht/admin`, bare `/admin` through the proxy); footer link on every storefront page; **Account > Administration** and the mobile menu for team members only (`lib/auth/use-admin-entry.ts`: one `GET /me` per signed-in user per page load, none for guests; `canSeeAdminEntry` = staff or second factor pending) | `components/layout/footer.tsx`, `features/account/account-views.tsx`, `components/layout/mobile-nav.tsx` |
 

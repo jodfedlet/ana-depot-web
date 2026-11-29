@@ -2,11 +2,11 @@
  * STOREFRONT browser suite — LOCAL STACK (real Spring Boot API + local Supabase + MinIO), not mocks and not a hosted project.
  * Prerequisites and how to run: e2e/storefront/README.md. Seed data first (e2e/storefront/seed.py).
  */
-import { admin, adminProduct, bodyText, check, env, key, launch, mailFor, linkOf, money, newPage, overflow, pageErrors, productBySlug, publicApi, results, section, settle, shot, sleep, uniqPhone } from "./lib.mjs";
+import { admin, adminProduct, blockedJourney, bodyText, check, env, hasInbox, key, newCustomerEmail, launch, mailFor, linkOf, money, newPage, overflow, pageErrors, productBySlug, publicApi, results, section, settle, shot, sleep, uniqPhone } from "./lib.mjs";
 
 const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, String(e.message).split("\n")[0]); } };
-const ref = /ANA-[A-Z0-9]{6}/;
+const ref = /ANA-[A-Z0-9]{6,12}/;
 
 const slugs = { tee: "t-shirt-en-coton", pot: "casserole-en-aluminium", hammer: "marteau-de-menuisier", lamp: "lampe-solaire", rug: "tapis-de-sol" };
 const P = {};
@@ -520,7 +520,7 @@ await run("errors", async () => {
 });
 
 // ================= 14. registered customer =================
-const customerEmail = `cust-${Date.now()}@example.test`;
+const customerEmail = newCustomerEmail("cust");   // a dedicated test address when an inbox is configured, otherwise a non-deliverable @example.test one
 const customerPw = "Str0ng-pass-1";
 const customerPhone = uniqPhone();
 let customerRef = null, customerToken = null, customerReservationId = null;
@@ -541,21 +541,38 @@ await run("accounts", async () => {
 
   const { ctx, page } = await newPage(browser);
   const since = Date.now() - 2000;
-  await page.goto(`${env.WEB}/fr/auth/sign-up`);
-  await settle(page);
-  await page.getByLabel("E-mail").fill(customerEmail);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
-  await page.getByLabel("Confirmer le mot de passe").fill(customerPw);
-  await page.getByRole("button", { name: "Créer le compte" }).click();
-  await page.waitForURL(/auth\/sign-up-success/, { timeout: 20000 });
-  check("registration (real Supabase Auth, supported UI block) asks to verify the e-mail", /Vérifiez votre e-mail/.test(await bodyText(page)));
-  const mail = await mailFor(customerEmail, "Confirmation", since);
-  check("a real verification e-mail arrived (Mailpit)", !!mail);
-  await page.goto(linkOf(mail));
+  if (hasInbox) {
+    // the real flow, on the HOSTED Supabase Auth project: the supported sign-up block, a real verification e-mail read from the test inbox, the real link
+    await page.goto(`${env.WEB}/fr/auth/sign-up`);
+    await settle(page);
+    await page.getByLabel("E-mail").fill(customerEmail);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
+    await page.getByLabel("Confirmer le mot de passe").fill(customerPw);
+    await page.getByRole("button", { name: "Créer le compte" }).click();
+    await page.waitForURL(/auth\/sign-up-success/, { timeout: 20000 });
+    check("registration (real hosted Supabase Auth, supported UI block) asks to verify the e-mail", /Vérifiez votre e-mail/.test(await bodyText(page)));
+    const mail = await mailFor(customerEmail, "Confirm", since);
+    check("a real verification e-mail arrived in the test inbox", !!mail);
+    await page.goto(linkOf(mail));
+  } else if (env.SK) {
+    // NO test inbox: registration with e-mail verification cannot run, and is reported as BLOCKED (never as passed). The rest of the account journey still runs with a dedicated test
+    // identity created server-side (privileged key) and signed in through the REAL sign-in UI of the hosted project.
+    blockedJourney("customer registration through the sign-up UI with real e-mail verification", "E2E_INBOX_COMMAND + E2E_CUSTOMER_EMAIL_TEMPLATE (a test inbox for the hosted project's e-mails)");
+    await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: env.SK, Authorization: `Bearer ${env.SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPw, email_confirm: true }) });
+    await page.goto(`${env.WEB}/fr/auth/login`);
+    await settle(page);
+    await page.getByLabel("E-mail").fill(customerEmail);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  } else {
+    blockedJourney("customer account journey (registration, sign-in, history, profile)", "E2E_INBOX_COMMAND + E2E_CUSTOMER_EMAIL_TEMPLATE, or the server-side E2E_SUPABASE_SECRET_KEY");
+    await ctx.close();
+    return;
+  }
   await page.waitForURL(/\/fr\/account/, { timeout: 20000 });
   await settle(page);
   let t = await bodyText(page);
-  check("verification link signs the customer in and opens the account", /\/fr\/account/.test(page.url()) && /Bonjour/.test(t));
+  check("verification link / sign-in opens the account", /\/fr\/account/.test(page.url()) && /Bonjour/.test(t));
   check("account history does NOT contain the earlier guest reservation (guests are never merged)", !t.includes(guestBefore) && /Aucune réservation/.test(t), guestBefore);
   const tokRes = await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPw }) });
   customerToken = (await tokRes.json()).access_token;
@@ -604,7 +621,7 @@ await run("accounts", async () => {
   check("no profile/customer data kept in localStorage", !(await page.evaluate(() => Object.keys(localStorage).some((k) => /profile|customer|reservation/i.test(k)))));
 
   // another customer must not read this one's data; customers have no staff access
-  const SK = process.env.SUPABASE_LOCAL_SECRET_KEY; // LOCAL stack only: used to create a second confirmed user; never sent to a browser
+  const SK = process.env.E2E_SUPABASE_SECRET_KEY; // used to create a second confirmed user; never sent to a browser
   if (SK) {
     const other = `other-${Date.now()}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: other, password: customerPw, email_confirm: true }) });
@@ -617,7 +634,7 @@ await run("accounts", async () => {
     const otherList = await (await fetch(`${env.API}/api/v1/me/reservations`, { headers: { Authorization: `Bearer ${otherTok}` } })).json();
     check("another customer's history is empty (no cross-account leakage)", otherList.items.length === 0);
   } else {
-    console.log("SKIP  cross-customer access checks (set SUPABASE_LOCAL_SECRET_KEY of the LOCAL stack to run them)");
+    console.log("SKIP  cross-customer access checks (set E2E_SUPABASE_SECRET_KEY to run them)");
   }
   check("a customer token is refused on the staff API (403)", (await fetch(`${env.API}/api/v1/admin/products`, { headers: { Authorization: `Bearer ${customerToken}` } })).status === 403);
   await page.goto(`${env.WEB}/fr/admin`);

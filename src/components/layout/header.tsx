@@ -1,10 +1,10 @@
 "use client";
 
 import { PackageSearch } from "lucide-react";
+import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LanguageSelector } from "@/i18n/language-selector";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
-import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { siteConfig } from "@/config/site";
 import { SearchBox } from "@/features/search/search-box";
 import { AccountLink } from "./account-link";
@@ -16,14 +16,14 @@ import { Wordmark } from "./wordmark";
 
 export function Header() {
   const t = useT();
-  const { mode } = usePaymentCapabilities();   // the announcement states only what the backend says can be paid right now
   const nav = useNavItems();
+  const announcement = siteConfig.showAnnouncement;
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 shadow-card backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
-      {siteConfig.showAnnouncement && (
+      {typeof announcement === "string" && announcement.trim() && (
         <div className="bg-brand-900 text-white">
           <p className="container-page text-caption flex min-h-9 flex-wrap items-center justify-center gap-x-2 py-1.5 text-center">
-            <span>{t(mode === "both" ? "announcement.messageBoth" : mode === "closed" ? "announcement.messageClosed" : "announcement.message")}</span>
+            <span>{announcement}</span>
             <Link href={siteConfig.announcementHref} className="font-semibold text-white underline decoration-brand-200 underline-offset-2 hover:decoration-white">
               {t("announcement.link")}
             </Link>
@@ -37,7 +37,10 @@ export function Header() {
           <SearchBox />
         </div>
         <div className="flex items-center gap-0.5 sm:gap-1 lg:ml-auto lg:gap-2">
-          <LanguageSelector className="mr-1" />
+          <div className="hidden lg:contents">
+            <CurrencySelector className="mr-1" />
+            <LanguageSelector className="mr-1" />
+          </div>
           <MobileSearch />
           <AccountLink />
           <CartLink />

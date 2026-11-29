@@ -8,7 +8,7 @@
  * makes no account request for a suspended account, and makes no request at all for a guest. It is NOT a test of a hosted Supabase project.
  *
  * Required environment (all local and explicit): WEB_URL, API_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY (the local publishable key), MAIL_URL (Mailpit),
- * OWNER_EMAIL / OWNER_PASSWORD (a REAL Supabase user already confirmed, whose id the API was started with as ANA_BOOTSTRAP_ADMIN_SUBJECT).
+ * OWNER_EMAIL / OWNER_PASSWORD (a REAL Supabase user already confirmed, whose token carries app_metadata.roles = ["admin"]).
  * It creates throwaway users named app-context-<timestamp>-*@example.com. Usage: node e2e/real-supabase/app-context.mjs   (or: npm run e2e:app-context)
  */
 import fs from "node:fs";

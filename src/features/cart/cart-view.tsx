@@ -18,11 +18,10 @@ import { useCartCheck } from "@/lib/api/cart-check";
 import { formatMoney } from "@/lib/money";
 import { useCart } from "@/lib/stores/cart-store";
 import { useOnline } from "@/lib/pwa/store";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { PaymentNotice } from "@/features/reservations/payment-notice";
 
 export function CartView() {
   const t = useT();
-  const cardOffered = useCardOffered();
   const locale = useLocale();
   const unitLabel = useUnitLabel();
   const cart = useCart();
@@ -41,14 +40,24 @@ export function CartView() {
     );
   }
 
-  const blocked = Object.keys(issues).length > 0;
+  const blocked = Object.keys(issues).length > 0 || cart.mixedCurrency;
+  const currencies = [...new Set(cart.lines.map((line) => line.unitPrice.currency))];
   const changed = Object.values(issues).some((i) => i.kind === "changed");
   const shortage = Object.values(issues).some((i) => i.kind === "unavailable" || i.kind === "insufficient");
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
       <div>
-        {cart.mixedCurrency && <Alert tone="info" title={t("cart.mixedTitle")} className="mb-4">{t("cart.mixedText")}</Alert>}
+        {cart.mixedCurrency && (
+          <Alert tone="warning" title={t("cart.mixedTitle")} className="mb-4">
+            {t("cart.mixedText")}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {currencies.map((code) => (
+                <Button key={code} size="sm" variant="outline" onClick={() => cart.replace(cart.lines.filter((line) => line.unitPrice.currency === code))}>{t("cart.keepCurrency", { currency: code })}</Button>
+              ))}
+            </div>
+          </Alert>
+        )}
         {check.loading && !check.checked && <p role="status" className="text-caption mb-4 text-ink-soft">{t("cart.checking")}</p>}
         {!online && <Alert tone="warning" live="polite" className="mb-4">{t("pwa.cartOffline")}</Alert>}
         {online && check.error != null && <Alert tone="info" live="polite" className="mb-4">{t("cart.checkFailed")}</Alert>}
@@ -104,11 +113,11 @@ export function CartView() {
           <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
           {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-2.5 font-normal text-ink-soft" valueClassName="text-h3 text-ink" />}
           <p className="text-caption mt-4 border-t border-line pt-4 text-ink-muted">{t("cart.note")}</p>
-          <ButtonLink href="/reserve" size="lg" full className="mt-5" aria-disabled={blocked || !online || undefined} tabIndex={blocked || !online ? -1 : undefined}>{t("cart.reserve")}</ButtonLink>
+          {blocked || !online ? <Button size="lg" full className="mt-5" disabled>{t("cart.reserve")}</Button> : <ButtonLink href="/reserve" size="lg" full className="mt-5">{t("cart.reserve")}</ButtonLink>}
           {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
         </div>
         <ul className="text-caption space-y-2.5 border-t border-line bg-brand-50/60 px-5 py-4 text-ink-soft sm:px-6">
-          <li className="flex gap-2.5"><Store aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><span className="font-medium text-ink">{t(cardOffered ? "cart.noOnlinePaymentBoth" : "cart.noOnlinePayment")}</span></li>
+          <li className="flex gap-2.5"><Store aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
           <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-brand-700" />{t("cart.guest")}</li>
         </ul>
       </aside>

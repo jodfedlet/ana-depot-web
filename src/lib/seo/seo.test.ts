@@ -139,7 +139,11 @@ describe("sitemap", () => {
     expect(urls).toContain(`${ORIGIN}/fr/categories/maison`);
     expect(urls).toContain(`${ORIGIN}/fr/info/how-it-works`);
     expect(urls.some((u) => /\/(admin|account|auth|cart|search|reserve|reservations|payment)(\/|$)/.test(u))).toBe(false);
-    expect(urls.some((u) => /\/info\/(terms|privacy|returns)$/.test(u))).toBe(false);
+    expect(urls).toContain(`${ORIGIN}/fr/info/terms`);
+    expect(urls).toContain(`${ORIGIN}/ht/info/privacy`);
+    expect(urls).toContain(`${ORIGIN}/fr/info/returns`);
+    expect(urls).toContain(`${ORIGIN}/fr/info/reservation-policy`);
+    expect(urls).toContain(`${ORIGIN}/fr/info/cookies`);
     expect(urls.some((u) => u.includes("?"))).toBe(false);
     const product = entries.find((e) => e.url === `${ORIGIN}/fr/products/tee-shirt`);
     expect(product?.alternates?.languages).toMatchObject({ fr: `${ORIGIN}/fr/products/tee-shirt`, ht: `${ORIGIN}/ht/products/tee-shirt` });

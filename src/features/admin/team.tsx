@@ -80,8 +80,10 @@ export function TeamView() {
                 <div className="flex items-center gap-3">
                   <Badge tone="info" data-testid="member-role">{t(`adminRole.role.${m.role}`)}</Badge>
                   <Badge tone={m.active ? "success" : "neutral"}>{t(m.active ? "adminTeam.active" : "adminTeam.inactive")}</Badge>
-                  {!m.you && <Button variant="ghost" size="sm" onClick={() => setEditingRole(m)}>{t("adminTeam.changeRole")}</Button>}
-                  {!m.you && (m.active
+                  {m.identityManaged && <Badge tone="neutral" data-testid="member-identity-managed">{t("adminTeam.identityManaged")}</Badge>}
+                  {m.identityManaged && !m.you && <span className="text-caption max-w-56 text-ink-soft">{t("adminTeam.identityManagedHint")}</span>}
+                  {!m.you && !m.identityManaged && <Button variant="ghost" size="sm" onClick={() => setEditingRole(m)}>{t("adminTeam.changeRole")}</Button>}
+                  {!m.you && !m.identityManaged && (m.active
                     ? <Button variant="outline" size="sm" onClick={() => setRemoving(m)}>{t("adminTeam.deactivate")}</Button>
                     : <Button variant="outline" size="sm" loading={action.pending} onClick={() => setActive(m, true)}>{t("adminTeam.reactivate")}</Button>)}
                 </div>

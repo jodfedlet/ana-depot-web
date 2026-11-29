@@ -63,4 +63,4 @@ export function splitDue(balances: readonly CustomerBalance[], offered: readonly
 export const returnPath = (reference: string, attemptId?: string): string => `/payment/return?reference=${encodeURIComponent(reference)}${attemptId ? `&attempt=${encodeURIComponent(attemptId)}` : ""}`;
 
 /** Bounds a reference taken from the URL before it is sent anywhere: the API's own format is `ANA-XXXXXX`; anything else is refused locally. */
-export const isReferenceShape = (value: string): boolean => /^ANA-[A-Z2-9]{6}$/.test(value.replace(/\s+/g, "").toUpperCase());
+export const isReferenceShape = (value: string): boolean => /^ANA-[A-Z2-9]{6,12}$/.test(value.replace(/\s+/g, "").toUpperCase());

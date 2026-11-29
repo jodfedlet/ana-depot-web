@@ -63,6 +63,8 @@ export const adminTeam: typeof import("../fr/admin-team").adminTeam = {
     deactivated: "Aksè a retire.",
     reactivated: "Aksè a remèt.",
     invite: "Envite",
+    identityManaged: "Jere nan Supabase",
+    identityManagedHint: "Pou chanje wòl li oswa retire aksè li, modifye wòl li yo nan pwojè Supabase ou a.",
     initialAdmin: "Premye administratè a",
     showHistory: "Wè ansyen envitasyon yo",
     hideHistory: "Kache ansyen envitasyon yo",

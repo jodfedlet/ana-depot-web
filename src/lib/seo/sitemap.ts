@@ -10,7 +10,7 @@ export interface SitemapSource {
 }
 
 /**
- * One entry per language per public page, each with hreflang alternates. Included: home, catalog, category landing pages, product pages, information pages with real content (the placeholder ones are noindex).
+ * One entry per language per public page, each with hreflang alternates. Included: home, catalog, category landing pages, product pages and information pages.
  * Excluded on purpose: cart, search, reservation, tracking, account, auth and administration (private/utility pages), and any filtered/sorted/paged variant of the catalog
  * (they canonicalize to the base listing). `lastModified` is omitted: the public API does not expose a modification date and a guessed one would mislead crawlers.
  */
@@ -19,7 +19,7 @@ export function buildSitemap(source: SitemapSource, origin: string | null): Meta
   const paths = [
     "/",
     "/products",
-    ...Object.entries(infoPages).filter(([, page]) => page.kind !== "placeholder").map(([slug]) => `/info/${slug}`),
+    ...Object.keys(infoPages).map((slug) => `/info/${slug}`),
     ...source.categories.map((c) => `/categories/${c.slug}`),
     ...source.products.map((p) => `/products/${p.slug}`),
   ];

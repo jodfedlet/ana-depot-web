@@ -28,7 +28,10 @@ type CachedAnswer = { status: "ok"; body: unknown } | { status: "missing" } | { 
 async function fetchAnswer(path: string): Promise<CachedAnswer> {
   const base = serverApiBaseUrl();
   if (!base) return { status: "unconfigured" };
-  const res = await fetch(`${base.replace(/\/+$/, "")}${path}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const serverToken = process.env.ANA_SERVER_RATE_LIMIT_TOKEN;
+  if (serverToken) headers["X-Ana-Server-Token"] = serverToken;
+  const res = await fetch(`${base.replace(/\/+$/, "")}${path}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   if (res.status === 404) return { status: "missing" };
   if (!res.ok) throw new Error(`catalog_fetch_failed:${res.status}`);
   return { status: "ok", body: await res.json() };

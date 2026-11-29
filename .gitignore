@@ -48,3 +48,7 @@ next-env.d.ts
 /.open-next/
 /.wrangler/
 .dev.vars*
+
+# E2E run output (screenshots, traces, logs, generated report)
+/e2e/artifacts/
+/e2e/report/

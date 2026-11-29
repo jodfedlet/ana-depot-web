@@ -59,6 +59,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
           <ReservationStatusBadge status={lower(r.status)} />
           <PaymentStatusBadge status={lower(r.paymentStatus)} />
         </div>
+        <p className="text-label mt-2 max-w-2xl font-normal text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p>
         <p className="text-label mt-1 font-normal text-ink-soft">{t("admin.detail.labels.submitted")} {fmt.dateTime(r.createdAt)} · {r.contact.firstName} {r.contact.lastName}</p>
       </div>
 

@@ -10,7 +10,7 @@ import { admin, check, env, launch, newPage, publicApi, results, section, settle
 const require = createRequire(import.meta.url);
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
+const SK = process.env.E2E_SUPABASE_SECRET_KEY;
 const browser = await launch();
 
 async function scan(page, label) {
@@ -59,7 +59,7 @@ if (SK) {
     for (const p of account) await visit(page, `/${lang}${p}`, `${lang}/${device} ${p}`);
     await ctx.close();
   }
-} else console.log("SKIP  account pages (set SUPABASE_LOCAL_SECRET_KEY of the LOCAL stack)");
+} else console.log("SKIP  account pages (set E2E_SUPABASE_SECRET_KEY)");
 
 for (const [lang, width, device] of [["fr", 1280, "desktop"], ["fr", 390, "mobile"], ["ht", 1280, "desktop"], ["ht", 390, "mobile"]]) {
   section(`Administration — ${lang}, ${device}`);

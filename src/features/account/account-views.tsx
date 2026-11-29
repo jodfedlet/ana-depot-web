@@ -10,7 +10,9 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { MoneyTotals } from "@/components/ui/price";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { ReservationStatusPanel } from "@/features/reservations/status-panel";
 import { PaymentStatusBadge, ReservationStatusBadge } from "@/features/reservations/shared";
+import type { MessageKey } from "@/i18n/types";
 import { dialCodes, market } from "@/config/market";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/i18n/link";
@@ -128,18 +130,17 @@ function ReservationRow({ r }: { r: CustomerReservation }) {
   const t = useT();
   const fmt = useFormat();
   return (
-    <li>
       <Link href={`/reservations/${encodeURIComponent(r.reference)}?mine=${encodeURIComponent(r.id)}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-sand-50 sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-label font-semibold" translate="no">{r.reference}</p>
           <p className="text-caption text-ink-soft">{fmt.date(r.createdAt, "short")} · {t("account.reservations.items", { count: itemCount(r) })}</p>
+          <p className="text-caption mt-1 text-ink-soft">{t(`statusPanel.nextText.${r.status}` as MessageKey)}</p>
         </div>
         <div className="hidden sm:block"><PaymentStatusBadge status={r.payment.status} /></div>
         <ReservationStatusBadge status={r.status} />
         <p className="text-label hidden w-32 text-right sm:block"><MoneyTotals totals={r.totals} /></p>
         <ChevronRight aria-hidden className="size-4 text-ink-muted" />
       </Link>
-    </li>
   );
 }
 
@@ -180,7 +181,7 @@ function OverviewBody() {
       </div>
       <section className="mt-8" aria-labelledby="recent-title">
         <div className="mb-3 flex items-baseline justify-between"><h2 id="recent-title" className="text-h2">{t("account.overview.recent")}</h2><Link href="/account/reservations" className="text-label font-semibold text-brand-700 underline underline-offset-2">{t("account.overview.viewAll")}</Link></div>
-        {recent.loading && !recent.items.length ? <Skeleton className="h-16 w-full" /> : recent.items.length === 0 ? <p className="text-label font-normal text-ink-soft">{t("account.reservations.empty")}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{recent.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>}
+        {recent.loading && !recent.items.length ? <Skeleton className="h-16 w-full" /> : recent.items.length === 0 ? <p className="text-label font-normal text-ink-soft">{t("account.reservations.empty")}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{recent.items.map((r) => <li key={r.id}><ReservationRow r={r} /></li>)}</ul>}
       </section>
     </>
   );
@@ -207,7 +208,12 @@ function ReservationsBody() {
         <EmptyState icon={<PackageOpen aria-hidden />} title={t("account.reservations.empty")} description={t("account.reservations.emptyText")}><ButtonLink href="/products">{t("cart.continueBrowsing")}</ButtonLink></EmptyState>
       ) : (
         <>
-          <ul className="mt-6 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{mine.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>
+          <ul className="mt-6 space-y-6">{mine.items.map((r) => (
+            <li key={r.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+              <ReservationRow r={r} />
+              <div className="border-t border-line p-4"><ReservationStatusPanel view={r} /></div>
+            </li>
+          ))}</ul>
           {mine.totalPages > 1 && (
             <nav aria-label={t("catalog.pagination")} className="mt-4 flex items-center justify-between gap-3">
               <Button variant="outline" disabled={page === 0 || mine.loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>{t("catalog.previous")}</Button>

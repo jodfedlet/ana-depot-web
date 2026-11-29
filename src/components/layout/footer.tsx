@@ -76,12 +76,12 @@ export function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-page text-caption flex flex-col gap-3 py-5 text-brand-100/80 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {siteConfig.name}</p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {/* The permanent, discreet way in for the team. It is only a link: /admin is checked on the server for everyone who follows it. */}
-            <Link href="/admin" className="inline-flex min-h-11 items-center underline-offset-2 hover:text-white hover:underline">{t("footer.administration")}</Link>
-            <LanguageSelector />
-          </div>
+          <p className="inline-flex flex-wrap items-baseline gap-x-3">
+            <span>© {siteConfig.name}</span>
+            {/* Small and muted, beside the copyright. /admin is still checked on the server. */}
+            <Link href="/admin" className="text-[0.7rem] font-normal text-brand-100/45 underline-offset-2 hover:text-brand-100/80 hover:underline">{t("footer.administration")}</Link>
+          </p>
+          <LanguageSelector />
         </div>
       </div>
     </footer>

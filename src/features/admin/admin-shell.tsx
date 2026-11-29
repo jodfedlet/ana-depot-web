@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
+import { Bell, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Wordmark } from "@/components/layout/wordmark";
 import { Button } from "@/components/ui/button";
@@ -68,18 +68,27 @@ function Popover({ label, trigger, children, align = "right" }: { label: string;
 
 // ---------- shell ----------
 type NavItem = { href: string; key: MessageKey; icon: typeof LayoutDashboard; exact?: boolean; badge?: "pending" | "stock"; alsoActive?: string[] };
-const navItems: NavItem[] = [
-  { href: "/admin/dashboard", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
-  { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
-  { href: "/admin/products", key: "admin.nav.products", icon: Package },
-  { href: "/admin/categories", key: "admin.nav.categories", icon: Tags },
-  { href: "/admin/inventory", key: "admin.nav.inventory", icon: Boxes, badge: "stock" },
-  { href: "/admin/customers", key: "admin.nav.customers", icon: Users },
-  { href: "/admin/reports", key: "admin.nav.reports", icon: BarChart3 },
-  { href: "/admin/notifications", key: "adminNotif.nav", icon: Mail },
-  { href: "/admin/team", key: "adminTeam.nav", icon: UserCog },
-  { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings"] },
+const navGroups: { key: MessageKey; items: NavItem[] }[] = [
+  { key: "admin.nav.groupToday", items: [
+    { href: "/admin/dashboard", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
+    { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
+    { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
+  ] },
+  { key: "admin.nav.groupCatalog", items: [
+    { href: "/admin/products", key: "admin.nav.products", icon: Package },
+    { href: "/admin/categories", key: "admin.nav.categories", icon: Tags },
+    { href: "/admin/inventory", key: "admin.nav.inventory", icon: Boxes, badge: "stock" },
+  ] },
+  { key: "admin.nav.groupCustomers", items: [
+    { href: "/admin/customers", key: "admin.nav.customers", icon: Users },
+    { href: "/admin/reports", key: "admin.nav.reports", icon: BarChart3 },
+    { href: "/admin/notifications", key: "adminNotif.nav", icon: Mail },
+  ] },
+  { key: "admin.nav.groupStore", items: [
+    { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings"] },
+    { href: "/admin/team", key: "adminTeam.nav", icon: UserCog },
+    { href: "/admin/security", key: "adminSecurity.nav", icon: Shield },
+  ] },
 ];
 
 function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: AdminSignals }) {
@@ -89,26 +98,35 @@ function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: Ad
   const { permissions } = useAdminSession();
   const badges = { pending: signals.pending ?? 0, stock: signals.stockAttention ?? 0 }; // unknown (loading/failed) shows no badge, never an invented number
   return (
-    <nav aria-label={t("admin.nav.label")}>
-      <ul className="space-y-1">
-        {navItems.filter((item) => canOpenAdminPage(permissions, item.href)).map(({ href, key, icon: Icon, exact, badge, alsoActive }) => {
-          const active = exact ? pathname === href : pathname.startsWith(href) || (alsoActive ?? []).some((p) => pathname.startsWith(p));
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                onClick={(e) => { e.preventDefault(); onNavigate?.(); go(href); }}
-                className={cn("text-label flex min-h-11 items-center gap-3 rounded-control px-3", active ? "bg-brand-50 font-semibold text-brand-800" : "font-normal text-ink-soft hover:bg-sand-100 hover:text-ink")}
-              >
-                <Icon aria-hidden className="size-[1.125rem]" />
-                <span className="flex-1">{t(key)}</span>
-                {badge && badges[badge] > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white"><span aria-hidden>{badges[badge]}</span></span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label={t("admin.nav.label")} className="space-y-5">
+      {navGroups.map((group) => {
+        const items = group.items.filter((item) => canOpenAdminPage(permissions, item.href));
+        if (!items.length) return null;
+        return (
+          <div key={group.key}>
+            <p className="text-eyebrow px-3 text-ink-muted">{t(group.key)}</p>
+            <ul className="mt-1 space-y-1">
+              {items.map(({ href, key, icon: Icon, exact, badge, alsoActive }) => {
+                const active = exact ? pathname === href : pathname.startsWith(href) || (alsoActive ?? []).some((p) => pathname.startsWith(p));
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={(e) => { e.preventDefault(); onNavigate?.(); go(href); }}
+                      className={cn("text-label flex min-h-11 items-center gap-3 rounded-control px-3", active ? "bg-brand-50 font-semibold text-brand-800" : "font-normal text-ink-soft hover:bg-sand-100 hover:text-ink")}
+                    >
+                      <Icon aria-hidden className="size-[1.125rem]" />
+                      <span className="flex-1">{t(key)}</span>
+                      {badge && badges[badge] > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white"><span aria-hidden>{badges[badge]}</span></span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }

@@ -28,7 +28,6 @@ export function safeImageUrl(url: string | null | undefined): string | null {
 const AVAILABILITY: Record<AvailabilityDto, Availability> = { IN_STOCK: "in_stock", LOW_STOCK: "low_stock", OUT_OF_STOCK: "out_of_stock", UNTRACKED_AVAILABLE: "in_stock" };
 // An availability value this client does not know is shown as unavailable: never promise stock the API did not state.
 const availabilityOf = (a: string): Availability => (AVAILABILITY as Record<string, Availability | undefined>)[a] ?? "out_of_stock";
-const qtyOf = (n: number | null | undefined): number | undefined => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined);
 
 export function toCategory(dto: CategoryDto, locale: Locale): Category {
   const name = pickText(dto.name, locale) || dto.slug;
@@ -114,7 +113,6 @@ export function toProduct(dto: ProductDto, locale: Locale, category?: CategoryDt
       price: primary && own[primary.currency],
       prices: Object.keys(own).length ? own : undefined,
       availability: availabilityOf(v.availability),
-      availableQty: qtyOf(v.availableQuantity),
     };
   });
 
@@ -154,7 +152,6 @@ export function toProduct(dto: ProductDto, locale: Locale, category?: CategoryDt
     price: primary.price, compareAtPrice: primary.compareAtPrice, offers,
     images: images.length ? images : [{ src: PLACEHOLDER_IMAGE, alt: name }],
     availability: availabilityOf(dto.availability),
-    availableQty: qtyOf(dto.availableQuantity),
     options, variants, attributes, specifications,
     createdAt: dto.createdAt,
     featuredRank: 0,

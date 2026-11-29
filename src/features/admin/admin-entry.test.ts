@@ -41,9 +41,9 @@ describe("the way into the administration is discoverable and stays safe", () =>
     for (const locale of locales) expect(localizeHref("/admin", locale)).toBe(`/${locale}/admin`);
   });
 
-  it("every language labels the entry (footer, account menu, mobile menu) and the first-time setup help", () => {
+  it("every language labels the entry (footer, account menu, mobile menu) and the invitation link", () => {
     for (const d of [fr, ht]) {
-      for (const label of [d.footer.administration, d.nav.administration, d.account.nav.administration, d.admin.guard.setupTitle, d.admin.guard.setupId, d.admin.guard.joinLink]) expect(label.trim().length).toBeGreaterThan(3);
+      for (const label of [d.footer.administration, d.nav.administration, d.account.nav.administration, d.admin.guard.joinLink]) expect(label.trim().length).toBeGreaterThan(3);
     }
   });
 

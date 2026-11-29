@@ -55,7 +55,7 @@ describe("cart pricing follows quantity", () => {
     expect(many.priceKind).toBe("wholesale");
     expect(many.unitPrice.amount).toBe(Math.round(G(4000) * (6800 / 4500))); // the 4000/4500 tier, scaled to this size
     const large = mattress.variants.find((v) => v.id === "large")!;
-    expect(buildCartLine(mattress, large, 10).quantity).toBe(3); // stock caps the quantity before any tier applies
+    expect(buildCartLine(mattress, large, 10).quantity).toBe(10); // public stock counts are not used to clamp; the server rejects an oversell
   });
   it("removes, clears and totals", () => {
     const a = buildCartLine(chair, undefined, 2);
@@ -92,16 +92,16 @@ describe("cart keeps each line's currency (HTG and USD never merged or converted
     expect(totals[0].amount).toBe(G(1500) * 2);
     expect(totals[1].amount).toBe(G(12) * 3);
   });
-  it("the same item in HTG and in USD is two cart lines sharing ONE stock: together they cannot exceed it", () => {
+  it("the same item in HTG and in USD stays as two lines; public stock is not used to drop one", () => {
     const shared = make(dto("shared", [price("HTG", "820.00"), price("USD", "110.00")], [], { availability: "IN_STOCK", availableQuantity: 3 }));
     let lines = cartReducer([], { type: "add", line: buildCartLine(inCurrency(shared, "HTG")!, undefined, 2) });
     lines = cartReducer(lines, { type: "add", line: buildCartLine(inCurrency(shared, "USD")!, undefined, 2) });
     expect(lines).toHaveLength(2);
     expect(new Set(lines.map((l) => l.key)).size).toBe(2);
     expect(lines.map((l) => l.unitPrice)).toEqual([{ amount: G(820), currency: "HTG" }, { amount: G(110), currency: "USD" }]);
-    expect(lines.map((l) => l.quantity)).toEqual([2, 1]); // only 1 of the 3 units was left for USD
+    expect(lines.map((l) => l.quantity)).toEqual([2, 2]);
     const up = cartReducer(lines, { type: "setQuantity", key: lines[1].key, quantity: 3 });
-    expect(up[1].quantity).toBe(1);
+    expect(up[1].quantity).toBe(3);
     expect(cartSubtotals(up).map((t) => t.currency)).toEqual(["HTG", "USD"]);
   });
 });

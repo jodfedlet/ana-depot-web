@@ -1,10 +1,9 @@
 "use client";
 
-import { Banknote, ChevronDown, CreditCard, ShoppingBag } from "lucide-react";
+import { ChevronDown, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
-import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox, SelectField, TextField } from "@/components/ui/field";
 import { OrderLines } from "@/components/ui/order-lines";
@@ -19,17 +18,16 @@ import { useCartCheck } from "@/lib/api/cart-check";
 import { apiErrorKey, fieldProblems, isUncertainOutcome, problemOf } from "@/lib/api/errors";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { newIdempotencyKey, submitReservation } from "@/lib/api/public";
-import { cn } from "@/lib/cn";
 import { rememberAccess, rememberSubmitted } from "@/lib/reservations/access-store";
 import { clearPending, keyFor } from "@/lib/reservations/pending-submit";
 import { useCart } from "@/lib/stores/cart-store";
 import { useSession } from "@/lib/auth/use-session";
 import { useOnline } from "@/lib/pwa/store";
 import { type Errors, focusFirstInvalid, isBlank, isValidEmail, isValidPhone } from "@/lib/validation";
-import { usePaymentOptions } from "@/lib/api/online-payment-hooks";
+import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { PaymentNotice } from "./payment-notice";
 import { PickupInfo, SectionCard } from "./shared";
 import { Stepper } from "./stepper";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
 
 interface Contact { firstName: string; lastName: string; dialCode: string; phone: string; email: string }
 type ContactErrors = Errors<keyof Contact>;
@@ -44,7 +42,6 @@ export function ReserveFlow() {
   const router = useLocaleRouter();
   const cart = useCart();
   const online = useOnline();
-  const payOptions = usePaymentOptions();
   const { session } = useSession();
   const pickup = usePickupView();
   const check = useCartCheck(cart.lines);
@@ -101,6 +98,7 @@ export function ReserveFlow() {
   const submit = async () => {
     if (!terms) return; // no published terms: there is nothing to accept (the button is disabled too)
     if (!acknowledged) { setAckError(true); return; }
+    if (cart.mixedCurrency) { setSubmitError(t("cart.mixedText")); return; }
     if (Object.keys(check.issues).length > 0) { setSubmitError(t("reserve.review.cartChanged")); return; }
     setAckError(false);
     setSubmitting(true);
@@ -205,16 +203,10 @@ export function ReserveFlow() {
                 )}
               </section>
 
-              <fieldset className="space-y-3">
-                <legend className="text-h3">{t("reserve.pickup.payTitle")}</legend>
-                <p className="text-label font-normal text-ink-soft">{t(cardOffered ? "reserve.pickup.payIntroBoth" : "reserve.pickup.payIntro")}</p>
-                <PaymentOption id="cash" checked label={t("reserve.payment.cashName")} description={t("reserve.payment.cashDesc")} badge={<Badge tone="success">{t("reserve.payment.available")}</Badge>} icon={<Banknote aria-hidden className="size-5" />} />
-                {/* The card option is shown only when the backend says it is available. It cannot be chosen now: checkout opens when the reservation is ready, and nothing is debited at reservation time. */}
-                {cardOffered && <PaymentOption id="card" disabled label={t("reserve.pickup.cardName")} description={t("reserve.pickup.cardDesc")} badge={<Badge tone="info">{t("reserve.pickup.cardWhenReady")}</Badge>} icon={<CreditCard aria-hidden className="size-5" />} />}
-                {/* Not operational yet: visible, labelled, and impossible to select */}
-                <PaymentOption id="moncash" disabled label={t("reserve.payment.moncash")} description={t("reserve.payment.soonNote")} badge={<Badge>{t("reserve.payment.soon")}</Badge>} />
-                <PaymentOption id="natcash" disabled label={t("reserve.payment.natcash")} description={t("reserve.payment.soonNote")} badge={<Badge>{t("reserve.payment.soon")}</Badge>} />
-              </fieldset>
+              <section aria-labelledby="pay-title" className="space-y-2">
+                <h3 id="pay-title" className="text-h3">{t("reserve.pickup.payTitle")}</h3>
+                <div className="text-label font-normal text-ink-soft"><PaymentNotice /></div>
+              </section>
 
               <div className="flex flex-wrap gap-3">
                 <Button size="lg" disabled={unavailable} onClick={() => setStep("review")}>{t("reserve.pickup.continue")}</Button>
@@ -234,13 +226,12 @@ export function ReserveFlow() {
                 {view?.status === "available" && <><p className="text-label font-semibold">{view.location.storeName}</p>
                 <p className="text-label font-normal text-ink-soft">{view.location.addressLine}, {view.location.city}</p></>}
                 <p className="text-label mt-3 font-semibold">{t("reserve.review.payment")}</p>
-                <p className="text-label font-normal text-ink-soft">{t("onlinePay.atPickup")} — {t("onlinePay.atPickupText")}</p>
-                {payOptions.currencies.length > 0 && <p className="text-caption mt-2 text-ink-soft">{t("onlinePay.announce")}</p>}
+                <div className="text-label font-normal text-ink-soft"><PaymentNotice /></div>
               </SectionCard>
               <SectionCard title={t("reserve.review.items")}><OrderLines lines={cart.lines} /></SectionCard>
               <SectionCard title={t("reserve.review.totals")}>
                 <MoneyRows label={t("reserve.review.total")} totals={totals} className="text-h3" valueClassName="text-h3" />
-                {cart.mixedCurrency && <p className="text-caption mt-2 text-ink-soft">{t("cart.mixedText")}</p>}
+                {cart.mixedCurrency && <Alert tone="warning" className="mt-3" title={t("cart.mixedTitle")}>{t("cart.mixedText")} <Link href="/cart" className="font-semibold underline underline-offset-2">{t("reserve.review.backToCart")}</Link></Alert>}
                 <p className="text-caption mt-2 text-ink-muted">{t("cart.note")}</p>
               </SectionCard>
 
@@ -265,7 +256,7 @@ export function ReserveFlow() {
               {!online && <Alert tone="warning" live="polite">{t("pwa.reserveOffline")}</Alert>}
               {unavailable && view && <Alert tone="warning" live="polite" title={t("reserve.pickup.disabledTitle")}>{view.status === "disabled" ? lt(view.message) || t("pickup.unavailableDefault") : t("reserve.pickup.notConfiguredText")}</Alert>}
               <div className="flex flex-wrap gap-3">
-                <Button size="lg" loading={submitting} disabled={!online || unavailable || termsMissing || Object.keys(check.issues).length > 0} onClick={submit}>{submitting ? t("reserve.review.submitting") : uncertain ? t("reserve.review.retry") : t("reserve.review.submit")}</Button>
+                <Button size="lg" loading={submitting} disabled={!online || unavailable || termsMissing || cart.mixedCurrency || Object.keys(check.issues).length > 0} onClick={submit}>{submitting ? t("reserve.review.submitting") : uncertain ? t("reserve.review.retry") : t("reserve.review.submit")}</Button>
                 <Button variant="ghost" size="lg" disabled={submitting} onClick={() => setStep("pickup")}>{t("common.back")}</Button>
               </div>
             </div>
@@ -277,20 +268,9 @@ export function ReserveFlow() {
         <h2 className="text-h2 mb-5">{t("cart.summary")}</h2>
         <OrderLines lines={cart.lines} />
         <MoneyRows label={t("reserve.review.total")} totals={totals} className="text-label mt-5 border-t border-line pt-4" valueClassName="text-h3" />
-        <p className="text-caption mt-2 text-ink-muted">{t(cardOffered ? "cart.noOnlinePaymentBoth" : "cart.noOnlinePayment")}</p>
+        <div className="text-caption mt-2 text-ink-muted"><PaymentNotice /></div>
       </aside>
     </div>
   );
 }
 
-function PaymentOption({ id, label, description, badge, icon, checked = false, disabled = false }: { id: string; label: string; description: string; badge: React.ReactNode; icon?: React.ReactNode; checked?: boolean; disabled?: boolean }) {
-  return (
-    <label htmlFor={`pay-${id}`} className={cn("flex gap-3 rounded-card border p-4", disabled ? "cursor-not-allowed border-line bg-sand-50 text-ink-muted" : "cursor-default border-brand-700 bg-brand-50 ring-1 ring-brand-700")}>
-      <input id={`pay-${id}`} type="radio" name="payment" value={id} checked={checked} disabled={disabled} readOnly onChange={() => undefined} className="mt-1 size-5 accent-brand-700" />
-      <span className="flex-1">
-        <span className="text-label flex flex-wrap items-center gap-2 font-semibold">{icon}{label}<span className="ml-auto">{badge}</span></span>
-        <span className="text-caption mt-1 block text-ink-soft">{description}</span>
-      </span>
-    </label>
-  );
-}

@@ -34,6 +34,29 @@ describe("test-data target guard: refuses anything it cannot positively identify
     expect(configProblems({ ...good, WEB_URL: "ftp://127.0.0.1" }).join("|")).toMatch(/http\(s\)/);
   });
 
+  describe("a hosted Supabase project (identities only)", () => {
+    const ref = "abcdefghij0123456789";
+    const hosted = { ...good, SUPABASE_URL: `https://${ref}.supabase.co` };
+    it("is refused unless the operator names the exact project AND declares it a dedicated test project", () => {
+      expect(configProblems(hosted).join("|")).toMatch(/name it explicitly with E2E_HOSTED_SUPABASE_PROJECT/);
+      expect(configProblems(hosted).join("|")).toMatch(/E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes/);
+      expect(configProblems({ ...hosted, E2E_HOSTED_SUPABASE_PROJECT: ref }).join("|")).toMatch(/dedicated test project/);
+      expect(configProblems({ ...hosted, E2E_SUPABASE_DEDICATED_TEST_PROJECT: "yes" }).join("|")).toMatch(/name it explicitly/);
+      expect(configProblems({ ...hosted, E2E_HOSTED_SUPABASE_PROJECT: "someotherproject0000", E2E_SUPABASE_DEDICATED_TEST_PROJECT: "yes" }).join("|")).toMatch(/name it explicitly/);
+      expect(configProblems({ ...hosted, E2E_HOSTED_SUPABASE_PROJECT: ref, E2E_SUPABASE_DEDICATED_TEST_PROJECT: "true" }).join("|")).toMatch(/dedicated test project/);   // exactly "yes"
+    });
+    it("is accepted once named and declared dedicated", () => {
+      expect(configProblems({ ...hosted, E2E_HOSTED_SUPABASE_PROJECT: ref, E2E_SUPABASE_DEDICATED_TEST_PROJECT: "yes" })).toEqual([]);
+    });
+    it("never relaxes the application's own services: the API and the web app stay local and dedicated", () => {
+      const ok = { ...hosted, E2E_HOSTED_SUPABASE_PROJECT: ref, E2E_SUPABASE_DEDICATED_TEST_PROJECT: "yes" };
+      expect(configProblems({ ...ok, API_URL: `https://${ref}.supabase.co`, E2E_TARGET_CONFIRM: `https://${ref}.supabase.co` }).join("|")).toMatch(/hosted service/);
+      expect(configProblems({ ...ok, WEB_URL: "https://shop.anadepot.com" }).join("|")).toMatch(/hosted service/);
+      expect(configProblems({ ...ok, WEB_URL: "https://store.workers.dev" }).join("|")).toMatch(/hosted service/);
+      expect(configProblems({ ...ok, API_URL: "https://api.example.org", E2E_TARGET_CONFIRM: "https://api.example.org" }).join("|")).toMatch(/not a loopback/);
+    });
+  });
+
   it("identifies a dedicated test store: never configured, or the seed's own store name; anything else is refused", () => {
     expect(pickupProblems({ status: "not_configured" })).toEqual([]);
     expect(pickupProblems({ status: "available", location: { storeName: SEED_STORE_NAME } })).toEqual([]);
@@ -57,6 +80,10 @@ describe("test-data target guard: refuses anything it cannot positively identify
     const spy = (async () => { calls++; return { ok: true, json: async () => ({ status: "not_configured" }) }; }) as unknown as typeof fetch;
     await expect(assertDedicatedTestTarget({ env: { ...good, E2E_TARGET_CONFIRM: undefined }, fetchImpl: spy })).rejects.toBeInstanceOf(TargetRefused);
     expect(calls).toBe(0);
+  });
+
+  it("web-only suites do not examine the identity provider at all (they write nothing there)", () => {
+    expect(assertLocalWeb({ WEB_URL: "http://127.0.0.1:3106", SUPABASE_URL: "https://abcdefghij0123456789.supabase.co" })).toBe(true);
   });
 
   it("web-only suites must name a local web URL explicitly", () => {
