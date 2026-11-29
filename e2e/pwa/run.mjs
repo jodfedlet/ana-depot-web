@@ -149,7 +149,8 @@ check("offline: a reservation POST fails (no queue, no fake success)", post === 
 dump = await cacheDump(page);
 check("offline: no cache holds a reservation or lookup request", !allEntries(dump).some((e) => /\/reservations/.test(e.url)));
 await ctx.setOffline(false);
-await page.goto(`${env.WEB}/fr/cart`); await settle(page, 1500);
+// the offline page reloads itself when the network returns, which can abort this navigation: retry once
+await page.goto(`${env.WEB}/fr/cart`).catch(() => sleep(1500).then(() => page.goto(`${env.WEB}/fr/cart`))); await settle(page, 1500);
 t = await bodyText(page);
 check("back online: the offline strip and the estimate notice are gone", !(await page.getByTestId("offline-strip").isVisible().catch(() => false)) && !/estimation enregistrée/.test(t));
 
@@ -283,7 +284,13 @@ if (process.env.PWA_REBUILD_CMD && process.env.PWA_EXPECT_NEXT) {
   // applied silently at the next safe moment: a client-side page change with nothing in progress (silent update, see ./update.mjs for every busy/blocked case)
   await up.locator('a[href="/fr/cart"]').first().click();
   await up.waitForURL("**/fr/cart", { timeout: 10000 });
-  await up.waitForLoadState("load"); await sleep(3500); await settle(up, 1500);
+  await up.waitForLoadState("load");
+  // Chromium hands over to the new worker only once the old one is idle (about 30 s after its last event; measured with no debugger attached: 31 s cold, under 1 s when already idle).
+  // This harness is a debugger attached to the workers, which keeps the old one from ever going idle, so it stops idle workers itself, as the browser does. The page's code is untouched.
+  const cdp = await uc.newCDPSession(up); await cdp.send("ServiceWorker.enable");
+  for (let i = 0; i < 90; i++) {
+    if (i % 3 === 2) await cdp.send("ServiceWorker.stopAllWorkers").catch(() => undefined); const names = await cacheDump(up).then((d) => Object.keys(d)).catch(() => null); if (names?.length && names.every((n) => n.startsWith(`ana-${process.env.PWA_EXPECT_NEXT}-`))) break; await sleep(1000); }
+  await settle(up, 1500);
   const after = Object.keys(await cacheDump(up));
   check("after the silent update, only the new version's caches remain (old ones deleted)", after.length > 0 && after.every((n) => n.startsWith(`ana-${next}-`)), after.join(","));
   const swNow = await up.evaluate(async () => (await (await fetch("/sw.js", { cache: "no-store" })).text()).match(/"version":"[^"]+"/)?.[0]);
