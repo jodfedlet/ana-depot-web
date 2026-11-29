@@ -17,6 +17,7 @@ const refresh = new Map(); // refresh token -> email
 const log = []; // received requests (for assertions)
 let backendMode = "ok"; // ok | down | malformed
 let revokeAll = false;
+let settings = { google: false, email: true, signup: true, down: false }; // what GET /auth/v1/settings (the project's Sign In / Providers) answers
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const userJson = (u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: u.confirmed ? "2026-01-01T00:00:00Z" : null, phone: "", app_metadata: { provider: "email", providers: ["email"] }, user_metadata: u.meta, identities: [{ identity_id: crypto.randomUUID(), id: u.id, user_id: u.id, provider: "email", identity_data: { email: u.email, sub: u.id } }], created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
@@ -41,7 +42,9 @@ http.createServer(async (req, res) => {
   if (!p.startsWith("/__")) log.push({ method: req.method, path: p, query: Object.fromEntries(url.searchParams), body: JSON.parse(JSON.stringify(body, (k, v) => (k === "password" ? "[redacted]" : v))) });
 
   // ---- control plane for the tests
-  if (p === "/__reset") { reset(); tokens.clear(); refresh.clear(); log.length = 0; backendMode = "ok"; revokeAll = false; return send(res, 200, {}); }
+  if (p === "/__reset") { reset(); tokens.clear(); refresh.clear(); log.length = 0; backendMode = "ok"; revokeAll = false; settings = { google: false, email: true, signup: true, down: false }; return send(res, 200, {}); }
+  if (p === "/__settings") { const q = url.searchParams; settings = { google: q.get("google") === "1", email: q.get("email") !== "0", signup: q.get("signup") !== "0", down: q.get("down") === "1" }; return send(res, 200, settings); }
+  if (p === "/__user") { const u = users.get(url.searchParams.get("email") ?? ""); return send(res, u ? 200 : 404, u ? { id: u.id } : {}); }
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__backend") { backendMode = url.searchParams.get("mode") ?? "ok"; return send(res, 200, {}); }
   if (p === "/__revoke") { revokeAll = url.searchParams.get("on") !== "0"; return send(res, 200, {}); }
@@ -56,6 +59,10 @@ http.createServer(async (req, res) => {
   }
 
   // ---- Supabase Auth
+  if (p === "/auth/v1/settings") {
+    if (settings.down) return err(res, 503, "unavailable", "stub: settings unavailable");
+    return send(res, 200, { external: { email: settings.email, google: settings.google, github: false, phone: false }, disable_signup: !settings.signup, mailer_autoconfirm: false });
+  }
   if (p === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
     if (String(body.email ?? "").toLowerCase() === "ratelimit@example.com") return err(res, 429, "over_request_rate_limit", "Request rate limit reached");
     const u = users.get(String(body.email ?? "").toLowerCase());

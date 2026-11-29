@@ -1,16 +1,18 @@
 "use client";
 
-import { ChevronRight, Menu, PackageSearch, ShoppingBag, User } from "lucide-react";
+import { ChevronRight, LayoutDashboard, Menu, PackageSearch, ShoppingBag, User } from "lucide-react";
 import { useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { LanguageSelector } from "@/i18n/language-selector";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
+import { useAdminEntry } from "@/lib/auth/use-admin-entry";
 import { useNavItems } from "./use-nav-items";
 
 export function MobileNav() {
   const t = useT();
   const nav = useNavItems();
+  const adminEntry = useAdminEntry();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const row = "flex min-h-12 items-center justify-between rounded-control px-2 text-[1.0625rem] font-medium text-ink hover:bg-sand-50";
@@ -35,6 +37,7 @@ export function MobileNav() {
           <ul>
             <li><Link href="/reservations" onClick={close} className={row}><span className="inline-flex items-center gap-2.5"><PackageSearch aria-hidden className="size-5" /> {t("nav.trackReservation")}</span></Link></li>
             <li><Link href="/account" onClick={close} className={row}><span className="inline-flex items-center gap-2.5"><User aria-hidden className="size-5" /> {t("nav.account")}</span></Link></li>
+            {adminEntry && <li><Link href="/admin" onClick={close} className={row}><span className="inline-flex items-center gap-2.5"><LayoutDashboard aria-hidden className="size-5" /> {t("nav.administration")}</span></Link></li>}
             <li><Link href="/cart" onClick={close} className={row}><span className="inline-flex items-center gap-2.5"><ShoppingBag aria-hidden className="size-5" /> {t("footer.cart")}</span></Link></li>
           </ul>
           <hr className="my-3 border-line" />

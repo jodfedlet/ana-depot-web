@@ -48,7 +48,8 @@ async function hydrated(page) {
 const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await hydrated(page); await sleep(250); };
 // the e-mail/password form is the first form on the page (a Google-enabled build adds the social block's form after it)
 const submit = (page) => page.locator("main form button[type=submit]").first().click();
-const EXPECT_OAUTH = process.env.EXPECT_OAUTH === "1"; // set when the app was built with NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google
+// The Google card follows the project's REAL settings (GET /auth/v1/settings, read by the app at run time): expected exactly when the local project has Google enabled.
+const EXPECT_OAUTH = (await (await fetch(`${process.env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.SUPABASE_PUBLIC_KEY ?? "" } })).json())?.external?.google === true;
 const fillAuth = async (page, { mail, pw, repeat }) => {
   if (mail !== undefined) await page.locator("input[type=email]").fill(mail);
   const pws = page.locator("input[type=password]");
@@ -258,7 +259,7 @@ await run("public pages and callback failures", async () => {
   await page.goto(`${WEB}/fr/auth/callback?error=access_denied&error_code=access_denied&error_description=cancelled`); await settle(page);
   check("OAuth cancellation / failure redirect (error, no code) -> /auth/error, no session", /\/fr\/auth\/error/.test(page.url()) && (await authCookies(ctx)).length === 0, page.url());
   await page.goto(`${WEB}/fr/auth/login`); await settle(page);
-  check(EXPECT_OAUTH ? "the Google button shows on login (provider listed at build time)" : "no OAuth provider button while NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS is empty", /google/i.test(await body(page)) === EXPECT_OAUTH);
+  check(EXPECT_OAUTH ? "the Google button shows on login (enabled in the project)" : "no OAuth provider button while Google is disabled in the project", /google/i.test(await body(page)) === EXPECT_OAUTH);
   await ctx.close();
 });
 

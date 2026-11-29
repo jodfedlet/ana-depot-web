@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { GuestLink } from "@/components/auth-block/guest-link";
 import { AuthPage } from "@/components/auth-block/auth-page";
 import { LoginForm } from "@/components/auth-block/login-form";
 import { SocialLoginForm } from "@/components/auth-block/social-login-form";
-import { enabledOAuthProviders } from "@/lib/auth/oauth-providers";
+import { getAuthMethods } from "@/lib/auth/auth-methods";
+import { AuthUnavailable } from "@/components/auth-block/auth-unavailable";
 import { getSupabaseConfig } from "@/lib/auth/config";
 import { isLocale } from "@/i18n/config";
 import { getT } from "@/i18n/server";
@@ -16,11 +18,14 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/auth/log
 
 async function Content({ locale, searchParams }: { locale: "fr" | "ht"; searchParams: PageProps<"/[locale]/auth/login">["searchParams"] }) {
   const { status } = await searchParams;
+  await connection();   // per-request: Google appears as soon as it is enabled in the Supabase dashboard (lib/auth/auth-methods.ts), with no rebuild
+  const methods = await getAuthMethods();
   return (
     <>
       <AuthPage locale={locale}>
-        <LoginForm status={status === "expired" || status === "signed_out" ? status : undefined} />
-        {enabledOAuthProviders.includes("google") && <SocialLoginForm className="mt-6" />}
+        {methods.emailPassword && <LoginForm status={status === "expired" || status === "signed_out" ? status : undefined} />}
+        {methods.google && <SocialLoginForm className={methods.emailPassword ? "mt-6" : undefined} />}
+        {!methods.emailPassword && !methods.google && <AuthUnavailable locale={locale} />}
       </AuthPage>
       {getSupabaseConfig() && <GuestLink locale={locale} />}
     </>

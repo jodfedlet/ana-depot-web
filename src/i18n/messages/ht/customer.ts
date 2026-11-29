@@ -220,7 +220,7 @@ export const customer: typeof frCustomer = {
     },
   },
   account: {
-    nav: { label: "Seksyon kont lan", overview: "Apèsi", reservations: "Rezèvasyon", profile: "Pwofil", signOut: "Dekonekte" },
+    nav: { label: "Seksyon kont lan", overview: "Apèsi", reservations: "Rezèvasyon", profile: "Pwofil", administration: "Administrasyon", signOut: "Dekonekte" },
     gate: { title: "Konekte pou w wè kont ou", text: "Rezèvasyon w yo ak pwofil ou yo la." },
     overview: {
       hello: "Bonjou, {name}",
@@ -277,6 +277,11 @@ export const customer: typeof frCustomer = {
       submit: "Kreye kont lan",
       submitting: "N ap kreye kont lan…",
       haveAccount: "Ou gen yon kont deja?",
+      signIn: "Konekte",
+    },
+    signUpClosed: {
+      title: "Kreyasyon kont fèmen",
+      text: "Magazen sa a pa aksepte nouvo kont pou kounye a. Si ou gen yon kont deja, konekte. Ou toujou ka gade pwodui yo epi rezève san kont.",
       signIn: "Konekte",
     },
     signUpSuccess: {
@@ -337,6 +342,8 @@ export const customer: typeof frCustomer = {
       network: "Pa ka jwenn sèvis koneksyon an. Verifye koneksyon entènèt ou epi eseye ankò.",
       session_expired: "Sesyon ou an fini. Konekte ankò pou w kontinye.",
       link_expired: "Lyen sa a pa valab oswa li ekspire. Mande yon nouvo.",
+      provider_disabled: "Metòd koneksyon sa a pa aktive sou sit sa a. Sèvi ak imèl ou ak modpas ou.",
+      signup_disabled: "Kreyasyon kont fèmen pou kounye a.",
       not_configured: "Koneksyon an pa disponib sou sit sa a. Kontakte magazen an.",
       unknown: "Yon erè rive. Pa gen anyen ki chanje. Tanpri eseye ankò.",
     },

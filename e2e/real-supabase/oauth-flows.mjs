@@ -1,7 +1,9 @@
 /**
  * OAUTH / PKCE browser suite against a LOCAL Supabase stack (real GoTrue, real e-mails in Mailpit). No Spring API needed (the app's `/api/v1/me*` calls go to the stub).
  * It is NOT a test of Google and NOT of a hosted project. What it proves, with no mocked endpoint:
- *   - the official social block's button shows (fr and ht) only when the build lists the provider, next to the unchanged e-mail form;
+ *   - the Google button follows the project's REAL settings (GET /auth/v1/settings, read by the app at run time, no rebuild): shown (fr and ht, next to the unchanged e-mail form) when
+ *     the local project has Google enabled, hidden when it does not. A default local stack has Google DISABLED: then sections A/B below cannot click a button that is correctly not shown;
+ *     enable it for those (config.toml `[auth.external.google] enabled = true`, dummy client id/secret, restart the Auth container) or rely on e2e:admin-entry (stub) for the click;
  *   - clicking it stores the PKCE verifier cookie and sends the browser to Supabase's `/auth/v1/authorize` with provider=google, a S256 code challenge and the exact locale
  *     callback as `redirect_to` (and the safe `next`);
  *   - the callback route's `?code=` branch: a REAL PKCE code issued by GoTrue (through a magic link, which returns to the app with exactly the same `?code=` an OAuth provider
@@ -9,8 +11,8 @@
  *   - a used/invalid code and a cancelled/failed provider round trip end on /auth/error?reason=oauth with the Google wording, and never create a session.
  * The Google consent screen and Google -> Supabase hand-back cannot be tested here (they need a Google OAuth client and an enabled provider).
  *
- * Build the app WITH the provider listed and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
- *   NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
+ * Build the app and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
+ *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
  *   npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL. Usage: npm run e2e:oauth
  */
@@ -75,8 +77,21 @@ async function magicLink(email, next, nth) {
   return { link, cookies: [...jar].map(([name, value]) => ({ name, value, url: WEB, sameSite: "Lax" })) };
 }
 
+const settings = await (await fetch(`${SB}/auth/v1/settings`, { headers: { apikey: KEY } })).json();
+const GOOGLE_ON = settings?.external?.google === true;
+console.log(`INFO  the local Supabase project reports Google ${GOOGLE_ON ? "ENABLED" : "DISABLED"} (GET /auth/v1/settings)`);
+
 // ===================== A. the official social block's button, fr and ht ======================
 await run("button visibility", async () => {
+  if (!GOOGLE_ON) {
+    for (const [loc, label] of [["fr", /Continuer avec Google/], ["ht", /Kontinye ak Google/]]) for (const path of ["/auth/login", "/auth/sign-up"]) {
+      const { ctx, page } = await newPage();
+      await page.goto(`${WEB}/${loc}${path}`); await settle(page);
+      check(`${loc} ${path}: Google is disabled in the project, so NO Google button is shown (no dead end), and the e-mail/password form is there`, (await page.getByRole("button", { name: label }).count()) === 0 && (await page.locator('main input[type="password"]').count()) >= 1);
+      await ctx.close();
+    }
+    return;
+  }
   for (const [loc, label] of [["fr", /Continuer avec Google/], ["ht", /Kontinye ak Google/]]) for (const path of ["/auth/login", "/auth/sign-up"]) {
     const { ctx, page } = await newPage();
     await page.goto(`${WEB}/${loc}${path}`); await settle(page);
@@ -88,6 +103,7 @@ await run("button visibility", async () => {
 
 // ===================== B. initiating Google: verifier cookie + exact hand-off to Supabase ======================
 await run("initiate", async () => {
+  if (!GOOGLE_ON) { console.log("INFO  section B skipped: it clicks the Google button, which is (correctly) not shown while Google is disabled in this local project"); return; }
   const { ctx, page } = await newPage();
   await page.goto(`${WEB}/fr/auth/login?next=%2Freservations`); await settle(page);
   const sees = page.waitForRequest((r) => r.url().includes("/auth/v1/authorize"), { timeout: 15000 });

@@ -12,6 +12,8 @@ export type AuthErrorCode =
   | "session_expired"
   | "link_expired"
   | "not_configured"
+  | "provider_disabled"
+  | "signup_disabled"
   | "unknown";
 
 interface ErrorLike {
@@ -30,6 +32,9 @@ const BY_CODE: Record<string, AuthErrorCode> = {
   over_request_rate_limit: "rate_limited",
   over_email_send_rate_limit: "rate_limited",
   over_sms_send_rate_limit: "rate_limited",
+  provider_disabled: "provider_disabled",
+  email_provider_disabled: "provider_disabled",
+  signup_disabled: "signup_disabled",
   session_expired: "session_expired",
   session_not_found: "session_expired",
   refresh_token_not_found: "session_expired",

@@ -6,7 +6,7 @@ export type AdminAccess =
   | { state: "unauthenticated" }
   | { state: "session_invalid" }
   | { state: "backend_unreachable"; email: string }
-  | { state: "forbidden"; email: string }
+  | { state: "forbidden"; email: string; userId: string }
   | { state: "mfa_required"; me: Me }
   | { state: "allowed"; me: Me };
 
@@ -36,5 +36,5 @@ export async function resolveAdminAccess(deps: AccessDeps): Promise<AdminAccess>
   if (result.kind === "unreachable") return { state: "backend_unreachable", email: user.email };
   if (result.me.userId !== user.id) return { state: "session_invalid" }; // token and profile must describe the same person
   if (canAccessAdmin(result.me)) return { state: "allowed", me: result.me };
-  return result.me.mfaRequired ? { state: "mfa_required", me: result.me } : { state: "forbidden", email: user.email };
+  return result.me.mfaRequired ? { state: "mfa_required", me: result.me } : { state: "forbidden", email: user.email, userId: user.id };
 }

@@ -17,6 +17,14 @@ export function canAccessAdmin(me: Me | null | undefined): boolean {
   return me?.staff === true;
 }
 
+/**
+ * Whether to OFFER a link to the administration (account menu, mobile menu): active team members, and members who only still owe the second factor
+ * (the administration shows them the verification step). It decides what to render and nothing else: `/admin` runs the server gate for everyone who follows the link.
+ */
+export function canSeeAdminEntry<T extends { staff: boolean; mfaRequired?: boolean }>(me: T | null | undefined): boolean {
+  return me?.staff === true || me?.mfaRequired === true;
+}
+
 export function hasPermission(me: Me | null | undefined, permission: Permission | string): boolean {
   return me?.staff === true && me.permissions.includes(permission);
 }

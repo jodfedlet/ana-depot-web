@@ -45,6 +45,7 @@ export const store = {
     wholesale: "Prix de gros",
     trackReservation: "Suivre ma réservation",
     account: "Compte",
+    administration: "Administration",
     signIn: "Se connecter",
     searchOpen: "Rechercher des produits",
     searchTitle: "Recherche",
@@ -61,6 +62,7 @@ export const store = {
     contactPending: "Les coordonnées du magasin seront communiquées prochainement.",
     createAccount: "Créer un compte",
     myAccount: "Mon compte",
+    administration: "Administration",
     cart: "Panier",
   },
   info: {

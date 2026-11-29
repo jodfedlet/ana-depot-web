@@ -47,6 +47,7 @@ export const store: typeof frStore = {
     wholesale: "Pri an gwo",
     trackReservation: "Swiv rezèvasyon m",
     account: "Kont",
+    administration: "Administrasyon",
     signIn: "Konekte",
     searchOpen: "Chèche pwodwi",
     searchTitle: "Rechèch",
@@ -63,6 +64,7 @@ export const store: typeof frStore = {
     contactPending: "N ap bay enfòmasyon pou kontakte magazen an talè konsa.",
     createAccount: "Kreye yon kont",
     myAccount: "Kont mwen",
+    administration: "Administrasyon",
     cart: "Panye",
   },
   info: {

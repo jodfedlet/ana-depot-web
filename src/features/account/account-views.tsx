@@ -22,6 +22,7 @@ import { apiErrorKey, fieldProblems, isSessionProblem } from "@/lib/api/errors";
 import { saveProfile } from "@/lib/api/public";
 import { useMyReservations } from "@/lib/api/reservation-hooks";
 import type { CustomerReservation } from "@/lib/reservations/customer-view";
+import { useAdminEntry } from "@/lib/auth/use-admin-entry";
 import { useSession } from "@/lib/auth/use-session";
 import { focusFirstInvalid, isBlank, isValidPhone } from "@/lib/validation";
 
@@ -48,10 +49,13 @@ export function AccountNav() {
   const t = useT();
   const pathname = useLocalePathname();
   const { session } = useSession();
+  const adminEntry = useAdminEntry();
   const items = [
     { href: "/account", label: t("account.nav.overview"), exact: true },
     { href: "/account/reservations", label: t("account.nav.reservations") },
     { href: "/account/profile", label: t("account.nav.profile") },
+    // Team members only (the answer comes from the backend's /me); the link leads to /admin, which is gated on the server anyway.
+    ...(adminEntry ? [{ href: "/admin", label: t("account.nav.administration") }] : []),
   ];
   return (
     <nav aria-label={t("account.nav.label")} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">

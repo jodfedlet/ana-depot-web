@@ -137,6 +137,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const dirtyRef = useRef(false);
+  const signingOut = useRef(false);   // the person pressed "sign out": that is not an expired session
 
   const setDirty = useCallback((d: boolean) => { dirtyRef.current = d; }, []);
   const go = (href: string) => {
@@ -148,7 +149,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   // If the Supabase session ends while the page is open (expiry, revocation, sign-out in another tab), leave the admin.
   const authStatus = auth.status;
   useEffect(() => {
-    if (authStatus === "signed_out") router.replace("/auth/login?status=expired&next=%2Fadmin");
+    if (authStatus === "signed_out" && !signingOut.current) router.replace("/auth/login?status=expired&next=%2Fadmin");
   }, [authStatus, router]);
 
   return (
@@ -181,7 +182,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Popover label={t("admin.topbar.account")} trigger={<><span className="grid size-8 place-items-center rounded-full bg-brand-700 text-sm font-semibold text-white">{session?.name.charAt(0)}</span><ChevronDown aria-hidden className="size-4" /></>}>
                 <p className="text-label px-2 py-1.5 font-normal text-ink-soft">{t("admin.topbar.signedInAs", { name: session?.name ?? "" })}</p>
                 <Link href="/admin/security" className="text-label flex min-h-11 w-full items-center rounded-control px-2 hover:bg-sand-50">{t("adminSecurity.nav")}</Link>
-                <button type="button" className="text-label flex min-h-11 w-full items-center rounded-control px-2 text-left hover:bg-sand-50" onClick={() => { void signOut(); }}>{t("admin.topbar.signOut")}</button>
+                <button type="button" className="text-label flex min-h-11 w-full items-center rounded-control px-2 text-left hover:bg-sand-50" onClick={() => { signingOut.current = true; void signOut(); }}>{t("admin.topbar.signOut")}</button>
               </Popover>
             </div>
           </header>

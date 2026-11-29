@@ -217,7 +217,7 @@ export const customer = {
     },
   },
   account: {
-    nav: { label: "Sections du compte", overview: "Aperçu", reservations: "Réservations", profile: "Profil", signOut: "Se déconnecter" },
+    nav: { label: "Sections du compte", overview: "Aperçu", reservations: "Réservations", profile: "Profil", administration: "Administration", signOut: "Se déconnecter" },
     gate: { title: "Connectez-vous pour voir votre compte", text: "Vos réservations et votre profil se trouvent ici." },
     overview: {
       hello: "Bonjour, {name}",
@@ -274,6 +274,11 @@ export const customer = {
       submit: "Créer le compte",
       submitting: "Création du compte…",
       haveAccount: "Vous avez déjà un compte ?",
+      signIn: "Se connecter",
+    },
+    signUpClosed: {
+      title: "Création de compte fermée",
+      text: "Ce magasin n'accepte pas de nouveaux comptes pour le moment. Si vous avez déjà un compte, connectez-vous. Vous pouvez toujours parcourir la boutique et réserver sans compte.",
       signIn: "Se connecter",
     },
     signUpSuccess: {
@@ -334,6 +339,8 @@ export const customer = {
       network: "Impossible de joindre le service de connexion. Vérifiez votre connexion Internet et réessayez.",
       session_expired: "Votre session a expiré. Reconnectez-vous pour continuer.",
       link_expired: "Ce lien est invalide ou a expiré. Demandez-en un nouveau.",
+      provider_disabled: "Cette méthode de connexion n'est pas activée sur ce site. Utilisez votre e-mail et votre mot de passe.",
+      signup_disabled: "La création de compte est fermée pour le moment.",
       not_configured: "La connexion n'est pas disponible sur ce site. Contactez le magasin.",
       unknown: "Une erreur est survenue. Rien n'a été modifié. Veuillez réessayer.",
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { resolveAdminAccess } from "./admin-access";
-import { canAccessAdmin, hasPermission } from "./authorization";
+import { canAccessAdmin, canSeeAdminEntry, hasPermission } from "./authorization";
 import { createAuthStore } from "./auth-store";
 import { readSupabaseConfig, validateSupabaseConfig } from "./config";
 import { mapAuthError } from "./errors";
@@ -51,6 +51,10 @@ describe("mapAuthError", () => {
     // "already registered" is never a screen state (privacy): the provider code is not mapped to a user-facing code
     expect(mapAuthError({ code: "user_already_exists" })).toBe("unknown");
     expect(mapAuthError({ code: "weak_password" })).toBe("weak_password");
+    // a disabled provider / closed registration have their own clear messages (never the generic one)
+    expect(mapAuthError({ code: "provider_disabled" })).toBe("provider_disabled");
+    expect(mapAuthError({ code: "email_provider_disabled" })).toBe("provider_disabled");
+    expect(mapAuthError({ code: "signup_disabled" })).toBe("signup_disabled");
     expect(mapAuthError({ code: "same_password" })).toBe("same_password");
     expect(mapAuthError({ code: "over_email_send_rate_limit" })).toBe("rate_limited");
     expect(mapAuthError({ status: 429 })).toBe("rate_limited");
@@ -79,6 +83,13 @@ describe("authorization boundary", () => {
     expect(canAccessAdmin(me)).toBe(false);
     expect(canAccessAdmin({ ...me, staff: true })).toBe(true);
     expect(canAccessAdmin(null)).toBe(false);
+    // the Administration LINK: team members and members who still owe the second factor; never a customer, a guest or an unknown answer
+    expect(canSeeAdminEntry({ ...me, staff: true })).toBe(true);
+    expect(canSeeAdminEntry({ ...me, staff: false, mfaRequired: true })).toBe(true);
+    expect(canSeeAdminEntry(me)).toBe(false);
+    expect(canSeeAdminEntry({ ...me, permissions: ["TEAM_MANAGE"], role: "OWNER" })).toBe(false);   // role/permissions alone grant nothing
+    expect(canSeeAdminEntry(null)).toBe(false);
+    expect(canSeeAdminEntry(undefined)).toBe(false);
     expect(hasPermission({ ...me, staff: true, permissions: ["x"] }, "x")).toBe(true);
     expect(hasPermission({ ...me, staff: true, permissions: [] }, "x")).toBe(false);
     expect(hasPermission({ ...me, staff: false, permissions: ["x"] }, "x")).toBe(false); // permissions never override a missing staff flag
@@ -128,7 +139,7 @@ describe("resolveAdminAccess (default deny, mocked dependencies)", () => {
     expect((await resolveAdminAccess({ ...base, getAccessToken: async () => null })).state).toBe("session_invalid");
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "unauthorized" as const }) })).state).toBe("session_invalid");
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "unreachable" as const }) })).state).toBe("backend_unreachable");
-    expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me }) })).state).toBe("forbidden"); // a customer
+    expect(await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me }) })).toEqual({ state: "forbidden", email: "a@b.co", userId: "u1" }); // a customer: told their own account id, nothing else
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me: { ...me, staff: true, userId: "someone-else" } }) })).state).toBe("session_invalid");
   });
   it("an active team member whose session lacks the second factor sees only the verification step, never the administration", async () => {

@@ -59,7 +59,11 @@ export function Footer() {
       <div className="border-t border-line">
         <div className="container-page text-caption flex flex-col gap-3 py-5 text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {siteConfig.name}</p>
-          <LanguageSelector />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {/* The permanent, discreet way in for the team. It is only a link: /admin is checked on the server for everyone who follows it. */}
+            <Link href="/admin" className="inline-flex min-h-11 items-center underline-offset-2 hover:text-ink hover:underline">{t("footer.administration")}</Link>
+            <LanguageSelector />
+          </div>
         </div>
       </div>
     </footer>
