@@ -58,18 +58,18 @@ export function AccountNav() {
     ...(adminEntry ? [{ href: "/admin", label: t("account.nav.administration") }] : []),
   ];
   return (
-    <nav aria-label={t("account.nav.label")} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
+    <nav aria-label={t("account.nav.label")} className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-36 lg:mx-0 lg:h-fit lg:overflow-visible lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-2 lg:shadow-card">
       <ul className="flex gap-1 lg:flex-col">
         {items.map((i) => {
           const active = i.exact ? pathname === i.href : pathname.startsWith(i.href);
           return (
             <li key={i.href} className="shrink-0">
-              <Link href={i.href} aria-current={active ? "page" : undefined} className={cn("text-label flex min-h-11 items-center rounded-control px-3.5 hover:bg-sand-100", active ? "bg-sand-100 font-semibold" : "font-normal text-ink-soft")}>{i.label}</Link>
+              <Link href={i.href} aria-current={active ? "page" : undefined} className={cn("text-label flex min-h-11 items-center rounded-control border px-3.5 transition-colors lg:border-transparent", active ? "border-brand-200 bg-brand-50 font-semibold text-brand-800" : "border-line bg-surface font-normal text-ink-soft hover:bg-sand-50 hover:text-ink lg:bg-transparent")}>{i.label}</Link>
             </li>
           );
         })}
         {session && (
-          <li className="shrink-0 lg:mt-3 lg:border-t lg:border-line lg:pt-3">
+          <li className="shrink-0 lg:mt-1 lg:border-t lg:border-line lg:pt-1">
             <LogoutButton variant="ghost" className="text-label !justify-start w-full font-normal text-ink-soft">{t("account.nav.signOut")}</LogoutButton>
           </li>
         )}
@@ -98,7 +98,7 @@ function ReservationRow({ r }: { r: CustomerReservation }) {
   const fmt = useFormat();
   return (
     <li>
-      <Link href={`/reservations/${encodeURIComponent(r.reference)}?mine=${encodeURIComponent(r.id)}`} className="flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-sand-50">
+      <Link href={`/reservations/${encodeURIComponent(r.reference)}?mine=${encodeURIComponent(r.id)}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-sand-50 sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-label font-semibold" translate="no">{r.reference}</p>
           <p className="text-caption text-ink-soft">{fmt.date(r.createdAt, "short")} · {t("account.reservations.items", { count: itemCount(r) })}</p>
@@ -125,7 +125,7 @@ export function OverviewView() {
       <p className="text-body mt-1 text-ink-soft">{t("account.overview.intro")}</p>
       {failure != null && <div className="mt-5"><AccountError error={failure} onRetry={() => { profile.reload(); recent.reload(); }} /></div>}
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <section className="rounded-card border border-line bg-surface p-5">
+        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
           <h2 className="text-h3">{t("account.overview.profileCard")}</h2>
           {profile.data ? (
             profile.data.firstName || profile.data.lastName ? (
@@ -136,7 +136,7 @@ export function OverviewView() {
           ) : <Skeleton className="mt-3 h-12 w-3/4" />}
           <Link href="/account/profile" className="text-label mt-3 inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">{t("account.overview.editProfile")}</Link>
         </section>
-        <section className="rounded-card border border-line bg-surface p-5">
+        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
           <h2 className="text-h3">{t("nav.trackReservation")}</h2>
           <p className="text-label mt-2 font-normal text-ink-soft">{t("track.lookup.intro")}</p>
           <Link href="/reservations" className="text-label mt-3 inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">{t("account.overview.track")}</Link>
@@ -144,7 +144,7 @@ export function OverviewView() {
       </div>
       <section className="mt-8" aria-labelledby="recent-title">
         <div className="mb-3 flex items-baseline justify-between"><h2 id="recent-title" className="text-h2">{t("account.overview.recent")}</h2><Link href="/account/reservations" className="text-label font-semibold text-brand-700 underline underline-offset-2">{t("account.overview.viewAll")}</Link></div>
-        {recent.loading && !recent.items.length ? <Skeleton className="h-16 w-full" /> : recent.items.length === 0 ? <p className="text-label font-normal text-ink-soft">{t("account.reservations.empty")}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{recent.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>}
+        {recent.loading && !recent.items.length ? <Skeleton className="h-16 w-full" /> : recent.items.length === 0 ? <p className="text-label font-normal text-ink-soft">{t("account.reservations.empty")}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{recent.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>}
       </section>
     </RequireSession>
   );
@@ -167,7 +167,7 @@ export function ReservationsView() {
         <EmptyState icon={<PackageOpen aria-hidden />} title={t("account.reservations.empty")} description={t("account.reservations.emptyText")}><ButtonLink href="/products">{t("cart.continueBrowsing")}</ButtonLink></EmptyState>
       ) : (
         <>
-          <ul className="mt-6 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{mine.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>
+          <ul className="mt-6 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">{mine.items.map((r) => <ReservationRow key={r.id} r={r} />)}</ul>
           {mine.totalPages > 1 && (
             <nav aria-label={t("catalog.pagination")} className="mt-4 flex items-center justify-between gap-3">
               <Button variant="outline" disabled={page === 0 || mine.loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>{t("catalog.previous")}</Button>
@@ -232,7 +232,7 @@ function ProfileForm({ initial }: { initial: { firstName: string | null; lastNam
   };
   const edit = (k: keyof typeof draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setDraft({ ...draft, [k]: e.target.value }); setErrors((x) => ({ ...x, [k]: "" })); };
   return (
-    <form method="post" onSubmit={submit} noValidate className="mt-6 grid max-w-xl gap-4 sm:grid-cols-2">
+    <form method="post" onSubmit={submit} noValidate className="mt-6 grid max-w-2xl gap-4 rounded-panel border border-line bg-surface p-5 shadow-card sm:grid-cols-2 sm:p-7">
       {failure != null && <div className="sm:col-span-2">{isSessionProblem(failure) ? <AccountError error={failure} onRetry={() => setFailure(undefined)} /> : <Alert tone="danger" live="assertive">{t(apiErrorKey(failure))}</Alert>}</div>}
       <TextField label={t("account.profile.firstName")} autoComplete="given-name" value={draft.firstName} onChange={edit("firstName")} error={errors.firstName} />
       <TextField label={t("account.profile.lastName")} autoComplete="family-name" value={draft.lastName} onChange={edit("lastName")} error={errors.lastName} />

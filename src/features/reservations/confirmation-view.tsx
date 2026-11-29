@@ -67,11 +67,11 @@ export function ConfirmationView({ reference }: { reference: string }) {
 
       {view.status === "pending_review" && <Alert tone="warning" title={t("reserve.confirmation.notConfirmedTitle")}>{t("reserve.confirmation.notConfirmedText")}</Alert>}
 
-      <section aria-labelledby="ref-title" className="rounded-card border-2 border-brand-700 bg-surface p-5 text-center">
-        <h2 id="ref-title" className="text-eyebrow text-ink-muted">{t("reserve.confirmation.reference")}</h2>
-        <p className="mt-2 select-all font-display text-4xl tracking-wide text-ink" translate="no">{view.reference}</p>
-        <p className="text-caption mt-2 text-ink-soft">{t("reserve.confirmation.keepReference")}</p>
-        <Button variant="outline" size="sm" className="mt-3" onClick={copy}>
+      <section aria-labelledby="ref-title" className="rounded-panel bg-brand-800 p-6 text-center text-white shadow-raised sm:p-8">
+        <h2 id="ref-title" className="text-eyebrow text-brand-200">{t("reserve.confirmation.reference")}</h2>
+        <p className="mt-3 select-all break-all font-display text-4xl tracking-wide text-white sm:text-5xl" translate="no">{view.reference}</p>
+        <p className="text-caption mx-auto mt-3 max-w-sm text-brand-100">{t("reserve.confirmation.keepReference")}</p>
+        <Button variant="inverse" size="sm" className="mt-4" onClick={copy}>
           {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
           {copied ? t("common.copied") : t("common.copy")}
         </Button>
@@ -95,10 +95,15 @@ export function ConfirmationView({ reference }: { reference: string }) {
         <p className="text-label font-normal text-ink-soft">{view.customer.phone}{view.customer.email && <> · {view.customer.email}</>}</p>
       </SectionCard>
 
-      <section aria-labelledby="next-title" className="rounded-card border border-line bg-surface p-5">
-        <h2 id="next-title" className="text-h3 mb-3">{t("reserve.confirmation.nextTitle")}</h2>
-        <ol className="text-label list-decimal space-y-2 pl-5 font-normal text-ink-soft">
-          <li>{t("reserve.confirmation.n1")}</li><li>{t("reserve.confirmation.n2")}</li><li>{t("reserve.confirmation.n3")}</li><li>{t(cardOffered ? "reserve.confirmation.n4Both" : "reserve.confirmation.n4")}</li>
+      <section aria-labelledby="next-title" className="rounded-card border border-line bg-surface p-5 shadow-card">
+        <h2 id="next-title" className="text-h3 mb-4">{t("reserve.confirmation.nextTitle")}</h2>
+        <ol className="grid gap-3 sm:grid-cols-2">
+          {[t("reserve.confirmation.n1"), t("reserve.confirmation.n2"), t("reserve.confirmation.n3"), t(cardOffered ? "reserve.confirmation.n4Both" : "reserve.confirmation.n4")].map((step, i) => (
+            <li key={i} className="text-label flex gap-3 font-normal text-ink-soft">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800">{i + 1}</span>
+              <span className="pt-0.5">{step}</span>
+            </li>
+          ))}
         </ol>
       </section>
 

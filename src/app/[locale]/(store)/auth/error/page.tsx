@@ -26,9 +26,9 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {reason === "reset"
-            ? <Button asChild className="h-auto min-h-11 w-full py-2.5 text-center"><Link href="/auth/forgot-password">{t("auth.error.resetAgain")}</Link></Button>
-            : <Button asChild className="h-auto min-h-11 w-full py-2.5 text-center"><Link href="/auth/login">{t(oauth ? "auth.error.oauthAgain" : "auth.error.verifyAgain")}</Link></Button>}
-          <Button asChild variant="outline" className="h-auto min-h-11 w-full py-2.5 text-center"><Link href="/">{t("auth.error.backToStore")}</Link></Button>
+            ? <Button asChild className="h-auto min-h-12 w-full py-2.5 text-center whitespace-normal"><Link href="/auth/forgot-password">{t("auth.error.resetAgain")}</Link></Button>
+            : <Button asChild className="h-auto min-h-12 w-full py-2.5 text-center whitespace-normal"><Link href="/auth/login">{t(oauth ? "auth.error.oauthAgain" : "auth.error.verifyAgain")}</Link></Button>}
+          <Button asChild variant="outline" className="h-auto min-h-12 w-full py-2.5 text-center whitespace-normal"><Link href="/">{t("auth.error.backToStore")}</Link></Button>
         </CardContent>
       </Card>
     </AuthShell>

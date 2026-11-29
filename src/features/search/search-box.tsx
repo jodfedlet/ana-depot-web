@@ -120,12 +120,12 @@ function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, classNa
           onChange={(e) => { setQuery(e.target.value); setActive(-1); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="min-h-11 w-full rounded-full border border-line-strong bg-surface pl-10 pr-4 text-body text-ink placeholder:text-ink-muted [&::-webkit-search-cancel-button]:appearance-none"
+          className="min-h-11 w-full rounded-control border border-line-strong bg-sand-50 pl-10 pr-4 text-body text-ink transition-[border-color,background-color,box-shadow] placeholder:text-ink-muted hover:border-ink-muted focus-visible:border-brand-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 [&::-webkit-search-cancel-button]:appearance-none"
         />
       </form>
 
       {showPanel && (
-        <div className={cn("overflow-hidden bg-surface", inline ? "mt-3" : "absolute inset-x-0 top-full z-50 mt-2 rounded-card border border-line shadow-float")}>
+        <div className={cn("overflow-hidden bg-surface", inline ? "mt-3" : "absolute inset-x-0 top-full z-50 mt-2 rounded-panel border border-line shadow-float")}>
           <ul id={listId} role="listbox" aria-label={t("search.suggestions")}>
             {results.map((s, i) => (
               <li key={`${s.type}-${s.href}`} id={optionId(i)} role="option" aria-selected={active === i} onMouseEnter={() => setActive(i)} onClick={() => go(s.href)} className={cn("flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2", active === i && "bg-sand-50")}>

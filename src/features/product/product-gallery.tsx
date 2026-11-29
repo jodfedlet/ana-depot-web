@@ -15,9 +15,9 @@ export function ProductGallery({ images, index, onIndexChange }: { images: Produ
   const current = images[index] ?? images[0];
 
   return (
-    <div className="lg:sticky lg:top-40 lg:self-start">
+    <div className="min-w-0 lg:sticky lg:top-36 lg:self-start">
       <div
-        className="relative aspect-square overflow-hidden rounded-card bg-sand-100"
+        className="relative aspect-square overflow-hidden rounded-panel border border-line bg-sand-100"
         onTouchStart={(e) => (touchStart.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchStart.current === null || count < 2) return;
@@ -59,7 +59,7 @@ export function ProductGallery({ images, index, onIndexChange }: { images: Produ
                 onClick={() => onIndexChange(i)}
                 aria-label={t("product.showImage", { n: i + 1, total: count })}
                 aria-current={i === index ? "true" : undefined}
-                className={cn("relative block size-16 overflow-hidden rounded-control border-2 bg-sand-100 sm:size-20", i === index ? "border-brand-700" : "border-transparent hover:border-line-strong")}
+                className={cn("relative block size-16 overflow-hidden rounded-card border-2 bg-sand-100 transition-colors sm:size-20", i === index ? "border-brand-700" : "border-line hover:border-line-strong")}
               >
                 <Image src={img.src} alt="" fill sizes="80px" className="object-cover" />
               </button>

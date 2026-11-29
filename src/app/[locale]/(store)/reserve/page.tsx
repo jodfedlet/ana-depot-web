@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { ReserveFlow } from "@/features/reservations/reserve-flow";
 import { isLocale } from "@/i18n/config";
@@ -12,10 +13,13 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/reserve"
 export default async function ReservePage({ params }: PageProps<"/[locale]/reserve">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  const t = getT(locale);
   return (
-    <div className="container-page py-8 sm:py-10">
-      <h1 className="text-h1 mb-6">{getT(locale)("reserve.title")}</h1>
-      <ReserveFlow />
-    </div>
+    <>
+      <PageHeader size="sm" crumbs={[{ label: t("catalog.home"), href: "/" }, { label: t("cart.title"), href: "/cart" }, { label: t("reserve.title") }]} title={t("reserve.title")} />
+      <div className="container-page py-6 sm:py-10">
+        <ReserveFlow />
+      </div>
+    </>
   );
 }

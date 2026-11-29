@@ -36,6 +36,11 @@ export const store = {
     link: "Comment ça marche",
   },
   nav: {
+    categories: "Catégories",
+    browse: "Parcourir la boutique",
+    mySpace: "Mon espace",
+    createAccount: "Créer un compte",
+    cart: "Panier",
     main: "Navigation principale",
     mobile: "Navigation mobile",
     menu: "Menu",
@@ -55,6 +60,8 @@ export const store = {
     label: { one: "Panier, {count} article", other: "Panier, {count} articles" },
   },
   footer: {
+    hours: "Horaires de retrait",
+    storeInfo: "Le magasin",
     shop: "Boutique",
     reservations: "Réservations",
     help: "Aide",
@@ -89,11 +96,29 @@ export const store = {
     pickupLive: "Informations de retrait actuelles",
   },
   home: {
+    points: {
+      label: "Nos engagements",
+      noPayment: "Aucun paiement à la réservation",
+      noAccount: "Pas besoin de compte",
+      pickup: "Prix de gros selon la quantité",
+    },
+    steps: {
+      eyebrow: "Comment ça marche",
+      title: "Une réservation, étape par étape",
+    },
+    categoriesText: "Trouvez rapidement ce que vous cherchez.",
+    featuredText: "Les derniers produits ajoutés au catalogue.",
+    pickup: {
+      eyebrow: "Retrait en magasin",
+      title: "Où retirer vos produits",
+      text: "Le magasin examine votre réservation et vous prévient quand vos produits sont prêts. Présentez votre référence au comptoir pour les récupérer.",
+      pending: "L'adresse et les horaires du magasin seront publiés prochainement.",
+    },
     hero: {
-      eyebrow: "RÉSERVEZ EN LIGNE · RETIREZ AU MAGASIN",
-      title: "Tout ce qu'il vous faut. En quelques clics.",
-      description: "Découvrez un large choix de produits, réservez facilement en ligne et retirez votre commande au magasin. À l'unité ou en quantité, trouvez ce qui vous convient.",
-      primary: "Découvrir les produits",
+      eyebrow: "Vente à l'unité et en gros",
+      title: "Réservez en ligne. Retirez au magasin.",
+      description: "Des produits de toutes sortes, à l'unité ou en quantité. Choisissez-les en ligne, envoyez votre réservation sans payer et passez les récupérer quand le magasin vous prévient qu'ils sont prêts. Sur certains produits, le prix par unité baisse avec la quantité.",
+      primary: "Voir les produits",
       secondary: "Nos catégories",
       imageAlt: "Illustration d'exemple : un assortiment de produits variés — chaise, tuyaux, linge de lit, chaussure, casserole, corde, seau et carton",
     },
@@ -121,7 +146,6 @@ export const store = {
       title: "Achetez à l'unité ou en quantité",
       description: "Le prix par unité est affiché pour chaque quantité : vous voyez le total avant de réserver.",
       cta: "Voir les produits à prix de gros",
-      imageAlt: "Illustration d'exemple : un carton, puis trois, puis six",
     },
   },
   catalog: {

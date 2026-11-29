@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, ShieldCheck, ShoppingBag, Store, Trash2 } from "lucide-react";
 import Image from "@/components/ui/smart-image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function CartView() {
   const shortage = Object.values(issues).some((i) => i.kind === "unavailable" || i.kind === "insufficient");
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
       <div>
         {cart.mixedCurrency && <Alert tone="info" title={t("cart.mixedTitle")} className="mb-4">{t("cart.mixedText")}</Alert>}
         {check.loading && !check.checked && <p role="status" className="text-caption mb-4 text-ink-soft">{t("cart.checking")}</p>}
@@ -59,7 +59,7 @@ export function CartView() {
             <Button size="sm" variant="outline" className="mt-3" onClick={() => cart.replace(check.refreshed)}>{t("cart.updatePrices")}</Button>
           </Alert>
         )}
-        <ul className="divide-y divide-line border-y border-line" aria-label={t("cart.items")}>
+        <ul className="divide-y divide-line rounded-card border border-line bg-surface px-4 shadow-card sm:px-5" aria-label={t("cart.items")}>
           {cart.lines.map((line) => {
             const issue = issues[line.key];
             const next = unitPriceFor(line.pricing, line.quantity).next;
@@ -67,7 +67,7 @@ export function CartView() {
             const max = room === undefined ? undefined : Math.max(line.pricing.minQty, room);
             return (
               <li key={line.key} className="grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-3 py-5 sm:grid-cols-[7rem_1fr_auto]">
-                <Link href={`/products/${line.slug}`} className="relative block aspect-square overflow-hidden rounded-control bg-sand-100">
+                <Link href={`/products/${line.slug}`} className="relative block aspect-square overflow-hidden rounded-card border border-line bg-sand-100">
                   <Image src={line.image.src} alt={line.image.alt} fill sizes="112px" className="object-cover" />
                 </Link>
                 <div className="min-w-0">
@@ -96,17 +96,21 @@ export function CartView() {
             );
           })}
         </ul>
-        <ButtonLink href="/products" variant="ghost" className="mt-4 -ml-2">← {t("cart.continueBrowsing")}</ButtonLink>
+        <ButtonLink href="/products" variant="ghost" className="mt-4 -ml-2"><ArrowLeft aria-hidden className="size-4" />{t("cart.continueBrowsing")}</ButtonLink>
       </div>
 
-      <aside aria-labelledby="summary-title" className="h-fit rounded-card border border-line bg-surface p-5 lg:sticky lg:top-40">
-        <h2 id="summary-title" className="text-h3 mb-4">{t("cart.summary")}</h2>
-        {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label font-normal text-ink-soft" valueClassName="text-h3 text-ink" />}
-        <p className="text-caption mt-3 text-ink-muted">{t("cart.note")}</p>
-        <ButtonLink href="/reserve" size="lg" full className="mt-5" aria-disabled={blocked || !online || undefined} tabIndex={blocked || !online ? -1 : undefined}>{t("cart.reserve")}</ButtonLink>
-        {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
-        <p className="text-caption mt-3 text-center font-medium text-ink">{t(cardOffered ? "cart.noOnlinePaymentBoth" : "cart.noOnlinePayment")}</p>
-        <p className="text-caption mt-1 text-center text-ink-soft">{t("cart.guest")}</p>
+      <aside aria-labelledby="summary-title" className="h-fit overflow-hidden rounded-panel border border-line bg-surface shadow-card lg:sticky lg:top-36">
+        <div className="p-5 sm:p-6">
+          <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
+          {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-2.5 font-normal text-ink-soft" valueClassName="text-h3 text-ink" />}
+          <p className="text-caption mt-4 border-t border-line pt-4 text-ink-muted">{t("cart.note")}</p>
+          <ButtonLink href="/reserve" size="lg" full className="mt-5" aria-disabled={blocked || !online || undefined} tabIndex={blocked || !online ? -1 : undefined}>{t("cart.reserve")}</ButtonLink>
+          {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
+        </div>
+        <ul className="text-caption space-y-2.5 border-t border-line bg-brand-50/60 px-5 py-4 text-ink-soft sm:px-6">
+          <li className="flex gap-2.5"><Store aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><span className="font-medium text-ink">{t(cardOffered ? "cart.noOnlinePaymentBoth" : "cart.noOnlinePayment")}</span></li>
+          <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-brand-700" />{t("cart.guest")}</li>
+        </ul>
       </aside>
     </div>
   );

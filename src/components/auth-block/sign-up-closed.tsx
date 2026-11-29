@@ -17,8 +17,8 @@ export function SignUpClosed({ locale }: { locale: Locale }) {
         <CardDescription>{t("auth.signUpClosed.text")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <Button asChild className="h-auto min-h-11 w-full py-2.5 text-center"><Link href="/auth/login">{t("auth.signUpClosed.signIn")}</Link></Button>
-        <Button asChild variant="outline" className="h-auto min-h-11 w-full py-2.5 text-center"><Link href="/products">{t("auth.unavailable.shop")}</Link></Button>
+        <Button asChild className="h-auto min-h-12 w-full py-2.5 text-center whitespace-normal"><Link href="/auth/login">{t("auth.signUpClosed.signIn")}</Link></Button>
+        <Button asChild variant="outline" className="h-auto min-h-12 w-full py-2.5 text-center whitespace-normal"><Link href="/products">{t("auth.unavailable.shop")}</Link></Button>
       </CardContent>
     </Card>
   );

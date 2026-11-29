@@ -43,23 +43,23 @@ export function OAuthProviderButtons({ providers, showDivider = true, className 
   return (
     <div className={cn("flex flex-col gap-4", className)} data-slot="oauth-providers">
       {showDivider && (
-        <div role="separator" className="flex items-center gap-3 text-sm text-muted-foreground">
+        <div role="separator" className="flex items-center gap-4 text-sm font-medium text-muted-foreground">
           <span aria-hidden className="h-px flex-1 bg-border" />
           <span>{t("auth.oauth.divider")}</span>
           <span aria-hidden className="h-px flex-1 bg-border" />
         </div>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2.5">
         {providers.map((provider) => (
           <li key={provider}>
-            <Button type="button" variant="outline" className="w-full" data-provider={provider} disabled={busy !== null} onClick={() => void handleSocialLogin(provider)}>
+            <Button type="button" variant="outline" className="w-full justify-center gap-3" data-provider={provider} disabled={busy !== null} onClick={() => void handleSocialLogin(provider)}>
               <ProviderIcon provider={provider} />
               {busy === provider ? t("auth.oauth.redirecting") : t("auth.oauth.continueWith", { provider: providerLabel(provider) })}
             </Button>
           </li>
         ))}
       </ul>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="rounded-control border border-destructive/20 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
     </div>
   );
 }

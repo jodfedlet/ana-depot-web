@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { PageHeader } from "@/components/ui/page-header";
 import { InfoBody } from "@/features/info/info-body";
 import { type InfoPageSlug, infoPages } from "@/config/site";
 import { isLocale, locales } from "@/i18n/config";
@@ -29,11 +29,12 @@ async function Content({ params }: Pick<PageProps<"/[locale]/info/[slug]">, "par
   if (!page) notFound();
   const t = getT(locale);
   return (
-    <div className="container-page max-w-3xl py-8 sm:py-12">
-      <Breadcrumbs items={[{ label: t("catalog.home"), href: "/" }, { label: t(page.key) }]} />
-      <h1 className="text-h1 mt-6">{t(page.key)}</h1>
-      <InfoBody kind={page.kind} />
-    </div>
+    <>
+      <PageHeader crumbs={[{ label: t("catalog.home"), href: "/" }, { label: t(page.key) }]} eyebrow={t("footer.help")} title={t(page.key)} />
+      <div className="container-page max-w-3xl py-2 sm:py-6">
+        <InfoBody kind={page.kind} />
+      </div>
+    </>
   );
 }
 

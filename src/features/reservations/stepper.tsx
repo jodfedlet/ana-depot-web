@@ -13,7 +13,7 @@ export function Stepper({ steps, current, onJump }: { steps: string[]; current: 
         const active = i === current;
         const inner = (
           <>
-            <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold", done ? "bg-brand-700 text-white" : active ? "bg-ink text-white" : "bg-sand-100 text-ink-soft")}>
+            <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold", done ? "bg-brand-700 text-white" : active ? "bg-brand-700 text-white ring-4 ring-brand-100" : "bg-sand-100 text-ink-soft ring-1 ring-line-strong")}>
               {done ? <Check aria-hidden className="size-4" /> : i + 1}
             </span>
             <span className={cn("text-label hidden sm:inline", active ? "font-semibold" : "font-normal text-ink-soft")}>{label}</span>

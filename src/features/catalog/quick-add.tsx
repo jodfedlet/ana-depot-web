@@ -17,22 +17,22 @@ export function QuickAdd({ product, withOptions }: { product: Product; withOptio
 
   if (withOptions) {
     return (
-      <Link href={`/products/${product.slug}`} className={buttonClasses({ variant: "outline", size: "sm", full: true })}>
+      <Link href={`/products/${product.slug}`} className={buttonClasses({ variant: "outline", size: "card", full: true })}>
         {t("product.chooseOptions")}
       </Link>
     );
   }
   if (product.availability === "out_of_stock") {
     return (
-      <Button variant="outline" size="sm" full disabled>
+      <Button variant="outline" size="card" full disabled>
         {t("product.soldOut")}
       </Button>
     );
   }
   return (
     <Button
-      variant="secondary"
-      size="sm"
+      variant="primary"
+      size="card"
       full
       aria-label={t("product.addNamed", { name: product.name })}
       onClick={() => {
@@ -40,7 +40,7 @@ export function QuickAdd({ product, withOptions }: { product: Product; withOptio
         toast.show({ tone: "success", message: t("product.added", { name: product.name }), action: { label: t("product.viewCart"), href: "/cart" } });
       }}
     >
-      <ShoppingBag aria-hidden className="size-4" />
+      <ShoppingBag aria-hidden className="hidden size-4 sm:block" />
       {t("product.addToCart")}
     </Button>
   );

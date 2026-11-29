@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Lock, PackageSearch } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -64,6 +64,7 @@ export function LookupForm() {
 
   return (
     <div className="mx-auto max-w-lg">
+      <span aria-hidden className="mb-4 grid size-14 place-items-center rounded-full bg-brand-50 text-brand-700"><PackageSearch className="size-7" /></span>
       <h1 className="text-h1">{t("track.lookup.title")}</h1>
       <p className="text-body mt-2 text-ink-soft">{t("track.lookup.intro")}</p>
       {session && (
@@ -71,7 +72,7 @@ export function LookupForm() {
           <Link href="/account/reservations" className="font-semibold underline underline-offset-2">{t("track.lookup.account")}</Link>
         </Alert>
       )}
-      <form method="post" ref={formRef} onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-card border border-line bg-surface p-5 sm:p-7">
+      <form method="post" ref={formRef} onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-7">
         {failure && <Alert tone="danger" live="assertive" title={t("track.lookup.errorTitle")}>{failure}</Alert>}
         <TextField label={t("track.lookup.reference")} hint={t("track.lookup.referenceHint")} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={reference} onChange={(e) => { setReference(e.target.value); setErrors((x) => ({ ...x, reference: undefined })); }} error={errors.reference} />
         <TextField label={t("track.lookup.phone")} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErrors((x) => ({ ...x, phone: undefined })); }} error={errors.phone} />
@@ -101,7 +102,7 @@ function Gate({ reference, verify }: { reference: string; verify: (phone: string
     <div className="mx-auto max-w-md">
       <h1 className="text-h1">{t("track.gate.title")}</h1>
       <p className="text-body mt-2 text-ink-soft">{t("track.gate.text")}</p>
-      <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-card border border-line bg-surface p-5">
+      <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-7">
         <TextField label={t("track.lookup.reference")} value={reference} readOnly />
         <TextField label={t("track.lookup.phone")} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(undefined); }} error={error} />
         <Button type="submit" size="lg" full loading={loading}>{t("track.gate.submit")}</Button>
@@ -153,7 +154,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
       </Alert>
 
       {view.canCancel && (
-        <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4">
+        <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="min-w-0"><h2 id="cancel-title" className="text-label font-semibold">{t("track.cancel.title")}</h2><p className="text-caption text-ink-soft">{t("track.cancel.note")}</p></div>
           <CancelReservation reference={view.reference} phone={view.customer.phone} onDone={reload} />
         </section>

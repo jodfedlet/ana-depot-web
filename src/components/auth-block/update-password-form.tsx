@@ -8,7 +8,7 @@ import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Input } from "./ui/input";
+import { PasswordInput } from "./password-input";
 import { Label } from "./ui/label";
 
 /**
@@ -56,9 +56,9 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="password">{t("auth.update.label")}</Label>
-                <Input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <PasswordInput id="password" name="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && <p role="alert" className="rounded-control border border-destructive/20 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? t("auth.update.submitting") : t("auth.update.submit")}
               </Button>

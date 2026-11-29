@@ -19,10 +19,16 @@ export function InfoBody({ kind }: { kind: "how" | "pickup" | "placeholder" }) {
     return (
       <div className="mt-6">
         <h2 className="text-h2">{t("info.howSteps.title")}</h2>
-        <ol className="text-body mt-4 list-decimal space-y-3 pl-6 text-ink-soft">
-          <li>{t("info.howSteps.s1")}</li><li>{t("info.howSteps.s2")}</li><li>{t("info.howSteps.s3")}</li><li>{t("info.howSteps.s4")}</li><li>{t(cardOffered ? "info.howSteps.s5Both" : "info.howSteps.s5")}</li>
+        <ol className="mt-5 space-y-3">
+          {[t("info.howSteps.s1"), t("info.howSteps.s2"), t("info.howSteps.s3"), t("info.howSteps.s4"), t(cardOffered ? "info.howSteps.s5Both" : "info.howSteps.s5")].map((step, i) => (
+            <li key={i} className="flex gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 font-display text-base text-white">{i + 1}</span>
+              <p className="text-body pt-1 text-ink-soft">{step}</p>
+            </li>
+          ))}
         </ol>
         <Alert tone="info" className="mt-6">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")}</Alert>
+        <p className="text-label mt-4 font-normal text-ink-soft">{t("info.howSteps.pricing")}</p>
       </div>
     );
   }
@@ -34,7 +40,7 @@ export function InfoBody({ kind }: { kind: "how" | "pickup" | "placeholder" }) {
         {view.status === "disabled" && <Alert tone="warning" className="mb-6">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
         {view.status === "not_configured" && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
         {view.status === "available" && (
-          <div className="rounded-card border border-line bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5 shadow-card">
             <h2 className="text-h3 mb-3">{t("info.pickupLive")}</h2>
             <PickupInfo location={view.location} instructions={view.instructions} />
           </div>
