@@ -80,7 +80,7 @@ export function ReservationList() {
                         <td className="px-3 py-3 text-right tabular-nums">{r.unitCount}</td>
                         <td className="px-3 py-3">{amounts(r)}</td>
                         <td className="px-3 py-3"><PaymentStatusBadge status={lower(r.paymentStatus)} /></td>
-                        <td className="px-3 py-3"><ReservationStatusBadge status={lower(r.status)} /></td>
+                        <td className="px-3 py-3"><ReservationStatusBadge status={lower(r.status)} /><p className="text-caption mt-1 max-w-xs font-normal text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p></td>
                         <td className="px-3 py-3"><Link href={`/admin/reservations/${r.reference}`} aria-label={t("admin.list.openNamed", { reference: r.reference })} className="inline-flex min-h-9 items-center gap-1 font-semibold text-brand-700 hover:underline">{t("adminRes.open")}<ChevronRight aria-hidden className="size-4" /></Link></td>
                       </tr>
                     ))}
@@ -90,7 +90,7 @@ export function ReservationList() {
               <ul className="space-y-3 md:hidden">
                 {res.data.items.map((r) => (
                   <li key={r.id} className="rounded-card border border-line bg-surface p-4">
-                    <div className="flex items-start justify-between gap-3"><div><p className="text-label font-semibold" translate="no">{r.reference}</p><p className="text-label font-normal">{r.contact.firstName} {r.contact.lastName}</p><p className="text-caption text-ink-soft">{r.contact.dialCode} {r.contact.phone}</p></div><ReservationStatusBadge status={lower(r.status)} /></div>
+                    <div className="flex items-start justify-between gap-3"><div><p className="text-label font-semibold" translate="no">{r.reference}</p><p className="text-label font-normal">{r.contact.firstName} {r.contact.lastName}</p><p className="text-caption text-ink-soft">{r.contact.dialCode} {r.contact.phone}</p></div><div className="text-right"><ReservationStatusBadge status={lower(r.status)} /><p className="text-caption mt-1 max-w-xs font-normal text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p></div></div>
                     <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-ink-soft"><div><p className="text-caption">{t("admin.list.columns.submitted")}</p><p className="text-label text-ink">{fmt.dateTime(r.createdAt)}</p></div><div><p className="text-caption">{t("admin.list.columns.payment")}</p><PaymentStatusBadge status={lower(r.paymentStatus)} /></div><div className="col-span-2">{amounts(r)}</div></div>
                     <Link href={`/admin/reservations/${r.reference}`} aria-label={t("admin.list.openNamed", { reference: r.reference })} className="text-label mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-control border border-line-strong font-semibold">{t("adminRes.open")}</Link>
                   </li>

@@ -11,6 +11,11 @@ export const seo: typeof fr = {
     infoHowDescription: "Kijan pou rezève nan Ana Dépôt : chwazi pwodwi yo, rezève san kont, epi peye epi pran pwodwi yo nan magazen an.",
     infoPickupDescription: "Enfòmasyon pou pran rezèvasyon w nan magazen Ana Dépôt la : kote l ye, orè ak konsiy.",
     infoContactDescription: "Kowòdone magazen Ana Dépôt la pou pran rezèvasyon w yo epi poze keksyon.",
+    infoTermsDescription: "Kondisyon jeneral lavant Ana Dépôt : rezève, peye nan magazen an lè w vin pran l, san livrezon.",
+    infoPrivacyDescription: "Ki enfòmasyon Ana Dépôt itilize pou yon rezèvasyon ak yon kont, epi poukisa.",
+    infoReturnsDescription: "Retou ak ranbousman nan Ana Dépôt : pa gen lajan ki resevwa lè w rezève, peman an fèt lè w vin pran l.",
+    infoReservationDescription: "Kijan yon rezèvasyon Ana Dépôt aksepte, anile, oswa ekspire apre 48 èdtan.",
+    infoCookiesDescription: "Cookies lang, monnen ak koneksyon Ana Dépôt itilize.",
     pageTitle: "{title} · paj {page}",
   },
 };

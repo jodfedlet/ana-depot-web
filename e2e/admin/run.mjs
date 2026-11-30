@@ -35,7 +35,7 @@ await run("access", async () => {
   check("no demo business data in localStorage", !ls.some((k) => /ana\.demo\./.test(k)), ls.join(","));
   await ctx.close();
 
-  const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
+  const SK = process.env.E2E_SUPABASE_SECRET_KEY;
   if (SK) {
     const email = `cust-admin-${Date.now()}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
@@ -49,7 +49,7 @@ await run("access", async () => {
     check("a customer with a valid Supabase account is DENIED (backend says not staff)", /Accès refusé|pas autorisé|n'a pas accès/i.test(ct) && !/Tableau de bord/.test(ct), ct.slice(0, 120));
     const tok = (await (await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1" }) })).json()).access_token;
     check("the API refuses the customer token on every admin area (403) and anonymous (401)", (await Promise.all(["/products", "/reservations", "/payments", "/customers", "/reports/overview", "/inventory", "/categories", "/settings/pickup"].map((p) => fetch(`${env.API}/api/v1/admin${p}`, { headers: { Authorization: `Bearer ${tok}` } }).then((r) => r.status)))).every((s) => s === 403) && (await fetch(`${env.API}/api/v1/admin/products`)).status === 401);
-  } else console.log("SKIP  customer-denied checks (set SUPABASE_LOCAL_SECRET_KEY of the LOCAL stack)");
+  } else console.log("SKIP  customer-denied checks (set E2E_SUPABASE_SECRET_KEY)");
 });
 
 await run("dashboard", async () => {
@@ -468,7 +468,7 @@ await run("reservations", async () => {
   await gp.getByRole("button", { name: "Envoyer la réservation" }).click();
   await gp.waitForURL(/confirmation\/ANA-/, { timeout: 15000 });
   await settle(gp, 800);
-  const ref = ((await bodyText(gp)).match(/ANA-[A-Z0-9]{6}/) ?? [])[0];
+  const ref = ((await bodyText(gp)).match(/ANA-[A-Z0-9]{6,12}/) ?? [])[0];
   state.mainRef = ref;
   check("a guest reserved HTG and USD lines of the new product through the storefront", !!ref, ref);
 
@@ -700,7 +700,7 @@ await run("customers", async () => {
   await page.getByRole("button", { name: "Recharger" }).click(); await sleep(900);
 
   // registered customer with the SAME phone: a separate record, read-only
-  const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
+  const SK = process.env.E2E_SUPABASE_SECRET_KEY;
   if (SK) {
     const email = `reg-${stamp}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
@@ -716,7 +716,7 @@ await run("customers", async () => {
     const put = await admin("PUT", `/admin/customers/${rid}`, { version: 0, firstName: "X", lastName: "Y" }, key());
     check("the API refuses to edit it too (customer_managed_by_owner)", put.status === 422 && put.body.code === "customer_managed_by_owner", JSON.stringify(put.body).slice(0, 100));
     check("customer data never exposes credentials or tokens", !/password|token|jwt|secret/i.test(JSON.stringify((await admin("GET", `/admin/customers/${rid}`)).body)));
-  } else console.log("SKIP  registered-customer checks (set SUPABASE_LOCAL_SECRET_KEY of the LOCAL stack)");
+  } else console.log("SKIP  registered-customer checks (set E2E_SUPABASE_SECRET_KEY)");
   await ctx.close();
 });
 

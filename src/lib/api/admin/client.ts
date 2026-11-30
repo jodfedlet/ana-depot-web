@@ -1,4 +1,5 @@
 import { signedInClient } from "../session-client";
+import { isAccessRefusal, recheckAccess } from "./access-recheck";
 
 /**
  * Every STAFF call goes through here: the Supabase session's access token is forwarded on each request (read fresh), a missing session FAILS with
@@ -7,10 +8,20 @@ import { signedInClient } from "../session-client";
 type Query = Record<string, string | number | boolean | string[] | undefined>;
 type Opts = { signal?: AbortSignal; idempotencyKey?: string };
 
+/** A refused call may mean the person's access changed (role removed, suspended): the open page asks the API who they are now (access-recheck.ts). The error still reaches the caller. */
+async function guarded<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (isAccessRefusal(error)) void recheckAccess();
+    throw error;
+  }
+}
+
 export const adminApi = {
-  get: async <T>(path: string, query?: Query, o?: Opts) => (await signedInClient()).get<T>(`/api/v1/admin${path}`, query, { signal: o?.signal }),
-  post: async <T>(path: string, body?: unknown, o?: Opts) => (await signedInClient()).post<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal }),
-  put: async <T>(path: string, body: unknown, o?: Opts) => (await signedInClient()).put<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal }),
-  patch: async <T>(path: string, body: unknown, o?: Opts) => (await signedInClient()).patch<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal }),
-  delete: async <T = void>(path: string, o?: Opts) => (await signedInClient()).delete<T>(`/api/v1/admin${path}`, { idempotencyKey: o?.idempotencyKey, signal: o?.signal }),
+  get: async <T>(path: string, query?: Query, o?: Opts) => guarded(async () => (await signedInClient()).get<T>(`/api/v1/admin${path}`, query, { signal: o?.signal })),
+  post: async <T>(path: string, body?: unknown, o?: Opts) => guarded(async () => (await signedInClient()).post<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
+  put: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).put<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
+  patch: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).patch<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
+  delete: async <T = void>(path: string, o?: Opts) => guarded(async () => (await signedInClient()).delete<T>(`/api/v1/admin${path}`, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
 };

@@ -168,4 +168,11 @@ describe("the block's UI primitives are the registry's shadcn components", () =>
       expect(css).toContain(`--color-${name}: var(--color-${token});`);
     }
   });
+
+  it("deep-brand utilities are allow-listed so Turbopack cannot drop the footer / auth panel colours", () => {
+    const css = readFileSync(path.join(src, "app", "globals.css"), "utf8");
+    expect(css).toContain('@source inline("bg-brand-900")');
+    expect(css).toContain('@source inline("text-brand-200")');
+    expect(css).toMatch(/--color-brand-900:\s*#072622/);
+  });
 });

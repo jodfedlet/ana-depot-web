@@ -4,6 +4,7 @@ import { ChevronRight, LayoutDashboard, Menu, PackageSearch, ShoppingBag, User }
 import { useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
+import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LanguageSelector } from "@/i18n/language-selector";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
@@ -78,6 +79,10 @@ export function MobileNav() {
             </ul>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-line px-2 pt-4">
+            <span className="text-label text-ink-soft">{t("currencySwitch.label")}</span>
+            <CurrencySelector />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-2">
             <span className="text-label text-ink-soft">{t("common.language")}</span>
             <LanguageSelector />
           </div>

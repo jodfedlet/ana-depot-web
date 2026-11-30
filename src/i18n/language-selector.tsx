@@ -11,7 +11,7 @@ function persistLocale(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** Visible FR | KR switch. Remembers the choice in a cookie (read by the proxy on the next visit). */
+/** Visible FR | HT switch. Remembers the choice in a cookie (read by the proxy on the next visit). */
 export function LanguageSelector({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useT();
@@ -35,7 +35,7 @@ export function LanguageSelector({ className }: { className?: string }) {
         onClick={() => choose(other)}
         aria-label={`${localeNames[other].short} — ${t("common.language")} : ${localeNames[other].native}`}   /* starts with the visible text (WCAG 2.5.3) */
         title={localeNames[other].native}
-        className={cn("text-caption min-h-9 min-w-10 rounded-full border border-line-strong bg-surface px-2.5 font-semibold text-ink-soft hover:bg-sand-100 sm:hidden", className)}
+        className={cn("text-caption min-h-9 rounded-full border border-line-strong bg-surface px-2.5 font-semibold text-ink-soft hover:bg-sand-100 sm:hidden", className)}
       >
         {localeNames[other].short}
       </button>
@@ -50,7 +50,7 @@ export function LanguageSelector({ className }: { className?: string }) {
           aria-label={`${localeNames[l].short} — ${localeNames[l].native}`}   /* starts with the visible text (WCAG 2.5.3) */
           title={localeNames[l].native}
           className={cn(
-            "text-caption min-h-9 min-w-10 rounded-full px-2.5 font-semibold",
+            "text-caption min-h-9 rounded-full px-2.5 font-semibold",
             l === locale ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink",
           )}
         >

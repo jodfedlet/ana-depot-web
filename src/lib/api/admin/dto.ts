@@ -125,7 +125,7 @@ export interface NotificationDto {
 export interface NotificationSummaryDto { counts: Record<string, number>; /** Messages staff should look at: gave up, or an important message that expired unsent. */ attention: number; mode: "SMTP" | "LOG" | "DISABLED"; oldestWaitingAt: string | null }
 
 // ---- team ----
-export interface StaffMemberDto { userId: string; active: boolean; role: "OWNER" | "MANAGER" | "STAFF"; recoveryCodesRemaining: number; you: boolean; initial?: boolean; displayName: string | null; email: string | null; note: string | null; joinedAt: string; updatedAt: string | null }
+export interface StaffMemberDto { userId: string; active: boolean; role: "OWNER" | "MANAGER" | "STAFF"; recoveryCodesRemaining: number; you: boolean; initial?: boolean; /** Access follows the sign-in provider's administrator role: changed there, not on the Team page. */ identityManaged?: boolean; displayName: string | null; email: string | null; note: string | null; joinedAt: string; updatedAt: string | null }
 export type InvitationStatusDto = "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
 export interface StaffInvitationDto { id: string; note: string; role: "OWNER" | "MANAGER" | "STAFF"; status: InvitationStatusDto; createdAt: string; expiresAt: string }
 /** The one answer that carries the invitation code. It is never returned again. */

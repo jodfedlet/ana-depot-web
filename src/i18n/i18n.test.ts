@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fr } from "./messages/fr";
 import { ht } from "./messages/ht";
-import { negotiateLocale } from "./config";
+import { localeNames, negotiateLocale } from "./config";
 import { formatDate, formatDateTime } from "./format";
 import { localizeHref, stripLocale } from "./navigation";
 import { createT } from "./types";
@@ -53,17 +53,19 @@ describe("home positioning: Ana Dépôt is a general-merchandise store, not a sp
     expect(copy(fr)).not.toMatch(MARKETPLACE.fr);
     expect(copy(ht)).not.toMatch(MARKETPLACE.ht);
   });
-  it("conveys variety, online reservation, quantity pricing and pickup in both languages", () => {
-    const fr_ = copy(fr), ht_ = copy(ht);
-    expect(fr_).toMatch(/tout ce qu'il vous faut|produits de toutes sortes/i);
-    expect(fr_).toMatch(/r[ée]servez en ligne/i);
-    expect(fr_).toMatch(/quantit[ée]/i);
-    expect(fr_).toMatch(/[àa] l'unit[ée] ou en quantit[ée]/i);
-    expect(fr_).toMatch(/retir(ez|er)/i);
-    expect(ht_).toMatch(/tout sa w bezwen|tout kalite pwodwi/i);
-    expect(ht_).toMatch(/rez[èe]v(e|asyon) .*ent[èe]n[èe]t/i);
-    expect(ht_).toMatch(/an detay oswa an gwo/i);
-    expect(ht_).toMatch(/pran .*magazen/i);
+  it("states reservation, store confirmation and pickup, and explains quantity pricing with the products", () => {
+    expect(fr.home.hero.title).toMatch(/r[ée]servez en ligne/i);
+    expect(fr.home.hero.description).toMatch(/r[ée]servation/i);
+    expect(fr.home.hero.description).toMatch(/confirme/i);
+    expect(fr.home.hero.description).toMatch(/payez/i);
+    expect(fr.home.hero.description).toMatch(/retir/i);
+    expect(fr.home.promo.title).toMatch(/unit[ée]|quantit[ée]/i);
+    expect(ht.home.hero.title).toMatch(/rez[èe]v/i);
+    expect(ht.home.hero.description).toMatch(/rez[èe]vasyon/i);
+    expect(ht.home.hero.description).toMatch(/konfime/i);
+    expect(ht.home.hero.description).toMatch(/peye/i);
+    expect(ht.home.hero.description).toMatch(/pran/i);
+    expect(ht.home.promo.title).toMatch(/detay|kantite|gwo/i);
   });
   it("keeps the hero headline short and the same story in both languages", () => {
     expect(fr.home.hero.title.length).toBeLessThanOrEqual(60);
@@ -98,6 +100,10 @@ describe("locale helpers", () => {
     expect(negotiateLocale("en-US,fr;q=0.8")).toBe("fr");
     expect(negotiateLocale("en-US")).toBe("fr"); // default language
     expect(negotiateLocale(null)).toBe("fr");
+  });
+  it("labels the languages Français and Kreyòl, never KR", () => {
+    expect(localeNames.ht.short).toBe("Kreyòl");
+    expect(localeNames.fr.short).toBe("Français");
   });
   it("prefixes internal links only", () => {
     expect(localizeHref("/products?x=1", "ht")).toBe("/ht/products?x=1");

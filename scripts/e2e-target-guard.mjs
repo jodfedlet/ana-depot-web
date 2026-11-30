@@ -7,7 +7,9 @@
  *   1. API_URL, WEB_URL (when a web app is used) and SUPABASE_URL are set explicitly. There are no defaults: an unset variable is a refusal, never "the usual port".
  *   2. E2E_TARGET_CONFIRM equals API_URL exactly: the operator has named the target they mean (a pasted or inherited API_URL alone is not enough).
  *   3. Every host is loopback (127.0.0.1, localhost, ::1), unless E2E_ALLOW_NON_LOOPBACK=1 is also set (a dedicated remote test box); a URL with credentials is always refused;
- *      a hosted-looking name (*.supabase.co, anadepot.*) is refused even with the override.
+ *      a hosted-looking name (anadepot.*, workers.dev...) is refused even with the override. THE ONE EXCEPTION is SUPABASE_URL: the application authenticates against a hosted Supabase
+ *      project, so it may be `https://<ref>.supabase.co` when E2E_HOSTED_SUPABASE_PROJECT names that exact project and E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes declares it a dedicated
+ *      test project. Only identities live there; the application's business data is always in the dedicated local database.
  *   4. The API identifies itself as a test store through its PUBLIC pickup answer: either a store that was never configured (a fresh dedicated database) or the seed's own marker
  *      store name. A running service whose store has any other name (a developer's database, a real shop) is refused, because it is not a dedicated test database.
  *
@@ -17,6 +19,8 @@ export const SEED_STORE_NAME = "Magasin de vérification (données de test)";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const HOSTED = /(^|\.)supabase\.co$|(^|\.)supabase\.in$|(^|\.)anadepot\.|(^|\.)workers\.dev$|(^|\.)pages\.dev$/i;
+/** A hosted Supabase project URL: https://<project-ref>.supabase.co (the only hosted service a suite may authenticate against, and only under explicit confirmation). */
+const SUPABASE_HOSTED = /^[a-z0-9]{10,40}\.supabase\.(co|in)$/i;
 
 const clean = (v) => (v ?? "").trim().replace(/\/+$/, "");
 
@@ -37,11 +41,19 @@ export function configProblems(env, { needWeb = true, needApi = true } = {}) {
     if (u.username || u.password) problems.push(`${name} must not contain credentials`);
     if (!/^https?:$/.test(u.protocol)) problems.push(`${name} must be http(s)`);
     urls[name] = u;
+    if (name === "SUPABASE_URL" && SUPABASE_HOSTED.test(u.hostname)) {
+      // The application authenticates against a HOSTED Supabase project, so the E2E suites may too, but only a project the operator has named AND declared a dedicated
+      // test project: identities are written there (sign-ups, sign-ins, test users). The application's business data stays in the dedicated local database either way.
+      const ref = u.hostname.split(".")[0];
+      if (clean(env.E2E_HOSTED_SUPABASE_PROJECT) !== ref) problems.push(`SUPABASE_URL is the hosted project "${ref}": name it explicitly with E2E_HOSTED_SUPABASE_PROJECT=${ref}`);
+      if (env.E2E_SUPABASE_DEDICATED_TEST_PROJECT !== "yes") problems.push(`SUPABASE_URL is the hosted project "${ref}": set E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes ONLY if it is a dedicated test project (never one that holds real customers); otherwise provide one`);
+      return;
+    }
     if (HOSTED.test(u.hostname)) problems.push(`${name} (${u.hostname}) looks like a hosted service: test data is never written there`);
     else if (!LOOPBACK.has(u.hostname) && env.E2E_ALLOW_NON_LOOPBACK !== "1") problems.push(`${name} (${u.hostname}) is not a loopback address (set E2E_ALLOW_NON_LOOPBACK=1 only for a dedicated test machine)`);
   };
   need("API_URL", needApi);
-  need("SUPABASE_URL", needApi);
+  if (needApi) need("SUPABASE_URL", true);   // web-only (read-only) suites never use the identity provider, so its URL is not even examined
   need("WEB_URL", needWeb);
   if (needApi && clean(env.API_URL) && clean(env.E2E_TARGET_CONFIRM) !== clean(env.API_URL)) {
     problems.push("E2E_TARGET_CONFIRM must equal API_URL (confirm the exact service you mean to write test data to)");

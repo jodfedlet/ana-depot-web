@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/i18n/provider";
 import { authStore } from "@/lib/auth/auth-store";
 import type { Permission } from "@/lib/auth/authorization";
+import { rememberAccess } from "@/lib/api/admin/access-recheck";
 
 /** Who is using the administration. Display only: it comes from the server-side access check, never from the browser. */
 export interface AdminIdentity {
@@ -19,6 +20,8 @@ export interface AdminIdentity {
 const Ctx = createContext<AdminIdentity | null>(null);
 
 export function AdminIdentityProvider({ identity, children }: { identity: AdminIdentity; children: ReactNode }) {
+  // what the page was rendered with: when the API later refuses a call, the page compares it with what the API says now (lib/api/admin/access-recheck.ts)
+  useEffect(() => rememberAccess({ role: identity.role, permissions: identity.permissions }), [identity.role, identity.permissions]);
   return <Ctx value={identity}>{children}</Ctx>;
 }
 

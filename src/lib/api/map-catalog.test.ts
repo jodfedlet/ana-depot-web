@@ -17,14 +17,15 @@ describe("toProduct: API product -> customer view (MOCKED contract fixtures, not
     for (const o of p.offers) expect([o.price.currency, o.compareAtPrice?.currency ?? o.currency, ...o.pricing.wholesale.tiers.map(() => o.pricing.currency)].every((c) => c === o.currency)).toBe(true);
   });
 
-  it("exposes only the available quantity (never on-hand or reserved) and maps availability", () => {
+  it("maps availability words and does not copy the exact public quantity", () => {
     expect(p.availability).toBe("in_stock");
-    expect(p.availableQty).toBe(15);
-    expect(JSON.stringify(p)).not.toMatch(/onHand|reserved/);
-    expect(p.variants.map((v) => [v.availability, v.availableQty])).toEqual([["in_stock", 12], ["low_stock", 3]]);
+    expect(p.availableQty).toBeUndefined();
+    expect(JSON.stringify(p)).not.toMatch(/onHand|reserved|availableQuantity/);
+    expect(p.variants.map((v) => v.availability)).toEqual(["in_stock", "low_stock"]);
+    expect(p.variants.every((v) => v.availableQty === undefined)).toBe(true);
     const simpleP = toProduct(simple, "fr")!;
     expect(simpleP.availability).toBe("in_stock");
-    expect(simpleP.availableQty).toBeUndefined(); // untracked: no number is invented
+    expect(simpleP.availableQty).toBeUndefined();
   });
 
   it("unknown availability is shown as unavailable, never as in stock", () => {

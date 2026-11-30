@@ -30,7 +30,7 @@ export function CatalogView({ query, mode, basePath, initial }: { query: Catalog
   const { categories } = cats;
   const category = query.category ? categories.find((c) => c.slug === query.category) : undefined;
 
-  if (cats.error && !cats.categories.length) return <div className="container-page py-16"><ApiErrorState error={cats.error} onRetry={cats.reload} /></div>;
+  if (cats.error && !cats.categories.length) return <div className="container-page py-16"><ApiErrorState error={cats.error} onRetry={() => { cats.reload(); if (page.error) page.reload(); }} /></div>;   // one click retries EVERYTHING that failed (an outage fails both requests)
   if (page.categoryMissing) {
     return (
       <div className="container-page py-16">
@@ -40,7 +40,7 @@ export function CatalogView({ query, mode, basePath, initial }: { query: Catalog
       </div>
     );
   }
-  if (!page.result && page.error) return <div className="container-page py-16"><ApiErrorState error={page.error} onRetry={page.reload} /></div>;
+  if (!page.result && page.error) return <div className="container-page py-16"><ApiErrorState error={page.error} onRetry={() => { page.reload(); if (cats.error) cats.reload(); }} /></div>;
   if (!page.result) return <CatalogSkeleton />;
   const { result } = page;
 

@@ -1,21 +1,79 @@
 "use client";
 
-import { Alert, DemoNotice } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { Skeleton } from "@/components/ui/states";
+import { type InfoPageSlug, infoPages } from "@/config/site";
 import { PickupInfo } from "@/features/reservations/shared";
+import { Link } from "@/i18n/link";
 import { useLText, useT } from "@/i18n/provider";
-import { usePickupView } from "@/lib/api/pickup-hooks";
+import type { MessageKey } from "@/i18n/types";
 import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { usePickupView } from "@/lib/api/pickup-hooks";
 
-/** Info page content. "how" is real (it describes the implemented model); "pickup" shows live settings; others wait for business text. */
-export function InfoBody({ kind }: { kind: "how" | "pickup" | "placeholder" }) {
+const ARTICLES = {
+  terms: ["s1", "s2", "s3", "s4", "s5", "s6"],
+  privacy: ["s1", "s2", "s3", "s4", "s5"],
+  returns: ["s1", "s2", "s3", "s4"],
+  reservation: ["s1", "s2", "s3", "s4", "s5"],
+  cookies: ["s1", "s2", "s3", "s4"],
+} as const;
+type ArticleId = keyof typeof ARTICLES;
+
+/** Live store contact when the settings exist. Otherwise the in-app contact page. No invented address or phone. */
+function StoreContact() {
+  const t = useT();
+  const { view, loading, error, reload } = usePickupView();
+  if (error != null) return <ApiErrorState error={error} onRetry={reload} />;
+  if (loading || !view) return <div role="status" aria-label={t("common.loading")}><Skeleton className="h-24 w-full" /></div>;
+  if (view.status !== "available") {
+    return (
+      <section aria-labelledby="legal-contact" className="mt-8 rounded-card border border-line bg-sand-50 p-5">
+        <h2 id="legal-contact" className="text-h3">{t("legal.contactTitle")}</h2>
+        <p className="text-label mt-3 font-normal text-ink-soft">
+          {t("legal.contactMissing")}{" "}
+          <Link href="/info/contact" className="font-semibold text-brand-700 underline underline-offset-2">{t("legal.contactLink")}</Link>
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="legal-contact" className="mt-8 rounded-card border border-line bg-sand-50 p-5">
+      <h2 id="legal-contact" className="text-h3">{t("legal.contactTitle")}</h2>
+      <div className="mt-3"><PickupInfo location={view.location} instructions={view.instructions} /></div>
+    </section>
+  );
+}
+
+function PolicyArticle({ article }: { article: ArticleId }) {
   const t = useT();
   const cardOffered = useCardOffered();
+  const showCard = cardOffered && (article === "terms" || article === "returns" || article === "reservation");
+  return (
+    <article className="mt-6 space-y-6">
+      <p className="text-caption rounded-control border border-line bg-sand-50 px-3 py-2 text-ink-soft">{t("legal.draftNote")}</p>
+      <p className="text-body text-ink-soft">{t(`legal.${article}.lead` as MessageKey)}</p>
+      {ARTICLES[article].map((id) => (
+        <section key={id}>
+          <h2 className="text-h3">{t(`legal.${article}.${id}h` as MessageKey)}</h2>
+          <p className="text-body mt-2 text-ink-soft">{t(`legal.${article}.${id}p` as MessageKey)}</p>
+        </section>
+      ))}
+      {showCard && <p className="text-body text-ink-soft">{t("legal.cardLine")}</p>}
+      <StoreContact />
+    </article>
+  );
+}
+
+/** Info page content. Policy pages are complete drafts. Pickup and contact show the live store settings. */
+export function InfoBody({ slug }: { slug: InfoPageSlug }) {
+  const page = infoPages[slug];
+  const t = useT();
   const lt = useLText();
+  const cardOffered = useCardOffered();
   const { view, loading, error, reload } = usePickupView();
 
-  if (kind === "how") {
+  if (page.kind === "how") {
     return (
       <div className="mt-6">
         <h2 className="text-h2">{t("info.howSteps.title")}</h2>
@@ -28,25 +86,31 @@ export function InfoBody({ kind }: { kind: "how" | "pickup" | "placeholder" }) {
           ))}
         </ol>
         <Alert tone="info" className="mt-6">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")}</Alert>
-        <p className="text-label mt-4 font-normal text-ink-soft">{t("info.howSteps.pricing")}</p>
+        <p className="text-label mt-4 font-normal text-ink-soft">{t("info.howSteps.expiry")}</p>
+        <p className="text-label mt-2 font-normal text-ink-soft">{t("info.howSteps.pricing")}</p>
       </div>
     );
   }
-  if (kind === "pickup") {
-    if (error != null) return <div className="mt-6"><ApiErrorState error={error} onRetry={reload} /></div>;
-    if (loading || !view) return <div className="mt-6" role="status" aria-label={t("common.loading")}><Skeleton className="h-48 w-full" /></div>;
-    return (
-      <div className="mt-6">
-        {view.status === "disabled" && <Alert tone="warning" className="mb-6">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
-        {view.status === "not_configured" && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
-        {view.status === "available" && (
-          <div className="rounded-card border border-line bg-surface p-5 shadow-card">
-            <h2 className="text-h3 mb-3">{t("info.pickupLive")}</h2>
-            <PickupInfo location={view.location} instructions={view.instructions} />
-          </div>
-        )}
-      </div>
-    );
-  }
-  return <DemoNotice className="mt-6" title={t("info.placeholderTitle")}>{t("info.placeholderText")}</DemoNotice>;
+
+  if (page.kind === "policy") return <PolicyArticle article={page.article} />;
+
+  if (error != null) return <div className="mt-6"><ApiErrorState error={error} onRetry={reload} /></div>;
+  if (loading || !view) return <div className="mt-6" role="status" aria-label={t("common.loading")}><Skeleton className="h-48 w-full" /></div>;
+  const loc = view.status === "available" ? view.location : null;
+  return (
+    <div className="mt-6 space-y-6">
+      <p className="text-body text-ink-soft">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")} {t("info.howSteps.expiry")}</p>
+      {view.status === "disabled" && <Alert tone="warning">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
+      {view.status === "not_configured" && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
+      {view.status === "available" && loc && (
+        <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+          <h2 className="text-h3 mb-3">{t("info.pickupLive")}</h2>
+          <PickupInfo location={loc} instructions={view.instructions} />
+        </div>
+      )}
+      {slug === "contact" && !loc && (
+        <p className="text-label font-normal text-ink-soft">{t("legal.contactMissing")}</p>
+      )}
+    </div>
+  );
 }

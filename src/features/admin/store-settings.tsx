@@ -55,7 +55,7 @@ export function StoreSettings() {
       <Card title={t("admin.settings.paymentsTitle")} state="fixed">{t("admin.settings.paymentsText")}</Card>
       <Card title={t("admin.settings.notificationsTitle")} state="decisionPending">{t("admin.settings.notificationsText")}</Card>
       <Card title={t("admin.settings.staffTitle")} state="decisionPending">{t("admin.settings.staffText")}</Card>
-      <Card title={t("admin.settings.legalTitle")} state="decisionPending">{t("admin.settings.legalText")}</Card>
+      <Card title={t("admin.settings.legalTitle")} state="configured">{t("admin.settings.legalText")}</Card>
     </ul>
   );
 }

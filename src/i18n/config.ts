@@ -5,8 +5,8 @@ export const defaultLocale: Locale = "fr";
 export const LOCALE_COOKIE = "ana_locale";
 
 export const localeNames: Record<Locale, { native: string; short: string }> = {
-  fr: { native: "Français", short: "FR" },
-  ht: { native: "Kreyòl ayisyen", short: "KR" },
+  fr: { native: "Français", short: "Français" },
+  ht: { native: "Kreyòl ayisyen", short: "Kreyòl" },
 };
 
 export const isLocale = (value: string | undefined | null): value is Locale =>

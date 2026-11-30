@@ -8,7 +8,6 @@ import { ShieldAlert, ServerCrash, Settings2 } from "lucide-react";
 import { AdminSignOutButton } from "./admin-actions";
 import { AdminIdentityProvider } from "./admin-identity";
 import { AdminShell } from "./admin-shell";
-import { CopyAccountId } from "./copy-account-id";
 import { StaffMfa } from "./staff-mfa";
 import { Link } from "@/i18n/link";
 import { getAdminAccess } from "@/lib/auth/supabase-server";
@@ -62,13 +61,8 @@ export async function AdminGate({ locale, children }: { locale: Locale; children
           <ButtonLink href="/" variant="outline">{t("admin.guard.backToStore")}</ButtonLink>
         </EmptyState>
         {access.state === "forbidden" && (
-          // Only the person's OWN id and a link to redeem an invitation: no administrative data. The id is what the first administrator is provisioned with (docs: "Store Owner Setup").
-          <section aria-labelledby="owner-setup-title" className="mt-4 space-y-4 border-t border-line pt-4">
-            <h2 id="owner-setup-title" className="text-h3">{t("admin.guard.setupTitle")}</h2>
-            <p className="text-label font-normal text-ink-soft">{t("admin.guard.setupText")}</p>
-            <CopyAccountId id={access.userId} label={t("admin.guard.setupId")} copyLabel={t("admin.guard.setupCopy")} copiedLabel={t("admin.guard.setupCopied")} />
-            <p className="text-label font-normal text-ink-soft">{t("admin.guard.joinText")} <Link href="/account/join-team" className="font-semibold text-brand-700 underline underline-offset-2">{t("admin.guard.joinLink")}</Link></p>
-          </section>
+          // Only a link to redeem an invitation: no administrative data. Administrators are granted at the sign-in provider (app_metadata.roles) and synchronized by the API on sign-in; nothing is provisioned from here.
+          <p className="mt-4 border-t border-line pt-4 text-label font-normal text-ink-soft">{t("admin.guard.joinText")} <Link href="/account/join-team" className="font-semibold text-brand-700 underline underline-offset-2">{t("admin.guard.joinLink")}</Link></p>
         )}
       </main>
     </div>

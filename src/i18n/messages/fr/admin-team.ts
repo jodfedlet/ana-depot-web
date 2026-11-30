@@ -63,6 +63,8 @@ export const adminTeam = {
     deactivated: "Accès retiré.",
     reactivated: "Accès rétabli.",
     invite: "Inviter",
+    identityManaged: "Géré dans Supabase",
+    identityManagedHint: "Pour changer son rôle ou retirer son accès, modifiez ses rôles dans votre projet Supabase.",
     initialAdmin: "Administrateur initial",
     showHistory: "Voir les invitations passées",
     hideHistory: "Masquer les invitations passées",

@@ -45,16 +45,16 @@ describe("checkLine: the cart is revalidated against what the API says NOW (MOCK
     expect(checkLine(htg, product({ variants: [{ ...mattress.variants[0], availability: "OUT_OF_STOCK", availableQuantity: 0 }, mattress.variants[1]] }), 2)).toEqual({ kind: "unavailable" });
   });
 
-  it("not enough units is reported with the available number (and never silently clamped)", () => {
+  it("does not use a public stock count to refuse a quantity; the server rejects an oversell", () => {
     const low = product({ variants: [{ ...mattress.variants[0], availableQuantity: 1 }, mattress.variants[1]] });
-    expect(checkLine(htg, low, 2)).toEqual({ kind: "insufficient", available: 1 });
+    expect(checkLine(htg, low, 2)).toMatchObject({ kind: "ok" });
   });
 
-  it("HTG and USD lines of the SAME item share one stock: 2 + 2 of 3 is insufficient, 2 + 1 is fine", () => {
+  it("HTG and USD lines of the same item are accepted without a public shared-stock clamp", () => {
     const three = product({ variants: [{ ...mattress.variants[0], availableQuantity: 3 }, mattress.variants[1]] });
     const usd = lineIn(three, "USD", "v-s", 2);
-    expect(checkLine(htg, three, 4)).toEqual({ kind: "insufficient", available: 3 });
-    expect(checkLine(usd, three, 4)).toEqual({ kind: "insufficient", available: 3 });
+    expect(checkLine(htg, three, 4)).toMatchObject({ kind: "ok" });
+    expect(checkLine(usd, three, 4)).toMatchObject({ kind: "ok" });
     expect(checkLine(htg, three, 3)).toMatchObject({ kind: "ok" });
   });
 

@@ -7,7 +7,8 @@ import { adminTeam } from "./fr/admin-team";
 import { adminNotif } from "./fr/admin-notif";
 import { customer } from "./fr/customer";
 import { pwa } from "./fr/pwa";
+import { legal } from "./fr/legal";
 import { store } from "./fr/store";
 
 /** French (default language). This object DEFINES the message shape; `ht` must match it. */
-export const fr = { ...store, ...customer, ...api, ...pwa, ...adminLive, ...adminTeam, ...adminNotif, admin: { ...admin, ...adminCatalog, ...adminOps } };
+export const fr = { ...store, legal, ...customer, ...api, ...pwa, ...adminLive, ...adminTeam, ...adminNotif, admin: { ...admin, ...adminCatalog, ...adminOps } };

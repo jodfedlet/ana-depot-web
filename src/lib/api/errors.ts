@@ -6,7 +6,7 @@ export type ApiErrorKey = `apiErrors.${ApiErrorCode}`;
 
 /** Codes that have their own customer-facing message (`apiErrors.<code>` in both languages). Anything else falls back by status class. */
 const KNOWN = [
-  "api_not_configured", "network_error", "timeout", "invalid_response", "session_expired", "unauthenticated", "forbidden", "not_found", "reservation_not_found",
+  "api_not_configured", "network_error", "timeout", "invalid_response", "session_expired", "account_suspended", "unauthenticated", "forbidden", "not_found", "reservation_not_found",
   "rate_limited", "insufficient_stock", "product_unavailable", "price_not_available", "variant_required", "variant_unavailable", "below_minimum_order", "unsupported_currency",
   "currency_required", "pickup_disabled", "pickup_not_configured", "idempotency_key_reuse", "validation_failed", "terms_not_acknowledged", "search_query_too_long", "invalid_page",
   "page_out_of_range", "filter_invalid", "concurrent_update", "internal_error",

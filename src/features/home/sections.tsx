@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Clock, MapPin, PackageSearch, Percent, Phone, ShoppingBag, Store, Wallet } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, Clock, MapPin, PackageSearch, Phone, Store } from "lucide-react";
 import Image from "@/components/ui/smart-image";
 import { ButtonLink } from "@/components/ui/button";
 import { ApiErrorState } from "@/components/ui/api-error";
@@ -15,86 +14,43 @@ import { HOME_QUERY } from "@/lib/catalog-query";
 import type { CatalogQuery, Category } from "@/lib/catalog-types";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 
-/** The headline is one translated string; its sentences are stacked on their own lines (the last one in the brand colour) without splitting the text for screen readers or crawlers. */
-const sentences = (text: string) => text.split(/(?<=[.!?])\s+/).filter(Boolean);
-
 /** The wholesale collection: the API's own `wholesale` filter, newest first (no "featured" flag exists, nothing is ranked in the browser). */
 const WHOLESALE_QUERY: CatalogQuery = { wholesaleOnly: true, sort: "newest", pageSize: 4 };
 
-/** The illustration used while the catalog has too few photographed products to fill the showcase (sample artwork, to be replaced by store photography). */
-export function HeroArt() {
+/** Typographic hero: one headline, one factual line, one action. */
+export function Hero() {
   const t = useT();
   return (
-    <div className="relative -mx-4 aspect-[6/5] sm:mx-0 md:aspect-auto md:h-full md:min-h-[26rem] lg:min-h-[32rem]">
-      <Image src="/sample/hero.svg" alt={t("home.hero.imageAlt")} fill sizes="(min-width:1024px) 50vw, (min-width:768px) 48vw, 100vw" loading="eager" fetchPriority="high" className="object-cover object-bottom md:object-contain" />
-    </div>
-  );
-}
-
-/** `showcase`: the newest products' own photographs, rendered on the server (see the home page); the illustration is only the fallback. */
-export function Hero({ showcase }: { showcase?: ReactNode }) {
-  const t = useT();
-  const lines = sentences(t("home.hero.title"));
-  const points = [t("home.points.noPayment"), t("home.points.noAccount"), t("home.points.pickup")];
-  return (
-    <section aria-labelledby="hero-title" className="border-b border-line bg-sand-100">
-      <div className="container-page grid items-center gap-8 py-9 sm:py-12 md:grid-cols-[1fr_1fr] md:gap-10 lg:py-14">
-        <div>
-          <p className="text-eyebrow text-brand-700">{t("home.hero.eyebrow")}</p>
-          <h1 id="hero-title" className="text-display mt-4 md:max-lg:text-[2.5rem]">
-            {lines.map((line, i) => <span key={i} className={i === lines.length - 1 && lines.length > 1 ? "block text-brand-700" : "block"}>{line}{i < lines.length - 1 ? " " : ""}</span>)}
-          </h1>
-          <p className="text-body mt-5 max-w-[32rem] text-pretty text-ink-soft sm:text-lg sm:leading-8">{t("home.hero.description")}</p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-            <ButtonLink href="/products" size="lg" className="w-full sm:w-auto sm:px-7 md:w-full lg:w-auto">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
-            <ButtonLink href="/#categories" size="lg" variant="outline" className="w-full sm:w-auto md:w-full lg:w-auto">{t("home.hero.secondary")}</ButtonLink>
-          </div>
-          <ul aria-label={t("home.points.label")} className="mt-7 grid gap-2 border-t border-line-strong/60 pt-5 sm:grid-cols-3 sm:gap-4">
-            {points.map((p) => (
-              <li key={p} className="text-label flex items-start gap-2 text-ink">
-                <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" strokeWidth={2.5} />{p}
-              </li>
-            ))}
-          </ul>
+    <section aria-labelledby="hero-title" className="border-b border-line bg-canvas">
+      <div className="container-page max-w-3xl py-10 sm:py-14">
+        <h1 id="hero-title" className="text-display text-balance">{t("home.hero.title")}</h1>
+        <p className="text-body mt-4 max-w-xl text-pretty text-ink-soft">{t("home.hero.description")}</p>
+        <div className="mt-7">
+          <ButtonLink href="/products" size="lg">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
         </div>
-        {showcase ?? <HeroArt />}
       </div>
     </section>
   );
 }
 
-/** "How it works": the reservation model as four numbered steps (wording shared with the footer promise; payment wording follows the backend's capabilities). */
-export function Benefits() {
+/** Reserve, the store confirms, then pay and pick up. Wholesale stays with the products that have tiers. */
+export function StepsStrip() {
   const t = useT();
   const cardOffered = useCardOffered();
   const items = [
-    { icon: ShoppingBag, title: t("home.benefits.reserveTitle"), text: t("home.benefits.reserveText") },
-    { icon: Percent, title: t("home.benefits.wholesaleTitle"), text: t("home.benefits.wholesaleText") },
-    { icon: Wallet, title: t(cardOffered ? "home.benefits.payTitleBoth" : "home.benefits.payTitle"), text: t(cardOffered ? "home.benefits.payTextBoth" : "home.benefits.payText") },
-    { icon: PackageSearch, title: t("home.benefits.trackTitle"), text: t("home.benefits.trackText") },
+    { title: t("home.strip.reserveTitle"), text: t("home.strip.reserveText") },
+    { title: t("home.strip.confirmTitle"), text: t("home.strip.confirmText") },
+    { title: t("home.strip.payTitle"), text: t(cardOffered ? "home.strip.payTextCard" : "home.strip.payText") },
   ];
   return (
     <section aria-labelledby="steps-title" className="border-b border-line bg-surface">
-      <div className="container-page py-10 sm:py-14">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-eyebrow text-brand-700">{t("home.steps.eyebrow")}</p>
-            <h2 id="steps-title" className="text-h2 mt-2">{t("home.steps.title")}</h2>
-          </div>
-          <Link href="/info/how-it-works" className="text-label inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-700 underline-offset-4 hover:underline">
-            {t("announcement.link")}<ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </div>
-        <ol aria-label={t("home.benefits.label")} className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-          {items.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="flex gap-4 border-line sm:flex-col sm:gap-3 lg:border-l lg:pl-5 lg:first:border-l-0 lg:first:pl-0">
-              <span className="text-label flex shrink-0 items-center gap-2 font-semibold text-brand-700">
-                <Icon aria-hidden className="size-5" strokeWidth={1.8} /><span className="sr-only sm:not-sr-only">{i + 1}.</span>
-              </span>
-              <div>
-                <p className="text-h3">{title}</p>
-                <p className="text-label mt-1 font-normal text-ink-soft">{text}</p>
-              </div>
+      <div className="container-page py-8 sm:py-10">
+        <h2 id="steps-title" className="sr-only">{t("home.strip.label")}</h2>
+        <ol aria-label={t("home.strip.label")} className="grid gap-6 sm:grid-cols-3">
+          {items.map(({ title, text }, i) => (
+            <li key={title}>
+              <p className="text-label font-semibold text-brand-700">{i + 1}. {title}</p>
+              <p className="text-label mt-1 font-normal text-ink-soft">{text}</p>
             </li>
           ))}
         </ol>

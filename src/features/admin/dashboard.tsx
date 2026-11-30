@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
 import { ReservationStatusBadge, reservationStatusTone } from "@/features/reservations/shared";
+import { termsConfig } from "@/config/terms";
+import { launchReadiness } from "@/lib/admin/launch-readiness";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/i18n/link";
 import { useLText, useT } from "@/i18n/provider";
@@ -54,6 +56,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   const { overview, top, pending, ready, recent, low, out, pickup, loadedAt } = res.data;
   const awaiting = ready.items.filter((r) => r.paymentStatus !== "PAID").slice(0, 5);
   const pickupState = !pickup ? "none" : !pickup.enabled ? "off" : pickup.location?.storeName && pickup.location.addressLine && pickup.location.city && pickup.location.phone ? "on" : "none";
+  const launch = launchReadiness({ pickup, canReadSettings: canSettings, activeProducts: overview.activeProducts, termsConfigured: termsConfig() !== null });
 
   return (
     <div className="space-y-6" aria-busy={res.loading}>
@@ -65,6 +68,21 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
           <p role="status" className="text-caption text-ink-soft">{t("adminDash.periodShown", { from: overview.period.from, to: overview.period.to })} · {t("adminCommon.updatedAt", { time: fmt.dateTime(loadedAt.toISOString()) })}</p>
         </div>
       </PeriodFilter>
+
+      <section aria-labelledby="launch-title" className="rounded-card border border-line bg-surface p-5">
+        <h2 id="launch-title" className="text-h3">{t("adminDash.launchTitle")}</h2>
+        <p className="text-caption mt-1 text-ink-soft">{t("adminDash.launchNote")}</p>
+        <ul className="mt-4 divide-y divide-line">
+          {launch.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+              <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>
+              <span className={`text-caption font-semibold ${item.status === "ready" ? "text-brand-700" : item.status === "missing" ? "text-warning-fg" : "text-ink-muted"}`}>{t(item.status === "ready" ? "adminDash.launchReady" : item.status === "missing" ? "adminDash.launchMissing" : "adminDash.launchUnknown")}</span>
+              {item.id === "terms" && item.status === "missing" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchTermsMissing")}</p>}
+              {item.id === "policies" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchPoliciesReady")}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section aria-labelledby="open-title">
         <h2 id="open-title" className="text-h3">{t("adminDash.openNow")}</h2>

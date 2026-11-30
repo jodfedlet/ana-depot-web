@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { InfoBody } from "@/features/info/info-body";
 import { type InfoPageSlug, infoPages } from "@/config/site";
+import type { MessageKey } from "@/i18n/types";
 import { isLocale, locales } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { pageMetadata } from "@/lib/seo/metadata";
@@ -17,9 +18,18 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/info/[sl
   const page = infoPages[slug as InfoPageSlug];
   if (!isLocale(locale) || !page) return {};
   const t = getT(locale);
-  const description = slug === "how-it-works" ? t("seo.infoHowDescription") : slug === "pickup" ? t("seo.infoPickupDescription") : slug === "contact" ? t("seo.infoContactDescription") : undefined;
-  // The pages still waiting for business text (returns, privacy, terms) carry no content worth indexing: they stay reachable but out of search results.
-  return pageMetadata({ locale, path: `/info/${slug}`, title: t(page.key), description, noindex: page.kind === "placeholder" });
+  const descriptions: Partial<Record<InfoPageSlug, MessageKey>> = {
+    "how-it-works": "seo.infoHowDescription",
+    pickup: "seo.infoPickupDescription",
+    contact: "seo.infoContactDescription",
+    terms: "seo.infoTermsDescription",
+    privacy: "seo.infoPrivacyDescription",
+    returns: "seo.infoReturnsDescription",
+    "reservation-policy": "seo.infoReservationDescription",
+    cookies: "seo.infoCookiesDescription",
+  };
+  const descriptionKey = descriptions[slug as InfoPageSlug];
+  return pageMetadata({ locale, path: `/info/${slug}`, title: t(page.key), description: descriptionKey ? t(descriptionKey) : undefined });
 }
 
 async function Content({ params }: Pick<PageProps<"/[locale]/info/[slug]">, "params">) {
@@ -32,7 +42,7 @@ async function Content({ params }: Pick<PageProps<"/[locale]/info/[slug]">, "par
     <>
       <PageHeader crumbs={[{ label: t("catalog.home"), href: "/" }, { label: t(page.key) }]} eyebrow={t("footer.help")} title={t(page.key)} />
       <div className="container-page max-w-3xl py-2 sm:py-6">
-        <InfoBody kind={page.kind} />
+        <InfoBody slug={slug as InfoPageSlug} />
       </div>
     </>
   );

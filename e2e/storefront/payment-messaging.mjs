@@ -42,19 +42,19 @@ async function withState(state, lang, width, fn) {
 const mode = (s) => (s === "both" ? "both" : s === "closed" ? "closed" : "pickup");
 const T = {
   fr: {
-    announce: { both: /payez par carte ou au magasin lors du retrait, selon les options disponibles/, pickup: /payez au magasin lors du retrait/, closed: /réservations sont momentanément indisponibles/ },
-    pay: { both: ["Payez comme vous le souhaitez", /Payez en ligne par carte ou au magasin lors du retrait, selon les options proposées/], pickup: ["Payez au retrait", /Payez au magasin lors du retrait\. Aucun paiement n'est demandé à la réservation/] },
-    cart: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /vous payez au magasin, lors du retrait/ },
-    product: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /Payez au magasin lors du retrait\. Aucun paiement n'est demandé à la réservation/ },
+    pay: { both: ["Payez et retirez", /Lorsque la réservation est prête, payez par carte en ligne ou au magasin lors du retrait/], pickup: ["Payez et retirez", /Vous payez au magasin, au moment du retrait/] },
+    cart: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /Le paiement se fait au magasin, au moment du retrait/ },
+    product: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /Le paiement se fait au magasin, au moment du retrait/ },
     info: { both: /payez par carte en ligne ou au magasin avec votre référence/, pickup: /payez sur place et récupérez vos produits/ },
+    wallets: /MonCash et NatCash ne sont pas acceptés/,
     add: "Ajouter au panier", cartPath: "cart", infoPath: "info/how-it-works",
   },
   ht: {
-    announce: { both: /peye ak kat oswa nan magazen an/, pickup: /peye nan magazen an le w vin pran pwodwi yo/, closed: /Rezèvasyon yo pa disponib/ },
-    pay: { both: ["Peye jan w vle", /Peye sou entènèt ak kat oswa nan magazen an/], pickup: ["Peye le w vin pran l", /Peye nan magazen an le w vin pran pwodwi yo\. Yo pa mande w peye lè w ap rezève/] },
-    cart: { both: /peye ak kat sou entènèt oswa nan magazen an/, pickup: /ou peye nan magazen an, le w vin pran l/ },
-    product: { both: /peye ak kat sou entènèt oswa nan magazen an/, pickup: /Peye nan magazen an le w vin pran l\. Yo pa mande w peye lè w ap rezève/ },
+    pay: { both: ["Peye epi pran", /peye ak kat sou entènèt oswa nan magazen an/], pickup: ["Peye epi pran", /Ou peye nan magazen an lè w vin pran l/] },
+    cart: { both: /peye ak kat sou entènèt oswa nan magazen an/, pickup: /Ou peye nan magazen an lè w vin pran l/ },
+    product: { both: /peye ak kat sou entènèt oswa nan magazen an/, pickup: /Ou peye nan magazen an lè w vin pran l/ },
     info: { both: /peye ak kat sou entènèt oswa nan magazen an ak referans ou/, pickup: /peye sou plas epi pran pwodwi w yo/ },
+    wallets: /MonCash ak NatCash pa aksepte/,
     add: "Mete nan panye", cartPath: "cart", infoPath: "info/how-it-works",
   },
 };
@@ -69,11 +69,11 @@ for (const lang of ["fr", "ht"]) {
         await page.goto(`${env.WEB}/${lang}`); await settle(page, 1200);
         const body = norm(await bodyText(page));
         const head = norm(await page.locator("header").first().innerText());
-        check(`home announcement: ${m === "both" ? "mentions card AND pickup" : m === "closed" ? "says reservations are unavailable" : "pay at pickup only"}`, t.announce[m].test(head), head.slice(0, 160));
+        check("home has no announcement bar repeating the reservation slogan", !/payez au magasin lors du retrait|peye nan magazen an le w vin pran/i.test(head), head.slice(0, 160));
         if (m !== "closed") {
           const [title, text] = t.pay[m === "both" ? "both" : "pickup"];
-          const benefits = norm(await page.getByRole("region", { name: /Comment réserver|Ki jan pou rezève/ }).innerText().catch(() => body));
-          check("home benefits: payment title and description match the state", benefits.includes(title) && text.test(benefits), benefits.slice(0, 200));
+          const steps = norm(await page.getByRole("region", { name: /Les trois étapes|Twa etap yo/ }).innerText().catch(() => body));
+          check("home steps: payment title and description match the state", steps.includes(title) && text.test(steps), steps.slice(0, 240));
         }
         if (m !== "both") check("nothing on the home page advertises a card", !card[lang].test(body), (body.match(card[lang]) ?? [""])[0]);
         else check("the home page mentions the card option exactly as agreed", /carte|kat/i.test(body));
@@ -100,12 +100,12 @@ for (const lang of ["fr", "ht"]) {
           await page.getByRole("button", { name: "Continuer vers le retrait" }).click(); await settle(page, 800);
           const flow = norm(await bodyText(page));
           if (m === "both") {
-            check("reserve step lists the card option, not selectable now, and explains when it opens", /Carte en ligne \(Stripe\)/.test(flow) && /Rien n'est débité maintenant/.test(flow) && (await page.locator("#pay-card").isDisabled()));
-            check("reserve step says the customer reserves without paying and pays by card or at the store when ready", /payez par carte en ligne ou au magasin/.test(flow) || /vous payez par carte en ligne ou au magasin/.test(flow));
+            check("reserve step says nothing is paid now and a card is possible once the reservation is ready", /Rien n'est payé maintenant/.test(flow) && /payez par carte en ligne ou au magasin/.test(flow));
+            check("reserve step has no payment radio to select", (await page.locator("#pay-card, #pay-cash").count()) === 0);
           } else if (m === "pickup") {
-            check("reserve step offers pay at pickup and no card", !/Carte en ligne|Stripe/.test(flow) && /Vous payez au magasin lors du retrait/.test(flow));
+            check("reserve step says pay at the store and no card", !/Carte en ligne|Stripe|carte en ligne/.test(flow) && /Le paiement se fait au magasin, au moment du retrait/.test(flow));
           }
-          check("cash at pickup is always selectable when reservations are open (a reservation never depends on a card)", m === "closed" || (await page.locator("#pay-cash").isChecked()), "");
+          check("sending a reservation does not ask for a payment method", m === "closed" || (await page.locator("#pay-cash").count()) === 0, "");
         }
       });
     });

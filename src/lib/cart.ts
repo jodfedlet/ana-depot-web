@@ -62,7 +62,7 @@ export function buildCartLine(product: Product, variant: ProductVariant | undefi
     key: lineKey(product.id, variant?.id, pricing.currency), productId: product.id, variantId: variant?.id, slug: product.slug, name: product.name,
     variantLabel: variant ? variantLabel(variant) : undefined, image: product.images[imageIndex] ?? product.images[0], unit: product.unit, unitNote: product.unitNote,
     pricing, unitPrice: { amount: pricing.base, currency: pricing.currency }, priceKind: "retail", quantity: 1,
-    availability: variant?.availability ?? product.availability, maxQuantity: variant?.availableQty ?? product.availableQty,
+    availability: variant?.availability ?? product.availability, maxQuantity: undefined,
   };
   return priced(base, quantity);
 }
@@ -120,14 +120,14 @@ export type LineCheck =
  * because HTG and USD lines of one item share one stock. The cart itself is never the source of truth for prices or stock.
  */
 export function checkLine(line: CartLine, product: Product | undefined, demand: number): LineCheck {
+  void demand; // exact public counts are not used; the server rejects an oversell
   const sellable = product ? inCurrency(product, line.pricing.currency) : null;
   if (!product || !sellable) return { kind: "unavailable" };
   // the variant of THIS currency's view: its own price in this currency (not the primary currency's) must be the one used
   const variant = line.variantId ? sellable.variants.find((v) => v.id === line.variantId) : undefined;
   if (line.variantId && !variant) return { kind: "unavailable" };
   if ((variant?.availability ?? product.availability) === "out_of_stock") return { kind: "unavailable" };
-  const available = variant?.availableQty ?? product.availableQty;
-  if (available !== undefined && demand > available) return { kind: "insufficient", available };
+  // Exact public counts are not used. A missing count is normal. The server rejects an oversell.
   const rebuilt = buildCartLine(sellable, variant, line.quantity);
   // Keep the quantity the customer chose; only prices, names and limits are refreshed.
   const fresh = priced({ ...rebuilt, quantity: line.quantity }, line.quantity, undefined);

@@ -175,7 +175,7 @@ await run("outage", async () => {
 await run("auth-emails", async () => {
   section("E. This application never duplicates Supabase's authentication e-mails");
   const before = (await mailJson("/api/v1/messages?limit=200")).messages?.length ?? 0;
-  const SK = process.env.SUPABASE_LOCAL_SECRET_KEY;
+  const SK = process.env.E2E_SUPABASE_SECRET_KEY;
   if (SK) {
     const email = `auth-${stamp}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });

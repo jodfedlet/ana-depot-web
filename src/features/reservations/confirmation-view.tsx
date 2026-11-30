@@ -15,8 +15,8 @@ import { recallSubmittedRaw } from "@/lib/reservations/access-store";
 import { useSession } from "@/lib/auth/use-session";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
+import { ReservationStatusPanel } from "./status-panel";
 import { PickupInfoFor, ReservationStatusBadge, SectionCard, orderLinesOf } from "./shared";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
 
 const subscribeNever = () => () => {};
 
@@ -27,7 +27,6 @@ const subscribeNever = () => () => {};
  */
 export function ConfirmationView({ reference }: { reference: string }) {
   const t = useT();
-  const cardOffered = useCardOffered();
   const { session } = useSession();
   // sessionStorage exists only in the browser: `undefined` while rendering on the server / hydrating, then the stored answer or null
   const raw = useSyncExternalStore(subscribeNever, () => recallSubmittedRaw(reference), () => undefined);
@@ -67,6 +66,8 @@ export function ConfirmationView({ reference }: { reference: string }) {
 
       {view.status === "pending_review" && <Alert tone="warning" title={t("reserve.confirmation.notConfirmedTitle")}>{t("reserve.confirmation.notConfirmedText")}</Alert>}
 
+      <ReservationStatusPanel view={view} />
+
       <section aria-labelledby="ref-title" className="rounded-panel bg-brand-800 p-6 text-center text-white shadow-raised sm:p-8">
         <h2 id="ref-title" className="text-eyebrow text-brand-200">{t("reserve.confirmation.reference")}</h2>
         <p className="mt-3 select-all break-all font-display text-4xl tracking-wide text-white sm:text-5xl" translate="no">{view.reference}</p>
@@ -94,18 +95,6 @@ export function ConfirmationView({ reference }: { reference: string }) {
         <p className="text-label">{view.customer.name}</p>
         <p className="text-label font-normal text-ink-soft">{view.customer.phone}{view.customer.email && <> · {view.customer.email}</>}</p>
       </SectionCard>
-
-      <section aria-labelledby="next-title" className="rounded-card border border-line bg-surface p-5 shadow-card">
-        <h2 id="next-title" className="text-h3 mb-4">{t("reserve.confirmation.nextTitle")}</h2>
-        <ol className="grid gap-3 sm:grid-cols-2">
-          {[t("reserve.confirmation.n1"), t("reserve.confirmation.n2"), t("reserve.confirmation.n3"), t(cardOffered ? "reserve.confirmation.n4Both" : "reserve.confirmation.n4")].map((step, i) => (
-            <li key={i} className="text-label flex gap-3 font-normal text-ink-soft">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800">{i + 1}</span>
-              <span className="pt-0.5">{step}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
 
       <div className="flex flex-wrap gap-3">
         <ButtonLink href={`/reservations/${encodeURIComponent(view.reference)}`} size="lg">{t("reserve.confirmation.track")}</ButtonLink>

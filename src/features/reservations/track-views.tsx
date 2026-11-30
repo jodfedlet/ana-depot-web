@@ -25,8 +25,8 @@ import { focusFirstInvalid, isBlank } from "@/lib/validation";
 import { CancelReservation } from "./cancel-reservation";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
+import { ReservationStatusPanel } from "./status-panel";
 import { PaymentBalances, PaymentHistory, PaymentStatusBadge, PickupInfoFor, ReservationStatusBadge, SectionCard, Timeline, orderLinesOf, useCustomerTimeline } from "./shared";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
 
 /** /reservations — guest lookup. The reference alone is never enough: the phone number is verified by the server too. */
 export function LookupForm() {
@@ -117,7 +117,6 @@ function Gate({ reference, verify }: { reference: string; verify: (phone: string
  */
 export function CustomerReservationDetail({ reference }: { reference: string }) {
   const t = useT();
-  const cardOffered = useCardOffered();
   const fmt = useFormat();
   const { session } = useSession();
   const mineId = useSearchParams().get("mine") ?? undefined;
@@ -148,10 +147,8 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
         <p className="text-body mt-1 text-ink-soft">{t("track.detail.submittedOn", { date: fmt.date(view.createdAt) })}</p>
       </div>
 
-      <Alert tone={view.status === "ready_for_pickup" ? "success" : view.status === "rejected" || view.status === "cancelled" || view.status === "expired" ? "danger" : "info"} live="polite" title={t(`status.${view.status}`)}>
-        {t(`statusDescription.${view.status}`)}
-        {view.expiresAt && view.status === "ready_for_pickup" && <span className="mt-1 block font-semibold">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</span>}
-      </Alert>
+      <ReservationStatusPanel view={view} />
+      {view.expiresAt && view.status === "ready_for_pickup" && <Alert tone="info">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</Alert>}
 
       {view.canCancel && (
         <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
@@ -187,7 +184,6 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
               <h3 className="text-label mb-2 font-semibold">{t("track.detail.paymentsTitle")}</h3>
               <PaymentHistory payments={view.payments} />
             </div>
-            {view.payment.status !== "paid" && <p className="text-caption mt-3 text-ink-soft">{t(cardOffered ? "track.detail.payAtStoreBoth" : "track.detail.payAtStore")}</p>}
             <div className="mt-3"><OnlinePayPanel view={view} access={payAccess} /></div>
           </SectionCard>
           <SectionCard title={t("pickup.title")}>

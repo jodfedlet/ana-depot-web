@@ -95,7 +95,8 @@ Two rules shape everything:
 
 - **Identity is not authorization.** Supabase says *who* someone is. Only a row in the backend's `staff_members` table makes them staff. A customer account is never staff, and nothing in a token's
   metadata can grant access. The administration is checked **on the server** (`/admin` renders nothing for anyone the API does not confirm as staff) and again by the API on every `/api/v1/admin/**` call.
-- **The backend is the rule engine.** The web app never computes prices, stock or statuses; it displays what the API answers.
+- **The backend owns the application context.** After sign-in the web app calls `GET /api/v1/me` and shows the profile, the preferred currency and the account status from that answer. Preferences live in the API database (`user_accounts`), not in Supabase. A suspended account is refused by the API on the next request; hiding a button is not the protection.
+- **The backend is the rule engine.** The web app never computes prices, stock or statuses; it displays what the API answers. A preferred currency only chooses which of a product's own prices (HTG or USD) is shown first. Prices are never converted.
 
 ### Repository structure
 
@@ -238,7 +239,6 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | the PostgreSQL connection (JDBC). *Secret* | yes (`local` profile supplies URL/user) | your PostgreSQL provider's connection string ([`database-providers.md`](../ana-depot-api/docs/database-providers.md); behind a transaction pooler Flyway needs its own direct connection) |
 | `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` | where tokens are verified (`<url>/auth/v1`). With both empty **every token is rejected** | yes | Supabase → Project Settings → API |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_AUDIENCE` | optional key-set URL override; audience default `authenticated` | no | |
-| `ANA_BOOTSTRAP_ADMIN_SUBJECT` | Supabase user id of the first administrator; used once (§6.4) | only for first setup | Supabase → Authentication → Users → *User UID* |
 | `ANA_STAFF_REQUIRE_MFA` | staff need a second factor. **Default `true` in profile `prod`**, `false` otherwise | no | |
 | `ANA_CORS_ALLOWED_ORIGINS` | exact storefront origin(s), comma-separated, no wildcard | **yes** | your storefront URL |
 | `ANA_TERMS_VERSION` | must equal the web's `NEXT_PUBLIC_TERMS_VERSION` | yes | |
@@ -296,9 +296,11 @@ Applied by the API on start-up. To see the state: `select version, description, 
 ## 6. Store Owner Setup
 
 **This section is for the business owner.** It explains, in order, how to get from "the site is online" to "I am signed in to my dashboard". Parts that need a technical person (changing the API's settings) say so, and give the exact steps.
-No account is an administrator by default, there is no default password, and **nobody can register as an administrator**: you first create an *ordinary* account, then you are *named* administrator once.
+No account is an administrator by default, there is no default password, and **nobody can register as an administrator**: you first create an *ordinary* account, then you give it the `admin` role in your Supabase project.
 
 > **What you need first:** the website is online, the API is running and connected to the same Supabase project, and you can open the Supabase dashboard of that project (you created it, or you have been invited).
+
+> **Administrators are managed in Supabase.** You give someone the `admin`, `manager` or `staff` role in your Supabase project (`app_metadata.roles`) and the store follows when they sign in; removing the role removes their access. There is no variable to set on the API and no database step. Details, and what to do when it does not work: [`ana-depot-api/docs/auth.md`](../ana-depot-api/docs/auth.md#administrators-managed-in-supabase-role-synchronization).
 
 ### 6.1 Step 1: create your account
 
@@ -311,12 +313,9 @@ If the page says **"Création de compte fermée / Account creation closed"**, ne
 
 Use the e-mail you will always use for the shop. Do not create a second account later: the administrator is this same account.
 
-### 6.2 Step 2: find your account ID
+### 6.2 Step 2: find your account in Supabase
 
-Your *account ID* (a UUID such as `3f1c2a52-8d2e-4a43-9f0e-5b2f6c1d7a10`) identifies you to the shop. Two ways to get it:
-
-- **From the website.** Sign in, then open `https://<your-site>/fr/admin`. Because you are not yet an administrator the page says **"Accès refusé"** and, below, shows **"Identifiant de votre compte"** with a **Copy** button. (This page only ever shows *your own* ID.)
-- **From Supabase.** Dashboard → **Authentication → Users** → click your row → **User UID**.
+Dashboard → **Authentication → Users** → click your row (the **User UID** is the account's permanent identifier; you need it only for the SQL in step 4, if you use it).
 
 ### 6.3 Step 3 (optional, any time): turn on social sign-in (Google, Apple, Facebook, GitHub, …)
 
@@ -346,41 +345,17 @@ Other providers follow the same pattern (client id/secret created at the provide
 *Verified locally (stub and local GoTrue, not a real provider):* the settings are read from a real local GoTrue, buttons hide when a provider is disabled, any provider id enabled in the settings is rendered in the same card and starts Supabase's authorize endpoint with PKCE and the locale callback, and the callback/PKCE code exchange works. *Not verified:* a real round trip with Google or any other provider: that needs your provider client and Supabase configuration. After configuring, test each provider on `/fr/auth/login`, then check **Authentication → Users** shows that provider.
 Note that if a customer signs up with e-mail and later uses Google with the same address, whether Supabase merges the two identities is a Supabase project setting (*automatic linking*): check it before launch.
 
-### 6.4 Step 4: make your account the first administrator
+### 6.4 Step 4: make your account an administrator
 
-This is done **once**, by setting one value on the API. The API reads it at start-up, adds that account to its `staff_members` table as **Owner**, records an audit event, and from then on **ignores the setting for good**.
-
-**Why this is safe:** no password or key is involved; the value is only an ID; it works only while the staff table is **empty**; once anyone is a team member the value does nothing (even if left in place or changed); there is no web page or public endpoint for it.
-
-**A technical person does this (about five minutes):**
-
-*Local development*
-```bash
-cd ana-depot-api
-echo 'ANA_BOOTSTRAP_ADMIN_SUBJECT=<your account id>' >> .env
-set -a; source .env; set +a
-SPRING_PROFILES_ACTIVE=local mvn spring-boot:run      # restart the API
-```
-*Azure Container App (the documented API host)* — portal: **Container Apps → your app → Application → Containers → Environment variables → Add** (name `ANA_BOOTSTRAP_ADMIN_SUBJECT`, value your ID) → **Save as a new revision**. Or with the CLI:
-```bash
-az containerapp update -n <app> -g <resource-group> --set-env-vars ANA_BOOTSTRAP_ADMIN_SUBJECT=<your account id>
-```
-*Any other host:* add the environment variable and restart the API.
-
-**Check that it worked.** The API log says `Initial store administrator provisioned from configuration (user id …)` (Azure: `az containerapp logs show -n <app> -g <resource-group> --follow`).
-If it says `…is set but IGNORED: the store already has team members`, someone is already provisioned (see §6.7). If it says `…is not a user id`, the value is not an ID: copy the **User UID**, not the e-mail.
-
-**Then clean up (recommended).** Remove the variable (`az containerapp update … --remove-env-vars ANA_BOOTSTRAP_ADMIN_SUBJECT`, or delete it in the portal). It is already inert; removing it just avoids confusion.
-
-**Fallback if you cannot change the API's settings** (you can still open the application's database with any SQL client, e.g. `psql` or your database provider's console):
+In your Supabase project, give the account the trusted role list `app_metadata.roles = ["admin"]` (`manager` and `staff` are the smaller roles). `app_metadata` can only be changed by you, from the dashboard or SQL Editor; the person can never edit it. In the SQL Editor:
 ```sql
--- 1. which schema holds the table (usually "public" or "ana_depot")
-select table_schema from information_schema.tables where table_name = 'staff_members';
--- 2. only if the table is empty, and with YOUR account id
-insert into <schema>.staff_members (user_id, active, granted_at, note)
-values ('<your account id>', true, now(), 'first administrator (manual)');
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"roles": ["admin"]}'::jsonb
+where id = '<User UID>';
 ```
-(The `role` column defaults to `OWNER`.) This works, but it is a direct database write: unlike the supported method it records **no audit event**. Prefer the variable.
+That is all. The next time the account signs in (sign out and in again so the new token carries the role), the API verifies the token, creates the staff membership (**Owner**, the top permission set) and records an audit event. **Nothing is set on the API, nothing is written to its database by hand, and nothing needs a restart.**
+
+To remove administrator access, delete the role (`raw_app_meta_data - 'roles'`): it ends with the person's next token (at most one token lifetime), or at once if the optional webhook is set up (`ana-depot-api/docs/auth.md`).
 
 ### 6.5 Step 5: sign in and open the dashboard
 
@@ -420,8 +395,8 @@ There is no "contact an administrator" dead end: the first administrator is crea
 | I want to… | Do this |
 |---|---|
 | Create my account | §6.1 |
-| Find my account ID | the "Accès refusé" page, or Supabase → Authentication → Users → User UID |
-| Become the first administrator | set `ANA_BOOTSTRAP_ADMIN_SUBJECT` on the API once (§6.4) |
+| Find my account | Supabase → Authentication → Users → User UID |
+| Become the administrator | give the account `app_metadata.roles = ["admin"]` in Supabase (§6.4) |
 | Open the dashboard | `/fr/admin` · footer "Administration" · Account → Administration |
 | Enable Google (or another provider) | the provider's OAuth client + Supabase → Providers → enable + redirect URLs (§6.3) |
 | Enable account creation | Supabase → Authentication → Sign In / Providers → Allow new users to sign up |
@@ -453,6 +428,8 @@ Only features that exist are listed.
 
 All commands from `ana-depot-web` unless stated. Everything marked **local** needs no external service beyond what is named.
 
+> **Browser acceptance suite (Chromium):** `npm run test:e2e:chromium`. It authenticates against the **hosted Supabase test project** (no local Supabase), runs the real API on a dedicated local database, and writes a computed report. `npm run e2e:preflight` lists what is configured and what blocks which scenarios. Setup, variables, safety rules and known limits: [`docs/e2e.md`](docs/e2e.md). The Supabase-local rows below are the older, optional auth-wiring suites.
+
 | Kind | Command | Needs |
 |---|---|---|
 | **Unit** (pure logic, mocked Supabase/fetch, static guards) | `npm test` | nothing |
@@ -461,6 +438,7 @@ All commands from `ana-depot-web` unless stated. Everything marked **local** nee
 | **Production build** | `npm run build` (plain Next build) · `npm run cf:build:dev` / `cf:build:prod` (Worker bundle + guards) | env vars of §4.6 |
 | **Browser, stub stack** | `npm run e2e:stub`, `npm run e2e:admin-entry`, `npm run e2e:unavailable` | a build, Chromium, `WEB_URL` (see each file's header); the stub (`e2e/stub-supabase/stub.mjs`) is a **fake** Supabase + `/me` |
 | **Browser, real local Supabase** | `npm run e2e:auth-flows`, `npm run e2e:oauth` | local Supabase + Mailpit, `node e2e/real-supabase/stub-api.mjs` |
+| **Application context** | `npm run e2e:app-context` | local Supabase + Mailpit + the real API (`e2e/real-supabase/app-context.mjs`); not a hosted project |
 | **Browser, real local stack** (Supabase + the real API + MinIO) | `npm run e2e:real`, `e2e:storefront`, `e2e:admin`, `e2e:roles`, `e2e:cancel`, `e2e:notifications`, `e2e:a11y` | see `e2e/storefront/README.md`, `e2e/admin/README.md` |
 | MFA / team | `npm run e2e:team` | the API started with `ANA_STAFF_REQUIRE_MFA=true` (the other suites need it off) |
 | PWA | `npm run e2e:pwa`, `npm run e2e:pwa-update` | production build, Chromium |
@@ -547,6 +525,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | API contract | [`ana-depot-api/docs/api.md`](../ana-depot-api/docs/api.md) |
 | Storefront and admin integration | [docs/storefront-integration.md](docs/storefront-integration.md), [docs/admin-integration.md](docs/admin-integration.md) |
 | Product model (catalog, pricing, stock, money) | [docs/product-model.md](docs/product-model.md) |
+| Reservation, currency, pickup, legal pages, how to read a test report | [docs/product-rules.md](docs/product-rules.md) |
 | Open business decisions | [`ana-depot-api/docs/decisions.md`](../ana-depot-api/docs/decisions.md) |
 | Design system, SEO | [docs/design-system.md](docs/design-system.md), [docs/seo.md](docs/seo.md) |
 | Local Supabase stack | [`ana-depot-api/docs/local-supabase.md`](../ana-depot-api/docs/local-supabase.md) |
