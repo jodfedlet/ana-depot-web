@@ -12,6 +12,7 @@ import { getPickupSettings } from "@/lib/api/admin/endpoints";
 import { useAdminResource } from "@/lib/api/admin/hooks";
 import { isConfigured } from "@/lib/admin/pickup-form";
 import { PaymentMethodsSettings } from "./payment-methods";
+import { OrderTermsSettings } from "./order-terms";
 
 type State = "configured" | "notConfigured" | "fixed";
 
@@ -65,6 +66,7 @@ export function StoreSettings() {
         </Card>
         <Card title={t("admin.settings.legalTitle")} state="configured">{t("admin.settings.legalText")}</Card>
       </ul>
+      <section id="order-terms" aria-label={t("adminTerms.title")} className="scroll-mt-20"><OrderTermsSettings /></section>
       <section id="payment-methods" aria-labelledby="payment-methods-title" className="scroll-mt-20 space-y-4">
         <div>
           <h2 id="payment-methods-title" className="text-h2">{t("admin.settings.paymentsTitle")}</h2>

@@ -2,19 +2,18 @@ import type { PickupSettingsDto } from "@/lib/api/admin/dto";
 import type { LTextDto } from "@/lib/api/dto";
 
 export type LaunchStatus = "ready" | "missing" | "unknown";
-export interface LaunchItem { id: "address" | "hours" | "instructions" | "phone" | "email" | "product" | "terms" | "policies"; status: LaunchStatus }
+export interface LaunchItem { id: "address" | "hours" | "instructions" | "phone" | "email" | "product" | "policies"; status: LaunchStatus }
 
 const hasText = (value: LTextDto | null | undefined) => Boolean((value?.fr ?? "").trim() || (value?.ht ?? "").trim());
 
 /**
  * Launch checks from data the shop already has. Legal pages are in the app, so they are ready.
- * Missing address, hours, phone or email stay "missing". Nothing is invented.
+ * Missing address, hours, phone or email stay "missing". Nothing is invented. Order terms are OPTIONAL (published under Store settings), so they are never a launch blocker.
  */
 export function launchReadiness(input: {
   pickup: PickupSettingsDto | null;
   canReadSettings: boolean;
   activeProducts: number;
-  termsConfigured: boolean;
 }): LaunchItem[] {
   const settings: LaunchItem[] = input.canReadSettings ? fromPickup(input.pickup) : [
     { id: "address", status: "unknown" },
@@ -26,7 +25,6 @@ export function launchReadiness(input: {
   return [
     ...settings,
     { id: "product", status: input.activeProducts >= 1 ? "ready" : "missing" },
-    { id: "terms", status: input.termsConfigured ? "ready" : "missing" },
     { id: "policies", status: "ready" },
   ];
 }
