@@ -301,6 +301,7 @@ blockPosts = false;
 await offline.getByRole("button", { name: /Passer la commande|Envoyer la commande|Envoyer|Réessayer/ }).first().click();
 await offline.waitForURL(/\/reserve\/confirmation\//, { timeout: 20000 }).catch(() => undefined);
 check("retrying after the failure ends on the confirmation page", /\/reserve\/confirmation\//.test(offline.url()), offline.url());
+await until(async () => /ANA-[A-Z2-9]{10}/.test(await text(offline)), { timeout: 15000 });
 const marteauOrders = (await api("GET", `/admin/reservations?q=${(await text(offline)).match(/ANA-[A-Z2-9]{10}/)?.[0] ?? "x"}&size=5`)).body;
 check("the retry created exactly one order", marteauOrders.items?.length === 1);
 await closePage(offline);
