@@ -137,7 +137,7 @@ export function ReportsView() {
                             const key = method.toLowerCase();
                             return (
                               <tr key={method}>
-                                <th scope="row" className="py-2.5 pr-3 font-normal">{key === "cash_at_pickup" || key === "stripe_checkout" ? t(`paymentMethod.${key}` as const) : t("paymentMethod.other")}</th>
+                                <th scope="row" className="py-2.5 pr-3 font-normal">{key === "cash_at_pickup" || key === "stripe_checkout" || key === "moncash" || key === "natcash" ? t(`paymentMethod.${key}`) : t("paymentMethod.other")}</th>
                                 {SUPPORTED_CURRENCIES.map((c) => <td key={c} className="text-price px-2 py-2.5 text-right">{amounts[c] !== undefined ? money(amounts[c], c) : "—"}</td>)}
                               </tr>
                             );

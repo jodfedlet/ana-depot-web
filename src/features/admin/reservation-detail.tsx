@@ -18,6 +18,7 @@ import { toPickupInstructions, toPickupLocation } from "@/lib/api/map-reservatio
 import type { PickupInstructionsDto, PickupLocationDto } from "@/lib/api/dto";
 import { problemOf } from "@/lib/api/errors";
 import { useMoneyText } from "./common";
+import { useAdminSession } from "./admin-identity";
 import { PaymentPanel } from "./payment-panel";
 import { type DialogKind, ReservationActionDialog } from "./reservation-actions";
 
@@ -38,6 +39,7 @@ export function ReservationDetail({ reference }: { reference: string }) {
 
 function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => void; loading: boolean }) {
   const t = useT();
+  const { permissions } = useAdminSession();
   const fmt = useFormat();
   const money = useMoneyText();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -48,7 +50,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
   const action = (kind: DialogKind, label: string, icon: React.ReactNode, variant: "primary" | "outline" | "danger" | "secondary" = "outline") => (
     <Button key={kind} variant={variant} full onClick={() => setDialog(kind)} className="justify-start">{icon}{label}</Button>
   );
-  const terminal = !allowed.has("ACCEPT") && !allowed.has("REJECT") && !allowed.has("MARK_READY") && !allowed.has("COLLECT") && !allowed.has("CANCEL");
+  const terminal = !allowed.has("ACCEPT") && !allowed.has("REJECT") && !allowed.has("START_PREPARING") && !allowed.has("MARK_READY") && !allowed.has("COLLECT") && !allowed.has("CANCEL");
 
   return (
     <div className="space-y-6" aria-busy={loading}>
@@ -61,6 +63,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
         </div>
         <p className="text-label mt-2 max-w-2xl font-normal text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p>
         <p className="text-label mt-1 font-normal text-ink-soft">{t("admin.detail.labels.submitted")} {fmt.dateTime(r.createdAt)} · {r.contact.firstName} {r.contact.lastName}</p>
+        {permissions.includes("PAYMENTS_VERIFY") && <p className="text-label mt-2"><Link href={`/admin/manual-payments?q=${encodeURIComponent(r.reference)}`} className="font-semibold text-brand-700 underline">{t("admin.nav.manualPayments")}</Link></p>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -103,6 +106,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
             <div className="space-y-2.5">
               {allowed.has("ACCEPT") && action("accept", t("admin.detail.actions.accept"), <CheckCircle2 aria-hidden className="size-4" />, "primary")}
               {allowed.has("REJECT") && action("reject", t("admin.detail.actions.reject"), <XCircle aria-hidden className="size-4" />, "danger")}
+              {allowed.has("START_PREPARING") && action("prepare", t("admin.detail.actions.prepare"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
               {allowed.has("MARK_READY") && action("ready", t("admin.detail.actions.ready"), <PackageCheck aria-hidden className="size-4" />, "primary")}
               {allowed.has("COLLECT") && action("collect", t("admin.detail.actions.collect"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
               {r.status === "READY_FOR_PICKUP" && !allowed.has("COLLECT") && <p className="text-caption text-ink-muted">{t("admin.detail.actions.collectBlocked")}</p>}

@@ -24,4 +24,6 @@ export const adminApi = {
   put: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).put<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
   patch: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).patch<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
   delete: async <T = void>(path: string, o?: Opts) => guarded(async () => (await signedInClient()).delete<T>(`/api/v1/admin${path}`, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
+  /** A private receipt. The response is bytes, never a public URL and never a storage path. */
+  readBytes: async (path: string, o?: Opts) => guarded(async () => (await signedInClient()).readBytes(`/api/v1/admin${path}`, { signal: o?.signal })),
 };

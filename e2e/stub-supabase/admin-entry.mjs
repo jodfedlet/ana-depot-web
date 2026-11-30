@@ -60,7 +60,7 @@ for (const loc of ["fr", "ht"]) {
   await page.getByText(T[loc].denied).first().waitFor({ timeout: 15000 }).catch(() => {});
   let body = await text(page);
   check(`[${loc}] customer signing in through /admin gets "access denied", not the dashboard`, body.includes(T[loc].denied) && !/\/admin\/dashboard/.test(page.url()), page.url());
-  check(`[${loc}] customer sees no administration navigation`, !/Réservations|Rezèvasyon/.test(body) || body.includes(T[loc].denied));
+  check(`[${loc}] customer sees no administration navigation`, !/Commandes|Kòmand/.test(body) || body.includes(T[loc].denied));
   for (const path of [`/${loc}/admin/dashboard`, `/${loc}/admin/products`, `/${loc}/admin/team`]) {
     await page.goto(`${WEB}${path}`); await page.getByText(T[loc].denied).first().waitFor({ timeout: 15000 }).catch(() => {});
     check(`[${loc}] customer: ${path} is refused`, (await text(page)).includes(T[loc].denied) && !/Tableau de bord|Tablo bò/.test(await text(page)), page.url());

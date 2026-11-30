@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE, isLocale, locales, negotiateLocale } from "./i18n/config";
 import { refreshAuthSession } from "./lib/auth/proxy-session";
+import { buildCsp, embedFrameAncestors } from "./lib/security/csp";
 
 /**
  * Jobs (none of them authorization):
@@ -14,8 +15,10 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasLocale = locales.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
   if (hasLocale) {
-    // Unknown products and categories answer 404 from the page itself (notFound), using the catalog fetch that page already makes.
-    return refreshAuthSession(request);
+    const response = await refreshAuthSession(request);
+    if (/^\/(fr|ht)\/embed(\/|$)/.test(pathname)) applyEmbedFraming(response);
+    else response.headers.set("X-Frame-Options", "DENY");
+    return response;
   }
 
   const saved = request.cookies.get(LOCALE_COOKIE)?.value;
@@ -23,6 +26,23 @@ export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
   return NextResponse.redirect(url);
+}
+
+/** Embed routes may be framed by `'self'` and by `EMBED_ALLOWED_ORIGINS`. Every other page stays unframeable. */
+function applyEmbedFraming(response: NextResponse) {
+  const ancestors = embedFrameAncestors(process.env.EMBED_ALLOWED_ORIGINS);
+  const csp = buildCsp({
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
+    assetOrigins: process.env.NEXT_PUBLIC_ASSET_ORIGINS,
+    development: process.env.NODE_ENV === "development",
+    httpsOnly: /^(1|true|yes)$/i.test(process.env.SECURITY_HTTPS_ONLY?.trim() ?? ""),
+    frameAncestors: ancestors,
+  });
+  const name = /^(1|true|yes)$/i.test(process.env.SECURITY_CSP_REPORT_ONLY?.trim() ?? "") ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
+  response.headers.set(name, csp);
+  response.headers.delete("X-Frame-Options");
+  response.headers.delete("x-frame-options");
 }
 
 export const config = {

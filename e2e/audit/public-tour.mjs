@@ -3,13 +3,13 @@ import { bodyText, check, env, launch, newPage, overflow, results, settle, shot 
 
 const browser = await launch();
 const tour = [
-  ["home", "/", /Réservez en ligne|Rezève sou entènèt/],
+  ["home", "/", /Commandez en ligne|Kòmande sou entènèt/],
   ["catalog-empty", "/products", /Tous les produits|Tout pwodwi/],
   ["search-no-result", "/search?q=zzzz-aucun-produit", /Aucun|Okenn|aucun/i],
   ["cart-empty", "/cart", /panier est vide|Panye w la/i],
-  ["reserve-empty-cart", "/reserve", /panier est vide|panye a vid|Réserver mes produits|Rezève/i],
-  ["track-reservation", "/reservations", /Suivre ma réservation|Swiv rezèvasyon/i],
-  ["info-how-it-works", "/info/how-it-works", /réservation|rezèvasyon/i],
+  ["reserve-empty-cart", "/reserve", /panier est vide|panye a vid|Commander mes produits|Kòmande/i],
+  ["track-reservation", "/reservations", /Suivre ma commande|Swiv kòmand/i],
+  ["info-how-it-works", "/info/how-it-works", /commande|kòmand/i],
   ["info-pickup", "/info/pickup", /retrait|retrè/i],
   ["info-contact", "/info/contact", /contact|kontakte/i],
   ["legal-terms", "/info/terms", /48/],

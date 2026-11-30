@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
+import { Bell, BellRing, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Wordmark } from "@/components/layout/wordmark";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { type AdminSignals, useAdminSignals } from "@/lib/api/admin/signals";
 import { cn } from "@/lib/cn";
 import { useSession } from "@/lib/auth/use-session";
 import { useAdminSession } from "./admin-identity";
+import { StaffAlertsPanel, useStaffAlerts } from "./staff-alerts";
 import { holdUpdates } from "@/lib/pwa/busy";
 import { canOpenAdminPage } from "@/lib/admin/access";
 import { EmptyState } from "@/components/ui/states";
@@ -73,6 +74,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
     { href: "/admin/dashboard", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
     { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
     { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
+    { href: "/admin/manual-payments", key: "admin.nav.manualPayments", icon: Wallet },
   ] },
   { key: "admin.nav.groupCatalog", items: [
     { href: "/admin/products", key: "admin.nav.products", icon: Package },
@@ -85,7 +87,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
     { href: "/admin/notifications", key: "adminNotif.nav", icon: Mail },
   ] },
   { key: "admin.nav.groupStore", items: [
-    { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings"] },
+    { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings", "/admin/payment-methods"] },
     { href: "/admin/team", key: "adminTeam.nav", icon: UserCog },
     { href: "/admin/security", key: "adminSecurity.nav", icon: Shield },
   ] },
@@ -138,7 +140,7 @@ function PageAccess({ children }: { children: ReactNode }) {
   const { permissions, role } = useAdminSession();
   if (canOpenAdminPage(permissions, pathname)) return <>{children}</>;
   return (
-    <EmptyState icon={<ShieldAlert aria-hidden />} title={t("adminRole.noAccessTitle")} description={t("adminRole.noAccessText", { role: role ? t(`adminRole.role.${role as "OWNER" | "MANAGER" | "STAFF"}`) : "—" })}>
+    <EmptyState icon={<ShieldAlert aria-hidden />} title={t("adminRole.noAccessTitle")} description={t("adminRole.noAccessText", { role: role ? t(`adminRole.role.${role as "OWNER" | "ADMIN" | "MANAGER" | "STAFF"}`) : "—" })}>
       <ButtonLink href="/admin/dashboard" variant="outline">{t("adminRole.backToDashboard")}</ButtonLink>
     </EmptyState>
   );
@@ -152,6 +154,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const signals = useAdminSignals(session?.permissions ?? []);
   const pending = signals.recent;
   const pendingCount = signals.pending ?? 0;
+  const staffAlerts = useStaffAlerts();
+  const alertCount = staffAlerts.count ?? 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const dirtyRef = useRef(false);
@@ -185,6 +189,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <span className="text-label font-semibold lg:hidden">{t("admin.brand")}</span>
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
               <LanguageSelector />
+              <Popover label={alertCount > 0 ? `${t("adminAlerts.label")} (${alertCount})` : t("adminAlerts.label")} trigger={<><BellRing aria-hidden className="size-5" />{alertCount > 0 && <span aria-hidden data-count={alertCount} className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
+                <StaffAlertsPanel alerts={staffAlerts} />
+              </Popover>
               <Popover label={pendingCount > 0 ? `${t("admin.topbar.notifications")} (${pendingCount})` : t("admin.topbar.notifications")} trigger={<><Bell aria-hidden className="size-5" />{pendingCount > 0 && <span aria-hidden data-count={pendingCount} className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
                 <p className="text-label px-2 py-1.5 font-semibold">{t("admin.topbar.notifications")}</p>
                 {pendingCount === 0 ? <p className="text-label px-2 py-2 font-normal text-ink-soft">{t("admin.topbar.none")}</p> : (

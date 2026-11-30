@@ -39,6 +39,7 @@ const SUITES = [
   { id: "admin-management", area: "admin", title: "Admin/staff: access, dashboard, categories, products with images, inventory, reservations, customers, store settings", file: "e2e/admin/run.mjs", needs: "staffJourneys" },
   { id: "role-matrix", area: "rbac", title: "Role matrix: owner, manager, staff, customer, anonymous (UI and API)", file: "e2e/admin/roles.mjs", needs: "rolesAndIsolation" },
   { id: "payment-messaging", area: "customer", title: "Payment-at-pickup messaging in every state", file: "e2e/storefront/payment-messaging.mjs", needs: "staffJourneys" },
+  { id: "manual-payments", area: "customer", title: "MonCash and NatCash: configuration, receipt, review, rejection, resubmission, access and notifications", file: "e2e/storefront/manual-payments.mjs", needs: "staffJourneys" },
   { id: "accessibility", area: "regression", title: "Accessibility (axe, WCAG 2.2 AA) on storefront, account, auth and admin", file: "e2e/a11y/run.mjs", needs: "staffJourneys" },
 ];
 
@@ -126,6 +127,7 @@ const journeys = [
   ["Role-based access matrix", verdictOf(["role-matrix"])],
   ["Security regression (public surface, hostile input, tracking, headers)", verdictOf(["public-surface"])],
   ["Accessibility and payment-at-pickup messaging", verdictOf(["accessibility", "payment-messaging"])],
+  ["MonCash and NatCash manual payment", verdictOf(["manual-payments"])],
 ];
 const accepted = totals.failed === 0 && totals.blocked === 0 && totals.skipped === 0 && rows.every((r) => r.status === "PASS");
 

@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
 import { ReservationStatusBadge, reservationStatusTone } from "@/features/reservations/shared";
-import { termsConfig } from "@/config/terms";
 import { launchReadiness } from "@/lib/admin/launch-readiness";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/i18n/link";
@@ -15,14 +14,15 @@ import { useLText, useT } from "@/i18n/provider";
 import { useAdminResource } from "@/lib/api/admin/hooks";
 import { NotificationsAlert } from "./notifications";
 import { useAdminSession } from "./admin-identity";
-import { getPickupSettings, listInventory, listReservations, reportOverview, reportProducts } from "@/lib/api/admin/endpoints";
+import { getPickupSettings, listInventory, listReservations, reportOverview, reportProducts, reportReservations, reportSales } from "@/lib/api/admin/endpoints";
+import { ReservationTrend, RevenueTrend, StatusDonut } from "./dashboard-charts";
 import { cn } from "@/lib/cn";
 import { reservationStatuses, type ReservationStatus as UiStatus } from "@/lib/reservations/types";
 import { CurrencyFigures, PeriodFilter, RefreshButton, useMoneyText, useUrlState } from "./common";
 
 const toneBar: Record<string, string> = { warning: "bg-warning-fg", info: "bg-info-fg", success: "bg-success-fg", brand: "bg-brand-700", danger: "bg-danger-fg", neutral: "bg-line-strong" };
 const lower = (s: string) => s.toLowerCase() as UiStatus;
-const OPEN = ["PENDING_REVIEW", "CONFIRMED", "READY_FOR_PICKUP"] as const;
+const OPEN = ["PENDING_REVIEW", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP"] as const;
 
 /**
  * The administration home. Every figure is a server-side aggregate from the reporting API (or a short list from the list endpoints): nothing is computed from a
@@ -38,31 +38,65 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   const range = { from: from || undefined, to: to || undefined };
 
   const res = useAdminResource(`dashboard:${from}:${to}:${canSettings}`, async (signal) => {
-    const [overview, top, pending, ready, recent, low, out, pickup] = await Promise.all([
-      reportOverview(range, { signal }),
-      reportProducts({ ...range, limit: 5 }, { signal }),
-      listReservations({ status: "PENDING_REVIEW", sort: "OLDEST", size: 5 }, { signal }),
-      listReservations({ status: "READY_FOR_PICKUP", sort: "OLDEST", size: 20 }, { signal }),
-      listReservations({ size: 5 }, { signal }),
-      listInventory({ state: "LOW", size: 5 }, { signal }),
-      listInventory({ state: "OUT", size: 5 }, { signal }),
-      canSettings ? getPickupSettings({ signal }) : Promise.resolve(null),   // the pickup/store settings are the owner's (D14)
+    const settle = async <T,>(job: Promise<T>) => {
+      try { return { ok: true as const, value: await job }; }
+      catch (error) { if (signal.aborted) throw error; return { ok: false as const, error }; }
+    };
+    const [overviewR, topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR] = await Promise.all([
+      settle(reportOverview(range, { signal })),
+      settle(reportProducts({ ...range, limit: 5 }, { signal })),
+      settle(reportSales({ ...range, groupBy: "DAY" }, { signal })),
+      settle(reportReservations(range, { signal })),
+      settle(listReservations({ status: "PENDING_REVIEW", sort: "OLDEST", size: 5 }, { signal })),
+      settle(listReservations({ status: "READY_FOR_PICKUP", sort: "OLDEST", size: 20 }, { signal })),
+      settle(listReservations({ size: 5 }, { signal })),
+      settle(listInventory({ state: "LOW", size: 5 }, { signal })),
+      settle(listInventory({ state: "OUT", size: 5 }, { signal })),
+      settle(canSettings ? getPickupSettings({ signal }) : Promise.resolve(null)),
     ]);
-    return { overview, top, pending, ready, recent, low, out, pickup, loadedAt: new Date() };
+    if (!overviewR.ok) throw overviewR.error;
+    const empty = { items: [], page: 0, size: 0, totalItems: 0, totalPages: 0 };
+    const sectionError = [topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR].find((part) => !part.ok)?.error ?? null;
+    return {
+      overview: overviewR.value,
+      top: topR.ok ? topR.value : { period: overviewR.value.period, rows: [] },
+      sales: salesR.ok ? salesR.value : null,
+      reservationReport: statusR.ok ? statusR.value : null,
+      pending: pendingR.ok ? pendingR.value : empty,
+      ready: readyR.ok ? readyR.value : empty,
+      recent: recentR.ok ? recentR.value : empty,
+      low: lowR.ok ? lowR.value : empty,
+      out: outR.ok ? outR.value : empty,
+      pickup: pickupR.ok ? pickupR.value : null,
+      sectionError,
+      loadedAt: new Date(),
+    };
   });
 
   if (res.error != null && !res.data) return <AdminErrorState error={res.error} onRetry={res.reload} />;
   if (!res.data) return <div role="status" aria-label={t("adminCommon.loading")}><Skeleton className="h-24 w-full" /><Skeleton className="mt-4 h-64 w-full" /></div>;
-  const { overview, top, pending, ready, recent, low, out, pickup, loadedAt } = res.data;
+  const { overview, top, sales, reservationReport, pending, ready, recent, low, out, pickup, sectionError, loadedAt } = res.data;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Port-au-Prince", year: "numeric", month: "2-digit", day: "2-digit" }).format(loadedAt);
+  const shift = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Port-au-Prince", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(loadedAt.getTime() - days * 86400000));
   const awaiting = ready.items.filter((r) => r.paymentStatus !== "PAID").slice(0, 5);
   const pickupState = !pickup ? "none" : !pickup.enabled ? "off" : pickup.location?.storeName && pickup.location.addressLine && pickup.location.city && pickup.location.phone ? "on" : "none";
-  const launch = launchReadiness({ pickup, canReadSettings: canSettings, activeProducts: overview.activeProducts, termsConfigured: termsConfig() !== null });
+  const launch = launchReadiness({ pickup, canReadSettings: canSettings, activeProducts: overview.activeProducts });
 
   return (
     <div className="space-y-6" aria-busy={res.loading}>
       {res.error != null && <AdminErrorState error={res.error} onRetry={res.reload} />}
       <NotificationsAlert />
       <PeriodFilter from={from} to={to} onChange={(p) => url.set({ from: p.from || undefined, to: p.to || undefined })}>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ["presetToday", today, today],
+            ["preset7", shift(6), today],
+            ["preset30", shift(29), today],
+            ["presetMonth", `${today.slice(0, 8)}01`, today],
+          ] as const).map(([key, start, end]) => (
+            <button key={key} type="button" onClick={() => url.set({ from: start, to: end })} className="text-label min-h-9 rounded-control border border-line-strong bg-surface px-3 font-semibold text-ink hover:border-brand-700">{t(`adminDash.${key}`)}</button>
+          ))}
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <RefreshButton onClick={res.reload} loading={res.loading} />
           <p role="status" className="text-caption text-ink-soft">{t("adminDash.periodShown", { from: overview.period.from, to: overview.period.to })} · {t("adminCommon.updatedAt", { time: fmt.dateTime(loadedAt.toISOString()) })}</p>
@@ -77,7 +111,6 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
             <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
               <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>
               <span className={`text-caption font-semibold ${item.status === "ready" ? "text-brand-700" : item.status === "missing" ? "text-warning-fg" : "text-ink-muted"}`}>{t(item.status === "ready" ? "adminDash.launchReady" : item.status === "missing" ? "adminDash.launchMissing" : "adminDash.launchUnknown")}</span>
-              {item.id === "terms" && item.status === "missing" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchTermsMissing")}</p>}
               {item.id === "policies" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchPoliciesReady")}</p>}
             </li>
           ))}
@@ -110,6 +143,20 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      {sectionError != null && <AdminErrorState error={sectionError} onRetry={res.reload} />}
+
+      <section aria-labelledby="charts-title" className="rounded-card border border-line bg-surface">
+        <h2 id="charts-title" className="text-h3 border-b border-line px-5 py-4">{t("adminDash.chartReservations")}</h2>
+        <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <ReservationTrend sales={sales} />
+          <RevenueTrend sales={sales} />
+        </div>
+        <div className="border-t border-line">
+          <h3 className="text-label px-5 pt-4 font-semibold">{t("adminDash.chartStatus")}</h3>
+          <StatusDonut report={reservationReport} />
+        </div>
       </section>
 
       <section aria-labelledby="money-title">
@@ -277,7 +324,7 @@ function CounterDashboard() {
       <NotificationsAlert />
       <div>
         <h2 className="text-h3">{t("adminRole.counterTitle")}</h2>
-        <p className="text-caption mt-1 text-ink-soft">{t("adminRole.counterNote")}{role ? ` ${t("adminRole.yourRole", { role: t(`adminRole.role.${role as "OWNER" | "MANAGER" | "STAFF"}`) })}` : ""}</p>
+        <p className="text-caption mt-1 text-ink-soft">{t("adminRole.counterNote")}{role ? ` ${t("adminRole.yourRole", { role: t(`adminRole.role.${role as "OWNER" | "ADMIN" | "MANAGER" | "STAFF"}`) })}` : ""}</p>
         <div className="mt-3"><RefreshButton onClick={res.reload} loading={res.loading} /></div>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">

@@ -9,14 +9,14 @@ import { Checkbox, SelectField, TextAreaField } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useT } from "@/i18n/provider";
 import type { AdminReservation } from "@/lib/api/admin/dto";
-import { acceptReservation, addReservationNote, cancelReservation, collectReservation, readyReservation, rejectReservation } from "@/lib/api/admin/endpoints";
+import { acceptReservation, addReservationNote, cancelReservation, collectReservation, prepareReservation, readyReservation, rejectReservation } from "@/lib/api/admin/endpoints";
 import { useAction } from "@/lib/api/admin/hooks";
 import { announceAdminChange } from "@/lib/api/admin/signals";
 import { isTransientError } from "@/lib/api/errors";
 import { attemptKey, endAttempt } from "@/lib/api/idempotency";
 import { hasPayments } from "@/lib/admin/money";
 
-export type DialogKind = "accept" | "reject" | "ready" | "collect" | "cancel" | "note-customer" | "note-internal";
+export type DialogKind = "accept" | "reject" | "prepare" | "ready" | "collect" | "cancel" | "note-customer" | "note-internal";
 const REJECT_REASONS = ["PRODUCT_UNAVAILABLE", "INCORRECT_PRODUCT_INFO", "QUANTITY_UNAVAILABLE", "CANNOT_FULFILL", "OTHER"] as const;
 
 /**
@@ -46,6 +46,7 @@ export function ReservationActionDialog({ reservation, kind, onClose, onDone }: 
       switch (kind) {
         case "accept": return acceptReservation(reservation.id, o);
         case "reject": return rejectReservation(reservation.id, reason, text.trim() || undefined, o);
+        case "prepare": return prepareReservation(reservation.id, o);
         case "ready": return readyReservation(reservation.id, o);
         case "collect": return collectReservation(reservation.id, o);
         case "cancel": return cancelReservation(reservation.id, text.trim(), o);
@@ -56,7 +57,7 @@ export function ReservationActionDialog({ reservation, kind, onClose, onDone }: 
     const r = await action.run(call);
     if (!r.ok) { if (!isTransientError(r.error)) endAttempt(scope); return; }
     endAttempt(scope);
-    const done = { accept: "accepted", reject: "rejected", ready: "ready", collect: "collected", cancel: "cancelled", "note-customer": "note", "note-internal": "note" } as const;
+    const done = { accept: "accepted", reject: "rejected", prepare: "prepared", ready: "ready", collect: "collected", cancel: "cancelled", "note-customer": "note", "note-internal": "note" } as const;
     toast.show({ tone: "success", message: t(`admin.detail.toasts.${done[kind]}`) });
     announceAdminChange();
     onDone();

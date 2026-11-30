@@ -89,6 +89,33 @@ export function formToRequest(f: ProductForm, opts: { status?: ProductForm["stat
 export const axesOf = (category: AdminCategory | undefined): AdminAttribute[] =>
   (category?.attributes ?? []).filter((a) => a.active && a.type === "CHOICE" && a.variantAxis).sort((a, b) => a.displayOrder - b.displayOrder);
 
+export type PublishGapCode = "nameFr" | "nameHt" | "price" | "variant" | "variantSku" | "attribute";
+
+/** One thing the server will refuse when this product is published. `section` is the form block to scroll to. */
+export interface PublishGap { code: PublishGapCode; section: string; attributeId?: string }
+
+/**
+ * What is still missing before a draft can be published. Matches the server: both names, one active price,
+ * an active variant when variants exist, and every required category characteristic that is not a variant axis.
+ * The product reference (SKU) is optional.
+ */
+export function publishGaps(form: ProductForm, category: AdminCategory | undefined): PublishGap[] {
+  const gaps: PublishGap[] = [];
+  if (!form.nameFr.trim()) gaps.push({ code: "nameFr", section: "sec-basics" });
+  if (!form.nameHt.trim()) gaps.push({ code: "nameHt", section: "sec-basics" });
+  const priced = SUPPORTED_CURRENCIES.some((c) => form.prices[c].enabled && looksLikeAmount(form.prices[c].retail));
+  if (!priced) gaps.push({ code: "price", section: "sec-pricing" });
+  if (form.variants.length > 0 && !form.variants.some((v) => v.active)) gaps.push({ code: "variant", section: "sec-variants" });
+  if (form.variants.some((v) => v.active && !v.sku.trim())) gaps.push({ code: "variantSku", section: "sec-variants" });
+  for (const attribute of productAttributesOf(category, form.variants)) {
+    if (!attribute.required) continue;
+    const value = form.attributes[attribute.id];
+    const filled = attribute.type === "CHOICE" ? !!value?.optionId : attribute.type === "NUMBER" ? !!value?.number.trim() : !!value?.text.trim();
+    if (!filled) gaps.push({ code: "attribute", section: "sec-attributes", attributeId: attribute.id });
+  }
+  return gaps;
+}
+
 /** Attributes the product form asks values for: everything active except the axes that currently define variants (those values live on the variants). */
 export function productAttributesOf(category: AdminCategory | undefined, variants: VariantForm[]): AdminAttribute[] {
   const used = new Set(variants.flatMap((v) => Object.keys(v.axisValues).filter((k) => v.axisValues[k])));

@@ -124,3 +124,25 @@ describe("timeouts, retries and backoff", () => {
     expect(backoffDelayMs(2, () => 0.5)).toBe(300);
   });
 });
+
+describe("unreachable API diagnostic", () => {
+  it("names the API origin, the page origin and ANA_CORS_ALLOWED_ORIGINS once, and never leaks the token", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("window", { location: { origin: "http://web.test" } });
+    try {
+      const fetchImpl = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+      const api = createApiClient({ baseUrl: "http://api.test", getAccessToken: async () => "secret-token", fetchImpl: fetchImpl as unknown as typeof fetch, retries: 0 });
+      expect((await fail(api.get("/api/v1/store/pickup"))).problem.code).toBe("network_error");
+      await fail(api.get("/api/v1/categories"));
+      expect(warn).toHaveBeenCalledTimes(1);
+      const message = String(warn.mock.calls[0][0]);
+      expect(message).toContain("http://api.test");
+      expect(message).toContain("http://web.test");
+      expect(message).toContain("ANA_CORS_ALLOWED_ORIGINS");
+      expect(message).not.toContain("secret-token");
+    } finally {
+      vi.unstubAllGlobals();
+      warn.mockRestore();
+    }
+  });
+});

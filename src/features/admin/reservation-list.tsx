@@ -18,7 +18,7 @@ import { RefreshButton, useMoneyText, useUrlState } from "./common";
 const field = "text-label min-h-11 rounded-control border border-line-strong bg-surface px-3";
 const lower = <T extends string>(s: T) => s.toLowerCase() as Lowercase<T>;
 const PAGE = 20;
-const QUICK = ["PENDING_REVIEW", "CONFIRMED", "READY_FOR_PICKUP", "COLLECTED"] as const;
+const QUICK = ["PENDING_REVIEW", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "COLLECTED"] as const;
 
 /** Reservation list: every filter, the search and the paging are the API's (`GET /admin/reservations`); filters live in the URL. */
 export function ReservationList() {

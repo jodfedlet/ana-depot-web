@@ -1,4 +1,5 @@
 import type { LTextDto, PageDto } from "../dto";
+import type { StaffRole } from "@/lib/auth/authorization";
 
 /**
  * Wire types of the STAFF API (`/api/v1/admin/**`), mirroring the controllers' records in `ana-depot-api`. Money is a decimal string next to an explicit
@@ -57,7 +58,7 @@ export interface AdminPosition {
 export interface AdminMovement { id: string; inventoryItemId: string; type: string; delta: number; balanceAfter: number; reason: string; reservationId: string | null; note: string | null; at: string; recordedBy: string | null }
 
 // ---- reservations ----
-export type ReservationStatus = "PENDING_REVIEW" | "CONFIRMED" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED";
+export type ReservationStatus = "PENDING_REVIEW" | "CONFIRMED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED";
 export type PaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
 export interface AdminContact { firstName: string; lastName: string; dialCode: string; phone: string; email: string | null }
 export interface AdminBalance { currency: string; total: string; paid: string; due: string }
@@ -65,7 +66,7 @@ export interface AdminReservationSummary { id: string; reference: string; status
 export interface AdminLine { id: string; productId: string; variantId: string | null; name: string; sku: string; variantLabel: string | null; unit: string; quantity: number; currency: string; unitPrice: string; pricingKind: string; tierMinQuantity: number | null; lineTotal: string }
 export interface AdminChange { from: ReservationStatus | null; to: ReservationStatus; reasonCode: string | null; reasonNote: string | null; at: string; actor: Who }
 export interface AdminNote { id: string; visibility: "INTERNAL" | "CUSTOMER_VISIBLE"; body: string; at: string; author: Who }
-export type AllowedAction = "ACCEPT" | "REJECT" | "MARK_READY" | "COLLECT" | "CANCEL" | "ADD_NOTE";
+export type AllowedAction = "ACCEPT" | "REJECT" | "START_PREPARING" | "MARK_READY" | "COLLECT" | "CANCEL" | "ADD_NOTE";
 export interface AdminReservation {
   id: string; reference: string; status: ReservationStatus; paymentStatus: PaymentStatus; locale: string; createdAt: string; readyAt: string | null; expiresAt: string | null; customerId: string | null;
   contact: AdminContact; lines: AdminLine[]; balances: AdminBalance[]; pickup: Record<string, unknown> | null; terms: { version: string | null; acceptedAt: string } | null;
@@ -125,11 +126,11 @@ export interface NotificationDto {
 export interface NotificationSummaryDto { counts: Record<string, number>; /** Messages staff should look at: gave up, or an important message that expired unsent. */ attention: number; mode: "SMTP" | "LOG" | "DISABLED"; oldestWaitingAt: string | null }
 
 // ---- team ----
-export interface StaffMemberDto { userId: string; active: boolean; role: "OWNER" | "MANAGER" | "STAFF"; recoveryCodesRemaining: number; you: boolean; initial?: boolean; /** Access follows the sign-in provider's administrator role: changed there, not on the Team page. */ identityManaged?: boolean; displayName: string | null; email: string | null; note: string | null; joinedAt: string; updatedAt: string | null }
+export interface StaffMemberDto { userId: string; active: boolean; role: StaffRole; recoveryCodesRemaining: number; you: boolean; initial?: boolean; /** Access follows the sign-in provider's administrator role: changed there, not on the Team page. */ identityManaged?: boolean; displayName: string | null; email: string | null; note: string | null; joinedAt: string; updatedAt: string | null }
 export type InvitationStatusDto = "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
-export interface StaffInvitationDto { id: string; note: string; role: "OWNER" | "MANAGER" | "STAFF"; status: InvitationStatusDto; createdAt: string; expiresAt: string }
+export interface StaffInvitationDto { id: string; note: string; role: StaffRole; status: InvitationStatusDto; createdAt: string; expiresAt: string }
 /** The one answer that carries the invitation code. It is never returned again. */
-export interface IssuedInvitationDto { id: string; note: string; role: "OWNER" | "MANAGER" | "STAFF"; expiresAt: string; code: string }
+export interface IssuedInvitationDto { id: string; note: string; role: StaffRole; expiresAt: string; code: string }
 
 // ---- settings ----
 export interface PickupScheduleDay { day: number; open: boolean; from: string; to: string }
@@ -138,6 +139,8 @@ export interface PickupSettingsDto {
   location: { storeName?: string; addressLine?: string; city?: string; region?: string; country?: string; postalCode?: string | null; phone?: string; email?: string | null; additionalLocationInfo?: LTextDto; schedule?: PickupScheduleDay[]; closureInfo?: LTextDto } | null;
   instructions: { general?: LTextDto; contact?: LTextDto; accepted?: LTextDto; ready?: LTextDto; policy?: LTextDto } | null;
   holdPeriodDays: number | null; /** What is applied to a newly ready reservation (the store's number, else the approved default). Read-only. */ effectiveHoldPeriodDays?: number; version: number | null; updatedAt: string | null; updatedBy: string | null;
+  /** True when the hours shown are the built-in proposal. A saved schedule clears it. */
+  openingHoursAreDefault?: boolean;
 }
 
 // ---- uploads ----

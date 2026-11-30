@@ -60,7 +60,7 @@ await run("dashboard", async () => {
   await settle(page, 1200);
   let t = await bodyText(page);
   check("dashboard shows the server's open-now counts", t.includes("En cours en ce moment") && new RegExp(`En attente de validation\\s*\\n?\\s*${ov.openNow.PENDING_REVIEW ?? 0}`).test(t), JSON.stringify(ov.openNow));
-  check("money is shown per currency with ISO codes, HTG and USD apart", /HTG/.test(t) && /USD/.test(t) && /Paiements reçus \(net\)/.test(t) && /Valeur des réservations retirées/.test(t));
+  check("money is shown per currency with ISO codes, HTG and USD apart", /HTG/.test(t) && /USD/.test(t) && /Paiements reçus \(net\)/.test(t) && /Valeur des commandes retirées/.test(t));
   check("received money and reservation value are different, labelled figures", /pas de l'argent reçu|pas encaisser|n'est pas de l'argent/i.test(t));
   check("the missing outstanding-balance aggregate is stated, not invented", /ne fournit pas de total des soldes/.test(t));
   check("stock counts come from the server", new RegExp(`Stock bas\\s*\\n?\\s*${ov.stock.low}`).test(t));
@@ -76,7 +76,7 @@ await run("dashboard", async () => {
     await page.goto(`${env.WEB}/fr/admin/reports?tab=${tab}`);
     await settle(page, 900);
     const rt = await bodyText(page);
-    check(`reports/${tab}: loads from the server without error`, !/Impossible de charger|Une erreur/.test(rt) && /Ventes|Paiements|Produits|Réservations|Stock/.test(rt));
+    check(`reports/${tab}: loads from the server without error`, !/Impossible de charger|Une erreur/.test(rt) && /Ventes|Paiements|Produits|Commandes|Stock/.test(rt));
     if (tab === "sales") await shot(page, "admin-02-reports-sales-1280");
   }
   await page.goto(`${env.WEB}/fr/admin/reports?tab=payments`);
@@ -465,7 +465,7 @@ await run("reservations", async () => {
   await gp.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await gp.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await gp.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await gp.getByRole("button", { name: "Envoyer la réservation" }).click();
+  await gp.getByRole("button", { name: "Envoyer la commande" }).click();
   await gp.waitForURL(/confirmation\/ANA-/, { timeout: 15000 });
   await settle(gp, 800);
   const ref = ((await bodyText(gp)).match(/ANA-[A-Z0-9]{6,12}/) ?? [])[0];
@@ -504,7 +504,7 @@ await run("reservations", async () => {
 
   // 4-5. accept (does not mean paid or ready), ready
   await page.getByRole("button", { name: "Accepter", exact: true }).click();
-  await dialog(page).getByRole("button", { name: "Accepter la réservation" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
   d = await resDetail(id);
   check("accepting sets CONFIRMED only: still UNPAID and not ready", d.status === "CONFIRMED" && d.paymentStatus === "UNPAID" && d.readyAt === null);
   await page.getByRole("button", { name: "Marquer prête à retirer" }).click();
@@ -518,7 +518,7 @@ await run("reservations", async () => {
   const web = await newPage(browser);
   await web.page.goto(`${env.WEB}/fr/reservations`); await settle(web.page, 800);
   await web.page.getByLabel("Référence").fill(ref); await web.page.getByLabel("Téléphone").fill(phone);
-  await web.page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await web.page.getByRole("button", { name: "Afficher ma commande" }).click();
   await web.page.waitForURL(/reservations\/ANA-/); await settle(web.page, 1000);
   const wt = await bodyText(web.page);
   check("the customer's tracking page shows the visible note and NOT the internal one", /Passez demain à 10 h/.test(wt) && !/SECRETE/.test(wt) && /Prête à retirer/.test(wt));
@@ -610,9 +610,9 @@ await run("reservations", async () => {
   await page.goto(`${env.WEB}/fr/admin/reservations/${rej.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Refuser", exact: true }).click();
   await dialog(page).getByLabel("Motif du refus").selectOption("OTHER");
-  check("rejecting for 'Autre' is blocked until an explanation is given", await dialog(page).getByRole("button", { name: "Refuser la réservation" }).isDisabled());
+  check("rejecting for 'Autre' is blocked until an explanation is given", await dialog(page).getByRole("button", { name: "Refuser la commande" }).isDisabled());
   await dialog(page).getByLabel(/Explication pour le client/).fill("Produit retiré de la vente");
-  await dialog(page).getByRole("button", { name: "Refuser la réservation" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Refuser la commande" }).click(); await sleep(1500);
   const rd = await resDetail(rej.id);
   check("rejected with its reason; reserved stock released", rd.status === "REJECTED" && rd.history.at(-1).reasonCode === "OTHER" && (await positionOf(skuS)).reserved === reservedBefore - 1);
 
@@ -621,12 +621,12 @@ await run("reservations", async () => {
   await toReady(can.id);
   await admin("POST", `/admin/reservations/${can.id}/payments`, { amount: "100.00", currency: "HTG", method: "CASH_AT_PICKUP" }, key());
   await page.goto(`${env.WEB}/fr/admin/reservations/${can.reference}`); await settle(page, 1200);
-  await page.getByRole("button", { name: "Annuler la réservation" }).first().click();
+  await page.getByRole("button", { name: "Annuler la commande" }).first().click();
   const dt = await bodyText(page);
   check("cancelling a paid reservation states the financial consequence (no refund, payment stays on the ledger)", /Des paiements sont enregistrés/.test(dt) && /ne rembourse rien/.test(dt) && /ne gère aucun remboursement/.test(dt));
   await dialog(page).getByLabel("Motif d'annulation").fill("Client injoignable");
   await dialog(page).getByLabel(/J'ai vérifié les conséquences/).check();
-  await dialog(page).getByRole("button", { name: "Annuler la réservation" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Annuler la commande" }).click(); await sleep(1500);
   const cd = await resDetail(can.id);
   const cpay = (await admin("GET", `/admin/reservations/${can.id}/payments`)).body;
   check("cancelled; the payment remains recorded (no refund created)", cd.status === "CANCELLED" && cpay.payments.length === 1 && !cpay.payments[0].reversed && cpay.balances[0].paid === "100.00");
@@ -655,7 +655,7 @@ await run("reservations", async () => {
   await page.goto(`${env.WEB}/fr/admin/reservations/${race.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Accepter", exact: true }).click();
   await admin("POST", `/admin/reservations/${race.id}/reject`, { reason: "CANNOT_FULFILL" }, key()); // someone else decided first
-  await dialog(page).getByRole("button", { name: "Accepter la réservation" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
   check("a concurrent decision is refused (409 invalid_status), nothing is overwritten, the screen shows the real state", (await resDetail(race.id)).status === "REJECTED" && /n'est pas possible dans l'état actuel/.test(await bodyText(page)));
   await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click().catch(() => {});
 
@@ -677,7 +677,7 @@ await run("customers", async () => {
   const cid = page.url().match(/customers\/([0-9a-f-]{36})/)[1];
   const c = (await admin("GET", `/admin/customers/${cid}`)).body;
   const dt = await bodyText(page);
-  check("the per-currency summary shows collected HTG and USD separately (never one total)", /Valeur des réservations retirées/.test(dt) && dt.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG")) && dt.includes(money(Number(c.summary.collectedByCurrency.USD), "USD")), JSON.stringify(c.summary.collectedByCurrency));
+  check("the per-currency summary shows collected HTG and USD separately (never one total)", /Valeur des commandes retirées/.test(dt) && dt.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG")) && dt.includes(money(Number(c.summary.collectedByCurrency.USD), "USD")), JSON.stringify(c.summary.collectedByCurrency));
   check("the reservation history lists the reservation with its status", dt.includes(state.mainRef) && /Retirée/.test(dt));
   await shot(page, "admin-12-customer-1280");
 
@@ -801,7 +801,7 @@ await run("responsive-i18n", async () => {
   check("Haitian Creole admin pages show no raw message keys", raw.length === 0, raw.join(","));
   await hp.goto(`${env.WEB}/ht/admin`); await settle(hp, 1200);
   const ht = await bodyText(hp);
-  check("Haitian Creole admin dashboard is localized (Creole labels, data from the API)", /Tablo|Rezèvasyon|Pwodwi|Peman/.test(ht));
+  check("Haitian Creole admin dashboard is localized (Creole labels, data from the API)", /Tablo|Kòmand|Pwodwi|Peman/.test(ht));
   await shot(hp, "admin-60-dashboard-ht-1280");
   await h.ctx.close();
 });

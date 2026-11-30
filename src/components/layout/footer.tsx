@@ -21,8 +21,8 @@ export function Footer() {
   const nav = useNavItems();
   const { status } = useSession();
   const signedIn = status === "signed_in";
-  const { view } = usePickupView();
-  const loc = view?.status === "available" ? view.location : null;
+  const { view, loading, error: pickupError } = usePickupView();
+  const loc = view?.location?.addressLine ? view.location : null;
   return (
     <footer className="mt-20 bg-brand-900 text-brand-100 sm:mt-28">
 
@@ -69,8 +69,10 @@ export function Footer() {
               <p className="flex gap-2"><Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" /><a href={`tel:${loc.phone.replace(/\s/g, "")}`} className="underline-offset-4 hover:text-white hover:underline">{loc.phone}</a></p>
               <p className="flex gap-2"><Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" /><Link href="/info/pickup" className="underline underline-offset-4 hover:text-white">{t("footer.hours")}</Link></p>
             </address>
+          ) : loading ? (
+            <p className="text-label font-normal text-brand-100/70" role="status">{t("common.loading")}</p>
           ) : (
-            <p className="text-label font-normal text-brand-100/90">{t("footer.contactPending")}</p>
+            <p className="text-label font-normal text-brand-100/90">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.reservationsPaused") : t("home.pickup.addressMissing")}</p>
           )}
         </div>
       </div>

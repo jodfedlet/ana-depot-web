@@ -23,6 +23,7 @@ import { useOnline } from "@/lib/pwa/store";
 import { normalizeReference, rememberAccess } from "@/lib/reservations/access-store";
 import { focusFirstInvalid, isBlank } from "@/lib/validation";
 import { CancelReservation } from "./cancel-reservation";
+import { ManualPaymentPanel } from "./manual-payment-panel";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
 import { ReservationStatusPanel } from "./status-panel";
@@ -184,7 +185,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
               <h3 className="text-label mb-2 font-semibold">{t("track.detail.paymentsTitle")}</h3>
               <PaymentHistory payments={view.payments} />
             </div>
-            <div className="mt-3"><OnlinePayPanel view={view} access={payAccess} /></div>
+            <div className="mt-3 space-y-3"><ManualPaymentPanel reference={view.reference} access={payAccess} /><OnlinePayPanel view={view} access={payAccess} /></div>
           </SectionCard>
           <SectionCard title={t("pickup.title")}>
             <PickupInfoFor view={view} />

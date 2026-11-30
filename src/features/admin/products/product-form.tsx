@@ -13,9 +13,10 @@ import { useToast } from "@/components/ui/toast";
 import { Link } from "@/i18n/link";
 import { useLocaleRouter } from "@/i18n/navigation";
 import { useLText, useT } from "@/i18n/provider";
-import { type ProductForm as Form, axesOf, emptyProductForm, formToRequest, productToForm } from "@/lib/admin/product-form";
+import { emptyCategoryForm, formToRequest as categoryRequest } from "@/lib/admin/category-form";
+import { type ProductForm as Form, axesOf, emptyProductForm, formToRequest, productToForm, publishGaps } from "@/lib/admin/product-form";
 import type { AdminCategory, AdminProduct } from "@/lib/api/admin/dto";
-import { createProduct, deleteProduct, getCategory, getProduct, listAllCategories, setProductStatus, updateProduct } from "@/lib/api/admin/endpoints";
+import { createCategory, createProduct, deleteProduct, getCategory, getProduct, listAllCategories, setProductStatus, updateProduct } from "@/lib/api/admin/endpoints";
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { announceAdminChange } from "@/lib/api/admin/signals";
 import { fieldProblems, isTransientError } from "@/lib/api/errors";
@@ -44,12 +45,16 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
   const [form, setFormState] = useState<Form>(initial);
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
   const [confirm, setConfirm] = useState<"publish" | "activate" | "deactivate" | "delete" | null>(null);
+  const [showGaps, setShowGaps] = useState(false);
   const dirty = JSON.stringify(form) !== baseline;
   useUnsavedChanges(dirty);
   const setForm = (fn: (f: Form) => Form) => setFormState(fn);
   const problems = fieldProblems(save.error);
 
   const cats = useAdminResource("categories:all", (signal) => listAllCategories(signal));
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryName, setCategoryName] = useState({ fr: "", ht: "" });
+  const newCategory = useAction();
   const category = useAdminResource<AdminCategory>(form.categoryId ? `category:${form.categoryId}` : null, (signal) => getCategory(form.categoryId, { signal }));
   const loaded = category.data && category.data.id === form.categoryId ? category.data : undefined;
   const axes = axesOf(loaded);
@@ -98,6 +103,28 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
     if (confirm === "delete") router.replace("/admin/products"); else onReload();
   };
 
+  const gaps = publishGaps(form, loaded);
+  const gapText = (code: "nameFr" | "nameHt") => (showGaps && gaps.some((g) => g.code === code) ? t("fieldErrors.required_to_publish") : undefined);
+  const askPublish = () => {
+    life.clear();
+    if (gaps.length > 0) {
+      setShowGaps(true);
+      window.setTimeout(() => document.getElementById("publish-gaps")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+      return;
+    }
+    setShowGaps(false);
+    setConfirm("publish");
+  };
+  const askActivate = () => {
+    life.clear();
+    if (gaps.length > 0) {
+      setShowGaps(true);
+      window.setTimeout(() => document.getElementById("publish-gaps")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+      return;
+    }
+    setShowGaps(false);
+    setConfirm("activate");
+  };
   const status = product?.status;
   const name = lt({ fr: form.nameFr, ht: form.nameHt });
   const confirmTitle = confirm === "publish" ? "adminProd.publishTitle" : confirm === "activate" ? "adminProd.activateTitle" : confirm === "deactivate" ? "adminProd.deactivateTitle" : "adminProd.deleteTitle";
@@ -116,22 +143,38 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
 
       <div className="max-w-5xl space-y-6">
         {save.error != null && <ActionError error={save.error} onReload={onReload} fieldLabel={label} />}
+        {showGaps && gaps.length > 0 && (
+          <div id="publish-gaps"><Alert tone="danger" live="assertive" title={t("adminProd.publishGap.title")}>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {gaps.map((gap) => {
+                const attribute = loaded?.attributes.find((a) => a.id === gap.attributeId);
+                const name = attribute ? lt({ fr: attribute.label.fr ?? "", ht: attribute.label.ht ?? "" }) || attribute.key : gap.attributeId ?? "";
+                return <li key={`${gap.code}:${gap.attributeId ?? ""}`}>{gap.code === "attribute" ? t("adminProd.publishGap.attribute", { name }) : t(`adminProd.publishGap.${gap.code}`)}</li>;
+              })}
+            </ul>
+          </Alert></div>
+        )}
 
         <Section id="sec-category" title={t("admin.products.form.steps.category")} hint={product ? undefined : t("adminProd.chooseCategory")}>
           {product ? (
             <p className="text-label font-normal">{lt({ fr: loaded?.name.fr ?? "", ht: loaded?.name.ht ?? "" }) || "…"} <span className="text-caption text-ink-muted">· {t("adminCat.moveHint")}</span></p>
           ) : (
-            <SelectField label={t("admin.products.form.category.label")} value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value, variants: [], attributes: {} }))} error={fe("categoryId")}>
-              <option value="">{t("admin.products.form.category.placeholder")}</option>
-              {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{lt({ fr: c.name.fr ?? "", ht: c.name.ht ?? "" }) || c.slug}{c.active ? "" : ` (${t("admin.categories.inactive")})`}</option>)}
-            </SelectField>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
+                <SelectField label={t("admin.products.form.category.label")} value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value, variants: [], attributes: {} }))} error={fe("categoryId")}>
+                  <option value="">{t("admin.products.form.category.placeholder")}</option>
+                  {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{lt({ fr: c.name.fr ?? "", ht: c.name.ht ?? "" }) || c.slug}{c.active ? "" : ` (${t("admin.categories.inactive")})`}</option>)}
+                </SelectField>
+              </div>
+              <Button type="button" variant="outline" onClick={() => { newCategory.clear(); setCategoryOpen(true); }}>{t("adminProd.createCategory")}</Button>
+            </div>
           )}
         </Section>
 
         <Section id="sec-basics" title={t("admin.products.form.steps.basics")} hint={t("admin.products.form.basics.translationHint")}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label={t("admin.products.form.basics.nameFr")} lang="fr" value={form.nameFr} onChange={(e) => setForm((f) => ({ ...f, nameFr: e.target.value }))} error={fe("name.fr")} />
-            <TextField label={t("admin.products.form.basics.nameHt")} lang="ht" value={form.nameHt} onChange={(e) => setForm((f) => ({ ...f, nameHt: e.target.value }))} error={fe("name.ht")} />
+            <TextField label={t("admin.products.form.basics.nameFr")} lang="fr" value={form.nameFr} onChange={(e) => setForm((f) => ({ ...f, nameFr: e.target.value }))} error={fe("name.fr") ?? gapText("nameFr")} />
+            <TextField label={t("admin.products.form.basics.nameHt")} lang="ht" value={form.nameHt} onChange={(e) => setForm((f) => ({ ...f, nameHt: e.target.value }))} error={fe("name.ht") ?? gapText("nameHt")} />
             <TextAreaField label={t("admin.products.form.basics.descFr")} lang="fr" optional rows={4} value={form.descFr} onChange={(e) => setForm((f) => ({ ...f, descFr: e.target.value }))} />
             <TextAreaField label={t("admin.products.form.basics.descHt")} lang="ht" optional rows={4} value={form.descHt} onChange={(e) => setForm((f) => ({ ...f, descHt: e.target.value }))} />
             <TextField label={t("adminProd.sku")} value={form.sku} hint={t("admin.products.form.basics.skuHint")} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} error={fe("sku")} />
@@ -161,11 +204,11 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
         {product && (
           <Section id="sec-lifecycle" title={t("admin.products.status")}>
             {dirty && <Alert tone="warning">{t("adminProd.unsavedStatus")}</Alert>}
-            {life.error != null && !confirm && <ActionError error={life.error} onReload={onReload} />}
+            {life.error != null && !confirm && <ActionError error={life.error} onReload={onReload} fieldLabel={label} />}
             <div className="flex flex-wrap gap-2">
-              {status === "DRAFT" && <><Button disabled={dirty} onClick={() => { life.clear(); setConfirm("publish"); }}>{t("admin.products.form.review.publish")}</Button><Button variant="danger" disabled={dirty} onClick={() => { life.clear(); setConfirm("delete"); }}>{t("adminProd.deleteDraft")}</Button></>}
+              {status === "DRAFT" && <><Button variant="accent" size="lg" disabled={dirty} onClick={askPublish}>{t("admin.products.form.review.publish")}</Button><Button variant="danger" disabled={dirty} onClick={() => { life.clear(); setConfirm("delete"); }}>{t("adminProd.deleteDraft")}</Button></>}
               {status === "ACTIVE" && <Button variant="outline" disabled={dirty} onClick={() => { life.clear(); setConfirm("deactivate"); }}>{t("admin.products.deactivate")}</Button>}
-              {status === "INACTIVE" && <Button disabled={dirty} onClick={() => { life.clear(); setConfirm("activate"); }}>{t("admin.products.activate")}</Button>}
+              {status === "INACTIVE" && <Button disabled={dirty} onClick={askActivate}>{t("admin.products.activate")}</Button>}
             </div>
           </Section>
         )}
@@ -178,16 +221,38 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
             <ButtonLink href="/admin/products" variant="ghost">{t("common.cancel")}</ButtonLink>
             {product ? <Button loading={save.pending} onClick={() => submit()}>{t("admin.products.form.review.save")}</Button> : <>
               <Button variant="outline" loading={save.pending} onClick={() => submit("DRAFT")}>{t("admin.products.form.review.saveDraft")}</Button>
-              <Button loading={save.pending} onClick={() => submit("ACTIVE")}>{t("admin.products.form.review.publish")}</Button>
+              <Button variant="accent" size="lg" loading={save.pending} onClick={() => { if (gaps.length > 0) { setShowGaps(true); window.setTimeout(() => document.getElementById("publish-gaps")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); return; } setShowGaps(false); submit("ACTIVE"); }}>{t("admin.products.form.review.publish")}</Button>
             </>}
           </div>
         </div>
       </div>
 
+      <Drawer open={categoryOpen} onClose={() => setCategoryOpen(false)} title={t("adminProd.createCategoryTitle")} side="center"
+        footer={<div className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setCategoryOpen(false)} disabled={newCategory.pending}>{t("adminCommon.cancel")}</Button><Button loading={newCategory.pending} disabled={!categoryName.fr.trim() || !categoryName.ht.trim()} onClick={async () => {
+          const body = categoryRequest({ ...emptyCategoryForm(), nameFr: categoryName.fr, nameHt: categoryName.ht, active: true });
+          const scope = "category:inline";
+          const key = attemptKey(scope, body);
+          const r = await newCategory.run(() => createCategory(body, { idempotencyKey: key }));
+          if (!r.ok) { if (!isTransientError(r.error)) endAttempt(scope); return; }
+          endAttempt(scope);
+          setForm((f) => ({ ...f, categoryId: r.value.id, variants: [], attributes: {} }));
+          setCategoryName({ fr: "", ht: "" });
+          setCategoryOpen(false);
+          cats.reload();
+          toast.show({ tone: "success", message: t("adminProd.categoryCreated") });
+        }}>{t("adminCommon.confirm")}</Button></div>}>
+        <p className="text-label font-normal text-ink-soft">{t("adminProd.createCategoryText")}</p>
+        <div className="mt-4 grid gap-4">
+          <TextField label={t("adminProd.categoryNameFr")} lang="fr" value={categoryName.fr} onChange={(e) => setCategoryName((n) => ({ ...n, fr: e.target.value }))} />
+          <TextField label={t("adminProd.categoryNameHt")} lang="ht" value={categoryName.ht} onChange={(e) => setCategoryName((n) => ({ ...n, ht: e.target.value }))} />
+        </div>
+        {newCategory.error != null && <div className="mt-3"><ActionError error={newCategory.error} /></div>}
+      </Drawer>
+
       <Drawer open={confirm !== null} onClose={() => setConfirm(null)} title={t(confirmTitle)} side="center"
-        footer={<div className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setConfirm(null)} disabled={life.pending}>{t("adminCommon.cancel")}</Button><Button variant={confirm === "delete" || confirm === "deactivate" ? "danger" : "primary"} loading={life.pending} onClick={lifecycle}>{t("adminCommon.confirm")}</Button></div>}>
+        footer={<div className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setConfirm(null)} disabled={life.pending}>{t("adminCommon.cancel")}</Button><Button variant={confirm === "delete" || confirm === "deactivate" ? "danger" : "accent"} size={confirm === "publish" || confirm === "activate" ? "lg" : "md"} loading={life.pending} onClick={lifecycle}>{t("adminCommon.confirm")}</Button></div>}>
         <p className="text-label font-normal text-ink-soft">{t(confirmText)}{confirm === "delete" && ` ${t("adminCommon.irreversible")}`}</p>
-        {life.error != null && <div className="mt-3"><ActionError error={life.error} onReload={() => { setConfirm(null); onReload(); }} /></div>}
+        {life.error != null && <div className="mt-3"><ActionError error={life.error} onReload={() => { setConfirm(null); onReload(); }} fieldLabel={label} /></div>}
       </Drawer>
     </div>
   );

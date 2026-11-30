@@ -86,7 +86,7 @@ await run("protected", async () => {
     await page.goto(`${env.WEB}${p}`, { waitUntil: "domcontentloaded" });
     const redirected = await page.waitForURL(/\/auth\/login/, { timeout: 25000 }).then(() => true).catch(() => false);
     const t = await bodyText(page);
-    check(`${p} without a session goes to sign-in, with no account or administration content`, redirected && !/Tableau de bord|Mes réservations|Équipe/.test(t), page.url().replace(env.WEB, ""));
+    check(`${p} without a session goes to sign-in, with no account or administration content`, redirected && !/Tableau de bord|Mes commandes|Équipe/.test(t), page.url().replace(env.WEB, ""));
   }
   // DEFECT PROBE: a deep link should survive the sign-in round trip (next= keeps the requested path)
   for (const [p, area] of [["/fr/account/reservations", "account"], ["/fr/admin/reservations", "admin"]]) {

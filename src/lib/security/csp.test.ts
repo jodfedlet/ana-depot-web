@@ -58,13 +58,14 @@ describe("buildCsp", () => {
 });
 
 describe("securityHeaders", () => {
-  const all = (env: Record<string, string | undefined>) => Object.fromEntries(securityHeaders(env, false)[0].headers.map((h) => [h.key, h.value]));
+  const rule = (env: Record<string, string | undefined>, source = "/:path*") => securityHeaders(env, false).find((r) => r.source === source)!;
+  const all = (env: Record<string, string | undefined>) => Object.fromEntries(rule(env).headers.map((h) => [h.key, h.value]));
   it("sets the baseline headers on every path", () => {
     const h = all(base as never);
-    expect(securityHeaders({}, false)[0].source).toBe("/:path*");
+    expect(rule({}).source).toBe("/:path*");
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
     expect(h["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
-    expect(h["X-Frame-Options"]).toBe("DENY");
+    expect(h["X-Frame-Options"]).toBeUndefined();
     expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
     expect(h["Permissions-Policy"]).toContain("camera=()");
     expect(h["Content-Security-Policy"]).toBeTruthy();
@@ -78,8 +79,16 @@ describe("securityHeaders", () => {
     expect(h["Content-Security-Policy"]).toBeUndefined();
     expect(h["Content-Security-Policy-Report-Only"]).toBeTruthy();
   });
+  it("embed routes can be framed only by self and configured origins", () => {
+    const embed = rule({}, "/:locale(fr|ht)/embed/:path*");
+    expect(embed.headers.find((h) => h.key === "X-Frame-Options")).toBeUndefined();
+    expect(embed.headers.find((h) => h.key === "Content-Security-Policy")?.value).toContain("frame-ancestors 'self'");
+    const opened = rule({ EMBED_ALLOWED_ORIGINS: "https://partner.example" }, "/:locale(fr|ht)/embed/:path*");
+    expect(opened.headers.find((h) => h.key === "Content-Security-Policy")?.value).toContain("frame-ancestors 'self' https://partner.example");
+    expect(opened.headers.find((h) => h.key === "Content-Security-Policy")?.value).not.toContain("javascript:");
+  });
   it("private pages are never cached", () => {
-    const rules = securityHeaders({}, false).slice(1);
+    const rules = securityHeaders({}, false).filter((r) => r.headers.some((h) => h.key === "Cache-Control"));
     expect(rules.map((r) => r.source)).toEqual(PRIVATE_PAGE_SOURCES);
     for (const r of rules) expect(r.headers).toEqual([{ key: "Cache-Control", value: "private, no-store" }]);
     expect(PRIVATE_PAGE_SOURCES.join(" ")).toMatch(/admin.*account.*auth.*reservations.*payment/);

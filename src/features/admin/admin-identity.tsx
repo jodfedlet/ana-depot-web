@@ -11,7 +11,7 @@ import { rememberAccess } from "@/lib/api/admin/access-recheck";
 export interface AdminIdentity {
   email: string;
   name: string;
-  /** OWNER | MANAGER | STAFF (D14), from the backend's staff table. */
+  /** OWNER | ADMIN | MANAGER | STAFF, from the backend's staff table. */
   role: string | null;
   permissions: string[];
   /** This session is in through a recovery code (time-limited), not an authenticator. */

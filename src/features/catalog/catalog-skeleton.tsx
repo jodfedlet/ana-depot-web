@@ -4,15 +4,19 @@ import { Skeleton } from "@/components/ui/states";
 import { useT } from "@/i18n/provider";
 
 /** Mirrors the catalog layout (header band, filter card, product cards) so nothing jumps when the results arrive. */
-export function CatalogSkeleton() {
+export function CatalogSkeleton({ title }: { title?: string }) {
   const t = useT();
   return (
     <div role="status" aria-label={t("catalog.loading")}>
       <div className="border-b border-line bg-sand-50">
         <div className="container-page py-7 sm:py-10">
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="mt-5 h-3 w-24" />
-          <Skeleton className="mt-3 h-9 w-72" />
+          {title ? <h1 className="text-h1">{title}</h1> : (
+            <>
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="mt-5 h-3 w-24" />
+              <Skeleton className="mt-3 h-9 w-72" />
+            </>
+          )}
         </div>
       </div>
       <div className="container-page grid gap-8 py-6 sm:py-8 lg:grid-cols-[16rem_1fr]">

@@ -78,6 +78,8 @@ export interface ReservationRequest {
   contact: { firstName: string; lastName: string; dialCode: string; phone: string; email?: string };
   locale: string;
   acknowledgedTerms: boolean;
+  /** MONCASH or NATCASH when the customer pays outside the store. Omitted for reservation only. */
+  paymentMethod?: "MONCASH" | "NATCASH";
 }
 
 /**

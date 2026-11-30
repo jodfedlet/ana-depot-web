@@ -58,10 +58,10 @@ export function PickupSettingsPage() {
   const res = useAdminResource("pickup-settings", (signal) => getPickupSettings({ signal }));
   if (res.error != null && !res.data) return <AdminErrorState error={res.error} onRetry={res.reload} />;
   if (!res.data) return <div role="status" aria-label={t("adminCommon.loading")}><Skeleton className="h-8 w-64" /><Skeleton className="mt-6 h-96 w-full" /></div>;
-  return <PickupSettingsForm key={String(res.data.version)} settings={toSettings(res.data)} version={res.data.version} onReload={res.reload} />;
+  return <PickupSettingsForm key={String(res.data.version)} settings={toSettings(res.data)} version={res.data.version} hoursAreDefault={!!res.data.openingHoursAreDefault} onReload={res.reload} />;
 }
 
-function PickupSettingsForm({ settings, version, onReload }: { settings: PickupSettings; version: number | null; onReload: () => void }) {
+function PickupSettingsForm({ settings, version, hoursAreDefault, onReload }: { settings: PickupSettings; version: number | null; hoursAreDefault: boolean; onReload: () => void }) {
   const t = useT();
   const toast = useToast();
   const save = useAction();
@@ -140,6 +140,7 @@ function PickupSettingsForm({ settings, version, onReload }: { settings: PickupS
           </Card>
 
           <Card id="sc" title={t("admin.pickupSettings.schedule.title")}>
+            {hoursAreDefault && !dirty && <Alert tone="info">{t("admin.pickupSettings.schedule.defaultNote")}</Alert>}
             {errors.schedule && <p role="alert" className="text-caption font-medium text-danger-fg">{err("schedule")}</p>}
             {errors.scheduleHours && <p role="alert" className="text-caption font-medium text-danger-fg">{err("scheduleHours")}</p>}
             <ul className="divide-y divide-line">

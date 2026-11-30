@@ -96,19 +96,20 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
 
   if (error != null) return <div className="mt-6"><ApiErrorState error={error} onRetry={reload} /></div>;
   if (loading || !view) return <div className="mt-6" role="status" aria-label={t("common.loading")}><Skeleton className="h-48 w-full" /></div>;
-  const loc = view.status === "available" ? view.location : null;
+  const loc = view.location;
+  const instructions = view.instructions;
   return (
     <div className="mt-6 space-y-6">
       <p className="text-body text-ink-soft">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")} {t("info.howSteps.expiry")}</p>
       {view.status === "disabled" && <Alert tone="warning">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
-      {view.status === "not_configured" && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
-      {view.status === "available" && loc && (
+      {view.status === "not_configured" && !loc?.addressLine && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
+      {loc?.addressLine && instructions && (
         <div className="rounded-card border border-line bg-surface p-5 shadow-card">
           <h2 className="text-h3 mb-3">{t("info.pickupLive")}</h2>
-          <PickupInfo location={loc} instructions={view.instructions} />
+          <PickupInfo location={loc} instructions={instructions} />
         </div>
       )}
-      {slug === "contact" && !loc && (
+      {slug === "contact" && !loc?.addressLine && (
         <p className="text-label font-normal text-ink-soft">{t("legal.contactMissing")}</p>
       )}
     </div>

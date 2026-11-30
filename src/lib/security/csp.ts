@@ -21,6 +21,8 @@ export interface CspInput {
   development?: boolean;
   /** The site is served over HTTPS (adds `upgrade-insecure-requests`). Off for local http verification, where it would break calls to the local API. */
   httpsOnly?: boolean;
+  /** Who may frame the page. Omitted means nobody (`'none'`). */
+  frameAncestors?: string[];
 }
 
 /** The origin (scheme://host[:port]) of a URL, or null for anything that is not an http(s) URL. A path, query or credentials never reach the policy. */
@@ -38,6 +40,11 @@ const uniq = (items: (string | null)[]): string[] => [...new Set(items.filter((x
 
 export function assetOriginsOf(raw: string | undefined): string[] {
   return uniq((raw ?? "").split(",").map(originOf));
+}
+
+/** Parents allowed to frame `/embed/*`. Always includes `'self'`. Other values must be http(s) origins (`EMBED_ALLOWED_ORIGINS`). */
+export function embedFrameAncestors(raw: string | undefined): string[] {
+  return uniq(["'self'", ...assetOriginsOf(raw)]);
 }
 
 export function buildCsp(input: CspInput): string {
@@ -66,7 +73,7 @@ export function buildCsp(input: CspInput): string {
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
     ["form-action", ["'self'"]],
-    ["frame-ancestors", ["'none'"]],
+    ["frame-ancestors", input.frameAncestors?.length ? input.frameAncestors : ["'none'"]],
     ["frame-src", ["'none'"]],
   ];
   const parts = directives.map(([name, values]) => `${name} ${values.join(" ")}`);

@@ -1,8 +1,8 @@
 /**
  * The backend's answer to "who is this token?": `GET {API base URL}/api/v1/me` (see lib/api/base-url.ts).
  * Authentication (Supabase Auth) says WHO someone is; this says what Ana Dépôt lets them do. `staff` is true only for
- * members provisioned in the backend (never derived from user-editable metadata). `role` and `permissions` come from the backend's staff table (D14: Owner,
- * Manager, Staff); the frontend only ever asks the questions in `authorization.ts`, and only to decide what to SHOW (every endpoint authorizes again).
+ * members provisioned in the backend (never derived from user-editable metadata). `role` and `permissions` come from the backend's staff table
+ * (Owner, Administrator, Manager, Staff); the frontend only ever asks the questions in `authorization.ts`, and only to decide what to SHOW (every endpoint authorizes again).
  */
 import { type CurrencyCode, isSupportedCurrency } from "@/lib/money";
 

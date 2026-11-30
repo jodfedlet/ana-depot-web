@@ -47,10 +47,12 @@ export function ProductList() {
       {x.wholesaleEnabled && x.tiers.length > 0 && <span className="ml-1 text-accent-700">· {t("admin.products.wholesaleFrom", { qty: x.tiers[0].minQuantity })}</span>}
     </p>
   ));
+  const stockKey = (state: string): "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "NO_STOCK_RECORD" =>
+    state === "OK" || state === "IN_STOCK" ? "IN_STOCK" : state === "LOW" || state === "LOW_STOCK" ? "LOW_STOCK" : state === "NO_STOCK_RECORD" ? "NO_STOCK_RECORD" : "OUT_OF_STOCK";
   const stockCell = (p: AdminProductSummary) => p.stock.positions.length === 0
     ? <Badge tone="warning">{t("adminProd.noStockRecord")}</Badge>
     : p.stock.hasUntrackedPosition && p.stock.positions.every((x) => !x.tracked) ? <Badge>{t("adminProd.untracked")}</Badge>
-      : <div><Badge tone={p.stock.state === "OK" ? "success" : p.stock.state === "LOW" ? "warning" : "danger"}>{t(`adminProd.stockStates.${(p.stock.state === "OK" ? "IN_STOCK" : p.stock.state === "LOW" ? "LOW_STOCK" : "OUT_OF_STOCK") as "IN_STOCK"}`)}</Badge><p className="text-caption mt-1 text-ink-soft">{t("admin.products.stockLine", { available: p.stock.available, reserved: p.stock.reserved })}</p></div>;
+      : <div><Badge tone={stockKey(p.stock.state) === "IN_STOCK" ? "success" : stockKey(p.stock.state) === "LOW_STOCK" ? "warning" : "danger"}>{t(`adminProd.stockStates.${stockKey(p.stock.state)}`)}</Badge><p className="text-caption mt-1 text-ink-soft">{t("admin.products.stockLine", { available: p.stock.available, reserved: p.stock.reserved })}</p></div>;
   const image = (p: AdminProductSummary) => <div className="relative size-12 shrink-0 overflow-hidden rounded-control bg-sand-100"><Image src={safeImageUrl(p.primaryImageUrl) ?? PLACEHOLDER_IMAGE} alt="" fill sizes="48px" className="object-cover" /></div>;
   const statusBadge = (p: AdminProductSummary) => <Badge tone={p.status === "ACTIVE" ? "success" : p.status === "DRAFT" ? "warning" : "neutral"}>{t(`admin.products.statuses.${p.status.toLowerCase() as "draft"}`)}</Badge>;
 

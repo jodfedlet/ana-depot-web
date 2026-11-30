@@ -5,10 +5,10 @@ const both = { online: { provider: "STRIPE", currencies: ["USD"] }, onlineStatus
 
 describe("toCapabilities: what the customer may be told, decided by the backend's answer", () => {
   it("Stripe available and pay-at-pickup open -> both, with the currencies the account really covers", () => {
-    expect(toCapabilities(both)).toEqual({ mode: "both", online: "available", currencies: ["USD"], pickupOpen: true });
+    expect(toCapabilities(both)).toEqual({ mode: "both", online: "available", currencies: ["USD"], pickupOpen: true, manualMethods: [] });
   });
   it("Stripe disabled -> pay at pickup only, nothing online is advertised", () => {
-    expect(toCapabilities({ online: null, onlineStatus: "DISABLED", atPickup: { available: true }, summary: "PICKUP_ONLY" })).toEqual({ mode: "pickup", online: "disabled", currencies: [], pickupOpen: true });
+    expect(toCapabilities({ online: null, onlineStatus: "DISABLED", atPickup: { available: true }, summary: "PICKUP_ONLY" })).toEqual({ mode: "pickup", online: "disabled", currencies: [], pickupOpen: true, manualMethods: [] });
   });
   it("Stripe temporarily unavailable -> pay at pickup only, and the state is kept so the page can say so", () => {
     const c = toCapabilities({ online: null, onlineStatus: "TEMPORARILY_UNAVAILABLE", atPickup: { available: true }, summary: "PICKUP_ONLY" });
@@ -24,6 +24,12 @@ describe("toCapabilities: what the customer may be told, decided by the backend'
     expect(toCapabilities(undefined)).toEqual(UNKNOWN_CAPABILITIES);
     expect(toCapabilities(null).mode).toBe("pickup");
     expect(toCapabilities({ onlineStatus: "SOMETHING_NEW" }).online).toBe("unknown");
+  });
+  it("offers only the MonCash and NatCash names the backend lists, and none when reservations are closed", () => {
+    expect(toCapabilities({ ...both, manualMethods: ["NATCASH", "MONCASH", "CASH"] }).manualMethods).toEqual(["MONCASH", "NATCASH"]);
+    expect(toCapabilities({ ...both, manualMethods: ["MONCASH"] }).manualMethods).toEqual(["MONCASH"]);
+    expect(toCapabilities({ online: null, onlineStatus: "DISABLED", atPickup: { available: false }, summary: "NONE", manualMethods: ["MONCASH", "NATCASH"] }).manualMethods).toEqual([]);
+    expect(toCapabilities({ online: null }).manualMethods).toEqual([]);
   });
   it("an older API without the new fields: the presence of the online option is its only signal", () => {
     expect(toCapabilities({ online: { provider: "STRIPE", currencies: ["USD", "HTG"] } })).toMatchObject({ mode: "both", online: "available", currencies: ["USD", "HTG"] });

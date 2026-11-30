@@ -75,9 +75,17 @@ describe("toPickupView", () => {
     expect(v.status).toBe("available");
     if (v.status === "available") expect(v.location.schedule.map((d) => d.day)).toEqual([1]);
   });
-  it("disabled shows only the owner's message; not_configured and a location-less 'available' show nothing", () => {
-    expect(toPickupView({ status: "disabled", unavailableMessage: { fr: "Fermé", ht: "Fèmen" }, location: null, instructions: null })).toEqual({ status: "disabled", message: { fr: "Fermé", ht: "Fèmen" } });
+  it("disabled shows only the owner's message; a bare not_configured shows nothing; partial details stay visible", () => {
+    expect(toPickupView({ status: "disabled", unavailableMessage: { fr: "Fermé", ht: "Fèmen" }, location: null, instructions: null })).toEqual({ status: "disabled", message: { fr: "Fermé", ht: "Fèmen" }, location: undefined, instructions: undefined, openingHoursAreDefault: undefined });
     expect(toPickupView({ status: "not_configured", unavailableMessage: null, location: null, instructions: null })).toEqual({ status: "not_configured" });
     expect(toPickupView({ status: "available", unavailableMessage: null, location: null, instructions: null })).toEqual({ status: "not_configured" });
+    const partial = toPickupView({ status: "not_configured", unavailableMessage: null, location: { storeName: "Ana Dépôt", addressLine: "", city: "", schedule: [] }, instructions: { general: { fr: "Apportez la référence", ht: "Pot referans la" } }, openingHoursAreDefault: true });
+    expect(partial.status).toBe("not_configured");
+    if (partial.status === "not_configured") {
+      expect(partial.location?.storeName).toBe("Ana Dépôt");
+      expect(partial.location?.addressLine).toBe("");
+      expect(partial.instructions?.general.fr).toBe("Apportez la référence");
+      expect(partial.openingHoursAreDefault).toBe(true);
+    }
   });
 });

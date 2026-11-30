@@ -18,6 +18,7 @@ import type { EventType, PaymentStatus, ReservationStatus } from "@/lib/reservat
 const statusTone: Record<ReservationStatus, Tone> = {
   pending_review: "warning",
   confirmed: "info",
+  preparing: "info",
   ready_for_pickup: "success",
   collected: "brand",
   rejected: "danger",
@@ -126,7 +127,7 @@ function titleFor(t: TFunction, locale: Locale, type: EventType, opts: { cancell
   }
 }
 const toneFor = (type: EventType): TimelineEntry["tone"] =>
-  type === "rejected" || type === "cancelled" ? "danger" : type === "expired" ? "warning" : type === "ready_for_pickup" || type === "collected" || type === "payment_recorded" ? "success" : type === "accepted" ? "info" : "neutral";
+  type === "rejected" || type === "cancelled" ? "danger" : type === "expired" ? "warning" : type === "ready_for_pickup" || type === "collected" || type === "payment_recorded" ? "success" : type === "accepted" || type === "preparing" ? "info" : "neutral";
 
 /** Events as the CUSTOMER may see them (the API's `CustomerReservationView` never carries internal notes or staff identities). */
 export function useCustomerTimeline(events: CustomerEvent[]): TimelineEntry[] {
@@ -216,7 +217,7 @@ export function PaymentHistory({ payments }: { payments: CustomerReservation["pa
     <ul className="text-label divide-y divide-line font-normal" aria-label={t("track.detail.paymentsTitle")}>
       {payments.map((p) => {
         const key = p.method.toLowerCase();
-        const method = key === "cash_at_pickup" || key === "stripe_checkout" ? t(`paymentMethod.${key}` as const) : t("paymentMethod.other");
+        const method = key === "cash_at_pickup" || key === "stripe_checkout" || key === "moncash" || key === "natcash" ? t(`paymentMethod.${key}`) : t("paymentMethod.other");
         return (
           <li key={p.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
             <div>

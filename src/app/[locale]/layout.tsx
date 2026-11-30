@@ -28,8 +28,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
   const l: Locale = locale;
   const t = getT(l);
   return (
-    <html lang={l} className={`${geistSans.variable} ${fraunces.variable} h-full`}>
-      <body className="flex min-h-full flex-col">
+    <html lang={l} className={`${geistSans.variable} ${fraunces.variable} h-full`} suppressHydrationWarning>
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <I18nProvider locale={l} messages={getStorefrontMessages(l)}>
           <a
             href="#main"
