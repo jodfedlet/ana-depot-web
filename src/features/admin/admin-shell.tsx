@@ -73,6 +73,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
     { href: "/admin/dashboard", key: "admin.nav.dashboard", icon: LayoutDashboard, exact: true },
     { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
     { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
+    { href: "/admin/manual-payments", key: "admin.nav.manualPayments", icon: Wallet },
   ] },
   { key: "admin.nav.groupCatalog", items: [
     { href: "/admin/products", key: "admin.nav.products", icon: Package },
@@ -85,7 +86,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
     { href: "/admin/notifications", key: "adminNotif.nav", icon: Mail },
   ] },
   { key: "admin.nav.groupStore", items: [
-    { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings"] },
+    { href: "/admin/settings", key: "admin.nav.storeSettings", icon: Settings, alsoActive: ["/admin/pickup-settings", "/admin/payment-methods"] },
     { href: "/admin/team", key: "adminTeam.nav", icon: UserCog },
     { href: "/admin/security", key: "adminSecurity.nav", icon: Shield },
   ] },
@@ -138,7 +139,7 @@ function PageAccess({ children }: { children: ReactNode }) {
   const { permissions, role } = useAdminSession();
   if (canOpenAdminPage(permissions, pathname)) return <>{children}</>;
   return (
-    <EmptyState icon={<ShieldAlert aria-hidden />} title={t("adminRole.noAccessTitle")} description={t("adminRole.noAccessText", { role: role ? t(`adminRole.role.${role as "OWNER" | "MANAGER" | "STAFF"}`) : "—" })}>
+    <EmptyState icon={<ShieldAlert aria-hidden />} title={t("adminRole.noAccessTitle")} description={t("adminRole.noAccessText", { role: role ? t(`adminRole.role.${role as "OWNER" | "ADMIN" | "MANAGER" | "STAFF"}`) : "—" })}>
       <ButtonLink href="/admin/dashboard" variant="outline">{t("adminRole.backToDashboard")}</ButtonLink>
     </EmptyState>
   );

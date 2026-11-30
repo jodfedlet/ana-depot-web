@@ -191,7 +191,7 @@ await run("hostile-input", async () => {
   await page.goto(`${env.WEB}/fr/reservations`);
   await page.getByLabel("Référence").fill("<script>window.__xss=1</script>");
   await page.getByLabel("Téléphone").fill("<img src=x onerror=window.__xss=1>");
-  await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await page.getByRole("button", { name: "Afficher ma commande" }).click();
   await settle(page, 600);
   check("the tracking form treats script input as data: inert, generic answer, nothing executed", !(await page.evaluate(() => window.__xss === 1)) && dialogs === 0 && !/Exception|stack/i.test(await bodyText(page)));
   await shot(page, "public-hostile-input");
@@ -228,7 +228,7 @@ await run("tracking", async () => {
   await page.goto(`${env.WEB}/fr/reservations`);
   await page.getByLabel("Référence").fill("ANA-ZZZZZZ");
   await page.getByLabel("Téléphone").fill("37000001");
-  await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await page.getByRole("button", { name: "Afficher ma commande" }).click();
   check("the browser shows the limit as a translated 'too many requests' message, not a code", await until(async () => /Trop de demandes/.test(await bodyText(page)) && !/rate_limited/.test(await bodyText(page))));
   await ctx.close();
 });
@@ -254,7 +254,7 @@ await run("keyboard", async () => {
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   check("submitting the empty sign-in form is announced (alert or invalid fields), not silent", await until(async () => (await page.locator("[role=alert], [aria-invalid=true], :invalid").count()) > 0));
   await page.goto(`${env.WEB}/fr/reservations`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await page.getByRole("button", { name: "Afficher ma commande" }).click();
   check("tracking form: missing fields give an error linked to the field (aria-describedby) and focus moves to it", await until(async () => page.evaluate(() => { const a = document.activeElement; return !!a && a.tagName === "INPUT" && (a.getAttribute("aria-invalid") === "true" || !!a.getAttribute("aria-describedby")); })));
   const m = await newPage(browser, { width: 390 });
   await m.page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });

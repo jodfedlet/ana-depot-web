@@ -85,10 +85,12 @@ export interface PickupDto {
   unavailableMessage: LTextDto | null;
   location: PickupLocationDto | null;
   instructions: PickupInstructionsDto | null;
+  /** True when the hours are the built-in proposal, not hours the store saved. */
+  openingHoursAreDefault?: boolean;
 }
 
-export type ReservationStatusDto = "PENDING_REVIEW" | "CONFIRMED" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED";
-export type ReservationEventTypeDto = "SUBMITTED" | "ACCEPTED" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED" | "NOTE";
+export type ReservationStatusDto = "PENDING_REVIEW" | "CONFIRMED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED";
+export type ReservationEventTypeDto = "SUBMITTED" | "ACCEPTED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED" | "NOTE";
 export interface ReservationLineDto {
   productId: string;
   variantId: string | null;

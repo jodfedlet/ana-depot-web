@@ -235,7 +235,7 @@ await run("privacy", async () => {
 await run("admin", async () => {
   const anon = await newPage(); await anon.page.goto(`${WEB}/fr/admin`); await anon.page.waitForLoadState("networkidle");
   check("REAL: anonymous /fr/admin redirects to /fr/auth/login?next=/admin", /\/fr\/auth\/login\?next=%2Fadmin/.test(anon.page.url()), anon.page.url());
-  const bodyAnon = await text(anon.page); check("REAL: no admin data in the anonymous response", !/Réservations\b.*Produits\b.*Inventaire/s.test(bodyAnon)); await anon.ctx.close();
+  const bodyAnon = await text(anon.page); check("REAL: no admin data in the anonymous response", !/Commandes\b.*Produits\b.*Inventaire/s.test(bodyAnon)); await anon.ctx.close();
 
   const cust = await newPage(); await signIn(cust.page, email, PW2); await cust.page.waitForURL(/\/fr\/account/, { timeout: 20000 });
   await cust.page.goto(`${WEB}/fr/admin`); await cust.page.waitForLoadState("networkidle");

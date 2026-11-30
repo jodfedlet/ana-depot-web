@@ -24,7 +24,9 @@ import { useCart } from "@/lib/stores/cart-store";
 import { useSession } from "@/lib/auth/use-session";
 import { useOnline } from "@/lib/pwa/store";
 import { type Errors, focusFirstInvalid, isBlank, isValidEmail, isValidPhone } from "@/lib/validation";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
+import { keepOfferedChoice, paymentMethodField, type CheckoutChoice } from "@/lib/payments/manual";
+import { PaymentChoice } from "./payment-choice";
 import { PaymentNotice } from "./payment-notice";
 import { PickupInfo, SectionCard } from "./shared";
 import { Stepper } from "./stepper";
@@ -36,7 +38,9 @@ const stepIds: StepId[] = ["contact", "pickup", "review"];
 
 export function ReserveFlow() {
   const t = useT();
-  const cardOffered = useCardOffered();
+  const capabilities = usePaymentCapabilities();
+  const cardOffered = capabilities.mode === "both";
+  const manualMethods = capabilities.manualMethods;
   const locale = useLocale();
   const lt = useLText();
   const router = useLocaleRouter();
@@ -50,6 +54,7 @@ export function ReserveFlow() {
   const [step, setStep] = useState<StepId>("contact");
   const [contact, setContact] = useState<Contact>({ firstName: "", lastName: "", dialCode: market.defaultDialCode, phone: "", email: "" });
   const [errors, setErrors] = useState<ContactErrors>({});
+  const [choice, setChoice] = useState<CheckoutChoice>("PAY_LATER");
   const [acknowledged, setAcknowledged] = useState(false);
   const [ackError, setAckError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -76,6 +81,7 @@ export function ReserveFlow() {
     );
   }
   const email = contact.email || session?.email || "";
+  const selectedChoice = keepOfferedChoice(choice, manualMethods);
   const stepIndex = stepIds.indexOf(step);
   const edit = (key: keyof Contact, value: string) => {
     setContact((c) => ({ ...c, [key]: value }));
@@ -110,6 +116,7 @@ export function ReserveFlow() {
       contact: { firstName: contact.firstName.trim(), lastName: contact.lastName.trim(), dialCode: contact.dialCode, phone: contact.phone.trim(), email: contact.email.trim() || undefined },
       locale,
       acknowledgedTerms: acknowledged,
+      ...paymentMethodField(selectedChoice),
     };
     // One key per attempt, reused if the SAME request is sent again after an uncertain outcome (see lib/reservations/pending-submit.ts).
     const key = keyFor(JSON.stringify([body, !!session]), newIdempotencyKey);
@@ -192,20 +199,21 @@ export function ReserveFlow() {
                 <h3 id="loc-title" className="text-h3">{t("reserve.pickup.locationTitle")}</h3>
                 {pickup.error != null && <ApiErrorState className="py-6" error={pickup.error} onRetry={pickup.reload} />}
                 {pickup.error == null && !view && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-40 w-full" /></div>}
-                {view?.status === "available" && (
+                {view?.location?.addressLine && view.instructions && (
                   <div className="rounded-card border border-line bg-sand-50/70 p-4"><PickupInfo location={view.location} instructions={view.instructions} /></div>
                 )}
                 {view?.status === "disabled" && (
                   <Alert tone="warning" live="polite" title={t("reserve.pickup.disabledTitle")}>{lt(view.message) || t("pickup.unavailableDefault")}</Alert>
                 )}
-                {view?.status === "not_configured" && (
+                {view?.status === "not_configured" && !view.location?.addressLine && (
                   <Alert tone="warning" live="polite" title={t("reserve.pickup.notConfiguredTitle")}>{t("reserve.pickup.notConfiguredText")}</Alert>
                 )}
               </section>
 
-              <section aria-labelledby="pay-title" className="space-y-2">
+              <section aria-labelledby="pay-title" className="space-y-3">
                 <h3 id="pay-title" className="text-h3">{t("reserve.pickup.payTitle")}</h3>
                 <div className="text-label font-normal text-ink-soft"><PaymentNotice /></div>
+                <PaymentChoice methods={manualMethods} value={selectedChoice} onChange={setChoice} />
               </section>
 
               <div className="flex flex-wrap gap-3">
@@ -223,10 +231,14 @@ export function ReserveFlow() {
                 <p className="text-label font-normal text-ink-soft">{contact.dialCode} {contact.phone}{contact.email && <> · {contact.email}</>}</p>
               </SectionCard>
               <SectionCard title={t("reserve.review.pickup")} action={<button type="button" onClick={() => setStep("pickup")} className="text-label min-h-9 px-2 font-semibold text-brand-700 underline underline-offset-2">{t("common.edit")}</button>}>
-                {view?.status === "available" && <><p className="text-label font-semibold">{view.location.storeName}</p>
+                {view?.location?.addressLine && <><p className="text-label font-semibold">{view.location.storeName}</p>
                 <p className="text-label font-normal text-ink-soft">{view.location.addressLine}, {view.location.city}</p></>}
                 <p className="text-label mt-3 font-semibold">{t("reserve.review.payment")}</p>
                 <div className="text-label font-normal text-ink-soft"><PaymentNotice /></div>
+                {manualMethods.length > 0 && (
+                  <p className="text-label mt-2 font-semibold">{selectedChoice === "PAY_LATER" ? t("manualPay.choice.later") : t(selectedChoice === "MONCASH" ? "manualPay.method.MONCASH" : "manualPay.method.NATCASH")}</p>
+                )}
+                {selectedChoice !== "PAY_LATER" && <p className="text-caption text-ink-muted">{t("manualPay.choice.reviewNote", { method: t(selectedChoice === "MONCASH" ? "manualPay.method.MONCASH" : "manualPay.method.NATCASH") })}</p>}
               </SectionCard>
               <SectionCard title={t("reserve.review.items")}><OrderLines lines={cart.lines} /></SectionCard>
               <SectionCard title={t("reserve.review.totals")}>

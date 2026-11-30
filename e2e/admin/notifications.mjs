@@ -48,7 +48,7 @@ async function reserveThroughTheUi(email, lang = "fr") {
   await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor(); await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await page.getByRole("button", { name: /Envoyer la réservation/ }).click();
+  await page.getByRole("button", { name: /Envoyer la commande/ }).click();
   await page.waitForURL(/\/reserve\/confirmation\//, { timeout: 30000 });
   const ref = decodeURIComponent(page.url().split("/").pop());
   await ctx.close();
@@ -64,11 +64,11 @@ await run("delivery", async () => {
   const submitted = await waitForMail(guest, ref);
   check("the reservation e-mail arrives over real SMTP", !!submitted, ref);
   if (!submitted) return;
-  check("subject names the reference", submitted.Subject === `Réservation ${ref} reçue`, submitted.Subject);
+  check("subject names the reference", submitted.Subject === `Commande ${ref} reçue`, submitted.Subject);
   check("sent from the configured sender, addressed to the customer only", /no-reply@ana-depot\.test/.test(JSON.stringify(submitted.From)) && submitted.To.length === 1 && submitted.To[0].Address === guest);
   check("both a plain-text and an HTML part exist (UTF-8)", (submitted.Text ?? "").length > 80 && (submitted.HTML ?? "").includes("<!DOCTYPE html>") && /Évelyne/.test(submitted.Text));
   const text = norm(submitted.Text);
-  check("it shows the reference, the line, the HTG total, the pickup as snapshotted and how to track", text.includes(ref) && /HTG/.test(text) && /Magasin de vérification/.test(text) && /Suivre ma réservation/.test(text), text.slice(0, 120));
+  check("it shows the reference, the line, the HTG total, the pickup as snapshotted and how to track", text.includes(ref) && /HTG/.test(text) && /Magasin de vérification/.test(text) && /Suivre ma commande/.test(text), text.slice(0, 120));
   check("it contains no phone number of the customer and no internal text", !/\+509 ?3\d{6}/.test(text) && !/interne|internal|staff/i.test(text));
 
   const d = await detailOf(ref);
@@ -96,7 +96,7 @@ await run("creole", async () => {
     body: JSON.stringify({ lines: [{ productId: plain.id, quantity: 1, currency: "HTG" }], contact: { firstName: "Jean", lastName: "Baptiste", dialCode: "+509", phone: uniqPhone(), email }, locale: "ht", acknowledgedTerms: true }) });
   const created = await res.json();
   const m = await waitForMail(email, created.reference);
-  check("the Haitian Creole e-mail arrives in Haitian Creole", !!m && m.Subject === `Rezèvasyon ${created.reference} resevwa` && /Bonjou Jean/.test(m.Text) && !/Bonjour/.test(m.Text), m?.Subject);
+  check("the Haitian Creole e-mail arrives in Haitian Creole", !!m && m.Subject === `Kòmand ${created.reference} resevwa` && /Bonjou Jean/.test(m.Text) && !/Bonjour/.test(m.Text), m?.Subject);
   if (m) {
     const { ctx, page } = await newPage(browser, { width: 390, height: 900 });
     await page.setContent(m.HTML);
@@ -115,7 +115,7 @@ await run("screens", async () => {
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await page.waitForURL(/\/admin\/notifications/, { timeout: 20000 }); await settle(page, 1500);
   let t = norm(await bodyText(page));
-  check("the Messages screen lists the customer's messages with a MASKED recipient and no address", /Messages clients/.test(t) && /Réservation reçue/.test(t) && /g\*\*\*@example\.test/.test(t) && !t.includes(guest), t.slice(0, 120));
+  check("the Messages screen lists the customer's messages with a MASKED recipient and no address", /Messages clients/.test(t) && /Commande reçue/.test(t) && /g\*\*\*@example\.test/.test(t) && !t.includes(guest), t.slice(0, 120));
   check("real sending is active (no development banner)", !/Mode développement|désactivé/.test(t));
   check("sent messages are shown as sent", /Envoyé/.test(t));
   await shot(page, "notifications-d");
@@ -183,7 +183,7 @@ await run("auth-emails", async () => {
   }
   const after = (await mailJson("/api/v1/messages?limit=200")).messages ?? [];
   check("creating an account through Supabase produces no message from the application's SMTP sender", after.length === before && !after.some((m) => /vérif|verif|mot de passe|password|bienvenue|welcome/i.test(m.Subject ?? "")), `${before} -> ${after.length}`);
-  check("every message this application sent is one of its reservation or payment messages", after.every((m) => /Réservation|Rezèvasyon|Paiement|Peman|Session|Sesyon/.test(m.Subject ?? "")));
+  check("every message this application sent is one of its reservation or payment messages", after.every((m) => /Commande|Kòmand|Paiement|Peman|Session|Sesyon/.test(m.Subject ?? "")));
 });
 
 check("no browser errors during the run", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));

@@ -33,14 +33,17 @@ export function toPickupInstructions(i: PickupInstructionsDto | null | undefined
 }
 
 export type PickupView =
-  | { status: "available"; location: PickupLocation; instructions: PickupInstructions }
-  | { status: "disabled"; message: LText }
-  | { status: "not_configured" };
+  | { status: "available"; location: PickupLocation; instructions: PickupInstructions; openingHoursAreDefault: boolean }
+  | { status: "disabled"; message: LText; location?: PickupLocation; instructions?: PickupInstructions; openingHoursAreDefault?: boolean }
+  | { status: "not_configured"; location?: PickupLocation; instructions?: PickupInstructions; openingHoursAreDefault?: boolean };
 
-/** `GET /store/pickup`. An `available` answer without a location is treated as not configured: never show a half-empty address. */
+/** `GET /store/pickup`. An `available` answer without a location is treated as not configured. A not-configured answer may still carry the store name, hours and instructions. */
 export function toPickupView(dto: PickupDto): PickupView {
-  if (dto.status === "available" && dto.location) return { status: "available", location: toPickupLocation(dto.location), instructions: toPickupInstructions(dto.instructions) };
-  if (dto.status === "disabled") return { status: "disabled", message: lt(dto.unavailableMessage) };
+  if (dto.status === "available" && dto.location) return { status: "available", location: toPickupLocation(dto.location), instructions: toPickupInstructions(dto.instructions), openingHoursAreDefault: !!dto.openingHoursAreDefault };
+  if (dto.status === "disabled") return { status: "disabled", message: lt(dto.unavailableMessage), location: dto.location ? toPickupLocation(dto.location) : undefined, instructions: dto.instructions ? toPickupInstructions(dto.instructions) : undefined, openingHoursAreDefault: dto.openingHoursAreDefault };
+  if (dto.location || dto.instructions) {
+    return { status: "not_configured", location: dto.location ? toPickupLocation(dto.location) : undefined, instructions: dto.instructions ? toPickupInstructions(dto.instructions) : undefined, openingHoursAreDefault: dto.openingHoursAreDefault };
+  }
   return { status: "not_configured" };
 }
 
@@ -49,7 +52,7 @@ const STATUS = (s: string): ReservationStatus | null => {
   return (reservationStatuses as readonly string[]).includes(v) ? (v as ReservationStatus) : null;
 };
 const PAYMENT: Record<string, PaymentStatus> = { UNPAID: "unpaid", PARTIAL: "partial", PAID: "paid" };
-const EVENT: Record<string, EventType> = { SUBMITTED: "submitted", ACCEPTED: "accepted", REJECTED: "rejected", READY_FOR_PICKUP: "ready_for_pickup", COLLECTED: "collected", CANCELLED: "cancelled", EXPIRED: "expired", NOTE: "note_added" };
+const EVENT: Record<string, EventType> = { SUBMITTED: "submitted", ACCEPTED: "accepted", PREPARING: "preparing", REJECTED: "rejected", READY_FOR_PICKUP: "ready_for_pickup", COLLECTED: "collected", CANCELLED: "cancelled", EXPIRED: "expired", NOTE: "note_added" };
 const PRICE_KIND: Record<string, PriceKind> = { RETAIL: "retail", SALE: "sale", WHOLESALE: "wholesale" };
 
 const amount = (value: string, currency: string): Money | null => {

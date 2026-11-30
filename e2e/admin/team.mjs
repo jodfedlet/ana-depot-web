@@ -76,7 +76,7 @@ await run("mfa", async () => {
   await signIn(page, env.STAFF_EMAIL, env.STAFF_PASSWORD, "/admin");
   await settle(page);
   let t = await bodyText(page);
-  check("after sign-in the administration shows ONLY the verification step", /Vérification en deux étapes/.test(t) && !/Tableau de bord|Réservations|Inventaire/.test(t), t.slice(0, 100));
+  check("after sign-in the administration shows ONLY the verification step", /Vérification en deux étapes/.test(t) && !/Tableau de bord|Commandes|Inventaire/.test(t), t.slice(0, 100));
   await shot(page, "team-mfa-start");
   staffSecret = await enrolThroughUi(page);
   await page.waitForFunction(() => /Tableau de bord/.test(document.body.innerText), null, { timeout: 20000 });   // the page reloads after verification: wait for the dashboard itself, not the URL
@@ -176,9 +176,9 @@ await run("team", async () => {
   // the owner sees the new member, removes their access (confirmation), the colleague loses the administration at once, then access is restored
   await owner.page.reload(); await settle(owner.page, 1200);
   t = await bodyText(owner.page);
-  check("the Team page lists the new member as active, and the finished invitation is no longer in the way (history is one click away)", new RegExp(`Marie e2e ${stamp}`).test(t) && /Actif/.test(t) && !/Acceptée/.test(t));
+  check("the Team page lists the new member as active, and the finished invitation is no longer in the way (history is one click away)", new RegExp(`Marie e2e ${stamp}`).test(t) && /Actif/.test(t) && !/Confirmée/.test(t));
   await owner.page.getByRole("button", { name: "Voir les invitations passées" }).click();
-  check("the history shows it as accepted", /Acceptée/.test(await bodyText(owner.page)));
+  check("the history shows it as accepted", /Confirmée/.test(await bodyText(owner.page)));
   await owner.page.getByRole("button", { name: "Masquer les invitations passées" }).click();   // a member without a customer profile is identified by the inviter's note: the backend never learns other users' e-mails
   const row = owner.page.locator("li", { hasText: `Marie e2e ${stamp}` }).filter({ has: owner.page.getByRole("button", { name: "Retirer l'accès" }) });
   await row.getByRole("button", { name: "Retirer l'accès" }).click();

@@ -223,7 +223,7 @@ async function fillContact(page, c) {
   await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await page.getByRole("button", { name: /Envoyer la réservation|Réessayer l'envoi/ }).waitFor();
+  await page.getByRole("button", { name: /Envoyer la commande|Réessayer l'envoi/ }).waitFor();
 }
 const acceptTerms = (page) => page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
 
@@ -239,7 +239,7 @@ await run("revalidation", async () => {
     await settle(page);
     let t = await bodyText(page);
     check("a price that changed on the server is reported with before → after", /Des prix ont changé/.test(t) && /2 800,00 HTG → 3 100,00 HTG/.test(t));
-    const reserve = page.getByRole("link", { name: "Réserver ces produits" });
+    const reserve = page.getByRole("link", { name: "Commander ces produits" });
     check("reservation is blocked until the cart is updated", (await reserve.getAttribute("aria-disabled")) === "true");
     await page.getByRole("button", { name: "Mettre à jour les prix" }).click();
     await sleep(800);
@@ -251,7 +251,7 @@ await run("revalidation", async () => {
     await page.goto(`${env.WEB}/fr/cart`);
     await settle(page);
     const t = await bodyText(page);
-    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("link", { name: "Réserver ces produits" }).getAttribute("aria-disabled")) === "true");
+    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("link", { name: "Commander ces produits" }).getAttribute("aria-disabled")) === "true");
     await shot(page, "06-cart-issues-1280");
   } finally { await adjust(P.hammer.id, "ADD", 5); }
   await page.goto(`${env.WEB}/fr/cart`);
@@ -279,12 +279,12 @@ await run("guest", async () => {
   let t = await bodyText(page);
   check("review shows the live pickup address from the API", t.includes("Magasin de vérification (données de test)") && t.includes("1, rue de l'Essai"));
   check("review shows the terms version label (and no invented legal text)", t.includes(`version ${env.TERMS}`));
-  await page.getByRole("button", { name: "Envoyer la réservation" }).click();
+  await page.getByRole("button", { name: "Envoyer la commande" }).click();
   await sleep(300);
   check("submitting without acknowledging the terms is refused, nothing sent", /Cochez la case/.test(await bodyText(page)) && posts.length === 0);
   await shot(page, "07-reserve-review-1280");
   await acceptTerms(page);
-  const submit = page.getByRole("button", { name: "Envoyer la réservation" });
+  const submit = page.getByRole("button", { name: "Envoyer la commande" });
   await submit.dblclick();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 15000 });
   await settle(page);
@@ -293,7 +293,7 @@ await run("guest", async () => {
   check("confirmation shows a real backend reference", !!guestRef, guestRef);
   check("double-click sent exactly ONE request (with one Idempotency-Key)", posts.length === 1 && !!posts[0].headers["idempotency-key"], String(posts.length));
   check("the request carried no prices or totals", !/price|total|amount|unitPrice/i.test(posts[0].body), posts[0].body.slice(0, 160));
-  check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Réservation reçue/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Acceptée/.test(t));
+  check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Commande reçue/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Confirmée/.test(t));
   check("confirmation shows the SERVER's totals per currency, never combined", t.includes(money(2800, "HTG")) && t.includes(money(21, "USD")) && !t.includes("2 821"));
   await shot(page, "08-confirmation-1280");
   const cartAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"));
@@ -318,13 +318,13 @@ await run("tracking", async () => {
   const lookup = async (reference, phone) => {
     await page.getByLabel("Référence").fill(reference);
     await page.getByLabel("Téléphone").fill(phone);
-    await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+    await page.getByRole("button", { name: "Afficher ma commande" }).click();
     await sleep(900);
     return bodyText(page);
   };
   const wrongPhone = await lookup(guestRef, "39999999");
   const unknownRef = await lookup("ANA-ZZZZZZ", guest.phone);
-  const msg = (x) => (x.match(/Nous n'avons trouvé aucune réservation[^.]*\./) ?? [""])[0];
+  const msg = (x) => (x.match(/Nous n'avons trouvé aucune commande[^.]*\./) ?? [""])[0];
   check("wrong phone: generic not-found message", msg(wrongPhone) !== "");
   check("unknown reference gives the IDENTICAL message (no enumeration)", msg(unknownRef) === msg(wrongPhone));
   check("a too-short phone cannot match (suffix attack)", msg(await lookup(guestRef, guest.phone.slice(-4))) !== "");
@@ -336,8 +336,8 @@ await run("tracking", async () => {
   check("tracking shows products, quantities and per-currency amounts", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && t.includes(money(2800, "HTG")) && t.includes(money(21, "USD")));
   check("tracking shows balances per currency (nothing paid yet)", /Reste à payer/.test(t) && t.includes(money(0, "HTG")) && /Non payée/.test(t));
   check("tracking shows the pickup promised at submission", t.includes("1, rue de l'Essai") && /Horaires/.test(t));
-  check("no cancel button (no customer cancellation policy)", !/Annuler la réservation/.test(t));
-  check("history lists only the real events", /Reçue|Envoyée|Réservation envoyée|soumise/i.test(t) || (await page.locator("ol[aria-label='Historique'] li").count()) === 1);
+  check("no cancel button (no customer cancellation policy)", !/Annuler la commande/.test(t));
+  check("history lists only the real events", /Reçue|Envoyée|Commande envoyée|soumise/i.test(t) || (await page.locator("ol[aria-label='Historique'] li").count()) === 1);
   await shot(page, "09-tracking-1280");
   const other = await newPage(browser);
   await other.page.goto(`${env.WEB}/fr/reservations/${guestRef}`);
@@ -362,7 +362,7 @@ await run("lifecycle", async () => {
     await settle(page);
     await page.getByLabel("Référence").fill(guestRef);
     await page.getByLabel("Téléphone").fill(guest.phone);
-    await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+    await page.getByRole("button", { name: "Afficher ma commande" }).click();
     await page.waitForURL(/\/reservations\/ANA-/);
     await settle(page);
     return bodyText(page);
@@ -371,7 +371,7 @@ await run("lifecycle", async () => {
   await admin("POST", `/admin/reservations/${id}/notes`, { visibility: "CUSTOMER_VISIBLE", body: "Passez demain après 10 h" }, key());
   check("staff accepts the reservation", (await admin("POST", `/admin/reservations/${id}/accept`, undefined, key())).status === 200);
   let t = await open();
-  check("customer sees 'Acceptée' (status comes from the server)", /Acceptée/.test(t));
+  check("customer sees 'Confirmée' (status comes from the server)", /Confirmée/.test(t));
   check("customer sees the customer-visible note", /Passez demain après 10 h/.test(t));
   const fullDom = await page.content();
   const bad = ["SECRET-INTERNAL-NOTE", env.STAFF_EMAIL, "userId"];
@@ -418,8 +418,8 @@ await run("uncertain", async () => {
     if (!dropped) { dropped = true; await route.fetch(); return route.abort("failed"); } // the server DID process it; the browser never hears back
     return route.continue();
   });
-  await page.getByRole("button", { name: "Envoyer la réservation" }).click();
-  await page.getByText(/Nous ne savons pas si votre réservation a été enregistrée/).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByText(/Nous ne savons pas si votre commande a été enregistrée/).waitFor({ timeout: 10000 });
   check("the outcome is reported as UNCERTAIN, not as failure or success", true);
   const serverSide = (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items;
   check("(the server had in fact recorded it once)", serverSide.length === 1);
@@ -446,13 +446,13 @@ await run("insufficient", async () => {
   await acceptTerms(page);
   await adjust(P.hammer.id, "REDUCE", 4); // someone else took the units after the cart check
   try {
-    await page.getByRole("button", { name: "Envoyer la réservation" }).click();
-    await page.getByText(/Réservation non envoyée/).waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await page.getByText(/Commande non envoyée/).waitFor({ timeout: 10000 });
     const t = await bodyText(page);
     check("the server's 409 is shown as a translated message, no raw detail", /Le stock ne suffit plus/.test(t) && !/Only \d+ available|insufficient_stock|409/.test(t));
     check("nothing was reserved", (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items.length === 0);
     check("the cart is kept so the customer can fix it", (await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"))).length === 1);
-    check("the cart check now flags the line and blocks sending", /Retour au panier/.test(t) || (await page.getByRole("button", { name: "Envoyer la réservation" }).isDisabled()));
+    check("the cart check now flags the line and blocks sending", /Retour au panier/.test(t) || (await page.getByRole("button", { name: "Envoyer la commande" }).isDisabled()));
     await shot(page, "12-insufficient-1280");
   } finally { await adjust(P.hammer.id, "ADD", 4); }
 });
@@ -533,7 +533,7 @@ await run("accounts", async () => {
   await settle(g.page);
   await fillContact(g.page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(g.page);
-  await g.page.getByRole("button", { name: "Envoyer la réservation" }).click();
+  await g.page.getByRole("button", { name: "Envoyer la commande" }).click();
   await g.page.waitForURL(/confirmation\/ANA-/);
   await settle(g.page);
   const guestBefore = ((await bodyText(g.page)).match(ref) ?? [])[0];
@@ -573,7 +573,7 @@ await run("accounts", async () => {
   await settle(page);
   let t = await bodyText(page);
   check("verification link / sign-in opens the account", /\/fr\/account/.test(page.url()) && /Bonjour/.test(t));
-  check("account history does NOT contain the earlier guest reservation (guests are never merged)", !t.includes(guestBefore) && /Aucune réservation/.test(t), guestBefore);
+  check("account history does NOT contain the earlier guest reservation (guests are never merged)", !t.includes(guestBefore) && /Aucune commande/.test(t), guestBefore);
   const tokRes = await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPw }) });
   customerToken = (await tokRes.json()).access_token;
   const me = await (await fetch(`${env.API}/api/v1/me`, { headers: { Authorization: `Bearer ${customerToken}` } })).json();
@@ -586,7 +586,7 @@ await run("accounts", async () => {
   check("signed in: the e-mail is prefilled from the session", (await page.getByLabel("E-mail").inputValue()) === customerEmail);
   await fillContact(page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(page);
-  await page.getByRole("button", { name: "Envoyer la réservation" }).click();
+  await page.getByRole("button", { name: "Envoyer la commande" }).click();
   await page.waitForURL(/confirmation\/ANA-/);
   await settle(page);
   customerRef = ((await bodyText(page)).match(ref) ?? [])[0];
@@ -650,7 +650,7 @@ await run("accounts", async () => {
   const posts = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push(r.url()); });
   await ctx.clearCookies(); // the session disappears (expired / revoked) while the page is open
-  await page.getByRole("button", { name: "Envoyer la réservation" }).click();
+  await page.getByRole("button", { name: "Envoyer la commande" }).click();
   await sleep(1200);
   t = await bodyText(page);
   check("expired session: the customer is told so, NOT silently submitted as a guest", /Votre session a expiré/.test(t) && posts.length === 0);
@@ -673,7 +673,7 @@ await run("accounts", async () => {
   await b.page.goto(`${env.WEB}/fr/account/reservations`);
   await settle(b.page);
   t = await bodyText(b.page);
-  check("a 401 from the API shows 'session expired' with a sign-in link (never an empty history)", /Votre session a expiré/.test(t) && !/Aucune réservation/.test(t));
+  check("a 401 from the API shows 'session expired' with a sign-in link (never an empty history)", /Votre session a expiré/.test(t) && !/Aucune commande/.test(t));
   await b.page.unroute("**/api/v1/me/reservations**");
 
   // sign out, then guest flows still work
@@ -686,7 +686,7 @@ await run("accounts", async () => {
   await b.page.goto(`${env.WEB}/fr/reserve`);
   await settle(b.page);
   t = await bodyText(b.page);
-  check("after sign-out the visitor can still browse and start a guest reservation", /Vous réservez en tant qu'invité/.test(t) && (await b.page.getByLabel("Prénom").count()) === 1);
+  check("after sign-out the visitor can still browse and start a guest reservation", /Vous commandez en tant qu'invité/.test(t) && (await b.page.getByLabel("Prénom").count()) === 1);
   check("sign-out cleared the session (account area now asks to sign in)", await (async () => { await b.page.goto(`${env.WEB}/fr/account`); await settle(b.page); return /auth\/login/.test(b.page.url()); })());
   await b.ctx.close();
 });
@@ -734,7 +734,7 @@ await run("mobile", async () => {
   await settle(page);
   await page.getByLabel("Référence").fill(guestRef);
   await page.getByLabel("Téléphone").fill(guest.phone);
-  await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await page.getByRole("button", { name: "Afficher ma commande" }).click();
   await page.waitForURL(/\/reservations\/ANA-/);
   await settle(page);
   check("390px: reservation tracking has no horizontal overflow", (await overflow(page)) <= 0, String(await overflow(page)));
@@ -756,7 +756,7 @@ await run("creole", async () => {
   await page.getByRole("button").filter({ hasText: /Montre|Afiche/ }).first().click();
   await sleep(900);
   t = await bodyText(page);
-  check("ht tracking: wrong credentials give the Creole not-found message", /Nou pa jwenn okenn rezèvasyon/.test(t));
+  check("ht tracking: wrong credentials give the Creole not-found message", /Nou pa jwenn okenn kòmand/.test(t));
   await page.getByLabel(/Telefòn/).fill(guest.phone);
   await page.getByRole("button").filter({ hasText: /Montre|Afiche/ }).first().click();
   await page.waitForURL(/\/ht\/reservations\/ANA-/);
@@ -785,7 +785,7 @@ await run("rate-limit", async () => {
   await settle(page);
   await page.getByLabel("Référence").fill(guestRef);
   await page.getByLabel("Téléphone").fill(guest.phone);
-  await page.getByRole("button", { name: "Afficher ma réservation" }).click();
+  await page.getByRole("button", { name: "Afficher ma commande" }).click();
   await sleep(1200);
   const t = await bodyText(page);
   check("the real 429 is shown as a translated 'too many requests' message", /Trop de demandes/.test(t) && !/rate_limited/.test(t));

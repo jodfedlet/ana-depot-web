@@ -15,9 +15,10 @@ import { useLocale, useT } from "@/i18n/provider";
 import { apiErrorKey } from "@/lib/api/errors";
 import type { IssuedInvitationDto, StaffInvitationDto, StaffMemberDto } from "@/lib/api/admin/dto";
 import { createInvitation, listInvitations, listStaff, revokeInvitation, setStaffActive, setStaffRole } from "@/lib/api/admin/endpoints";
-import { staffRoles, type StaffRole } from "@/lib/auth/authorization";
+import { assignableRoles, type StaffRole } from "@/lib/auth/authorization";
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { RefreshButton } from "./common";
+import { useAdminSession } from "./admin-identity";
 
 const statusTone = { PENDING: "warning", ACCEPTED: "success", REVOKED: "neutral", EXPIRED: "neutral" } as const;
 
@@ -56,7 +57,9 @@ export function TeamView() {
     invitations.reload();
   };
   // pending invitations are the ones to act on; past ones (accepted, revoked, expired) are history, one click away
+  const session = useAdminSession();
   const shownInvitations = (invitations.data ?? []).filter((i) => history || i.status === "PENDING");
+  const canEdit = (m: StaffMemberDto) => !m.you && !m.identityManaged && (session.role === "OWNER" || m.role !== "OWNER");
   const nameOf = (m: StaffMemberDto) => m.displayName ?? (m.initial ? t("adminTeam.initialAdmin") : (m.note ?? t("adminTeam.unknownName")));
 
   return (
@@ -82,8 +85,8 @@ export function TeamView() {
                   <Badge tone={m.active ? "success" : "neutral"}>{t(m.active ? "adminTeam.active" : "adminTeam.inactive")}</Badge>
                   {m.identityManaged && <Badge tone="neutral" data-testid="member-identity-managed">{t("adminTeam.identityManaged")}</Badge>}
                   {m.identityManaged && !m.you && <span className="text-caption max-w-56 text-ink-soft">{t("adminTeam.identityManagedHint")}</span>}
-                  {!m.you && !m.identityManaged && <Button variant="ghost" size="sm" onClick={() => setEditingRole(m)}>{t("adminTeam.changeRole")}</Button>}
-                  {!m.you && !m.identityManaged && (m.active
+                  {canEdit(m) && <Button variant="ghost" size="sm" onClick={() => setEditingRole(m)}>{t("adminTeam.changeRole")}</Button>}
+                  {canEdit(m) && (m.active
                     ? <Button variant="outline" size="sm" onClick={() => setRemoving(m)}>{t("adminTeam.deactivate")}</Button>
                     : <Button variant="outline" size="sm" loading={action.pending} onClick={() => setActive(m, true)}>{t("adminTeam.reactivate")}</Button>)}
                 </div>
@@ -134,6 +137,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const locale = useLocale();
   const toast = useToast();
   const action = useAction();
+  const choices = assignableRoles(useAdminSession().role);
   const [note, setNote] = useState("");
   const [role, setRole] = useState<StaffRole>("STAFF");   // the least privilege is the default; the owner raises it on purpose
   const [issued, setIssued] = useState<IssuedInvitationDto | null>(null);
@@ -165,7 +169,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
           <p className="text-label font-normal text-ink-soft">{t("adminTeam.inviteIntro")}</p>
           <TextField label={t("adminTeam.noteLabel")} hint={t("adminTeam.noteHint")} value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} autoFocus />
           <SelectField label={t("adminTeam.roleLabel")} hint={t(`adminRole.roleHelp.${role}`)} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
-            {staffRoles.map((r) => <option key={r} value={r}>{t(`adminRole.role.${r}`)}</option>)}
+            {choices.map((r) => <option key={r} value={r}>{t(`adminRole.role.${r}`)}</option>)}
           </SelectField>
           {action.error != null && <Alert tone="danger" live="assertive">{t(apiErrorKey(action.error))}</Alert>}
         </form>
@@ -176,14 +180,15 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
 
 function RoleDialog({ member, name, pending, onClose, onSave }: { member: StaffMemberDto; name: string; pending: boolean; onClose: () => void; onSave: (role: StaffRole) => void }) {
   const t = useT();
-  const [role, setRole] = useState<StaffRole>(member.role);
+  const choices = assignableRoles(useAdminSession().role);
+  const [role, setRole] = useState<StaffRole>(choices.includes(member.role) ? member.role : (choices[0] ?? "STAFF"));
   return (
     <Drawer open onClose={onClose} title={t("adminTeam.changeRoleTitle", { name })} side="center"
       footer={<div className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={pending}>{t("adminCommon.cancel")}</Button><Button loading={pending} disabled={role === member.role} onClick={() => onSave(role)}>{t("adminTeam.confirmRole")}</Button></div>}>
       <div className="space-y-4">
         <p className="text-label font-normal text-ink-soft">{t("adminTeam.changeRoleText")}</p>
         <SelectField label={t("adminTeam.roleLabel")} hint={t(`adminRole.roleHelp.${role}`)} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
-          {staffRoles.map((r) => <option key={r} value={r}>{t(`adminRole.role.${r}`)}</option>)}
+          {choices.map((r) => <option key={r} value={r}>{t(`adminRole.role.${r}`)}</option>)}
         </SelectField>
       </div>
     </Drawer>

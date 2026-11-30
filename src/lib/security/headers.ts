@@ -1,4 +1,4 @@
-import { buildCsp, assetOriginsOf } from "./csp";
+import { buildCsp, assetOriginsOf, embedFrameAncestors } from "./csp";
 
 export interface HeaderRule {
   source: string;
@@ -31,18 +31,33 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
     development,
     httpsOnly,
   });
-  const headers = [
-    { key: flag(env.SECURITY_CSP_REPORT_ONLY) ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", value: csp },
+  const cspName = flag(env.SECURITY_CSP_REPORT_ONLY) ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
+  const shared = [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    // Nothing in the app needs these browser capabilities.
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()" },
-    { key: "X-Frame-Options", value: "DENY" }, // older browsers; the CSP frame-ancestors is the modern equivalent
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
     { key: "X-DNS-Prefetch-Control", value: "off" },
     ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
   ];
+  // X-Frame-Options is set by the proxy, not here. Next applies every matching rule, so a catch-all DENY would also
+  // land on /embed and cancel frame-ancestors 'self'.
+  const headers = [
+    { key: cspName, value: csp },
+    ...shared,
+  ];
+  const embedCsp = buildCsp({
+    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+    apiBaseUrl: env.NEXT_PUBLIC_API_BASE_URL,
+    assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
+    development,
+    httpsOnly,
+    frameAncestors: embedFrameAncestors(env.EMBED_ALLOWED_ORIGINS),
+  });
+  // Listed before the catch-all. Next still applies every match, so the proxy rewrites embed responses to this policy.
+  const embedHeaders = [{ key: cspName, value: embedCsp }, ...shared];
   return [
+    { source: "/:locale(fr|ht)/embed/:path*", headers: embedHeaders },
     { source: "/:path*", headers },
     ...PRIVATE_PAGE_SOURCES.map((source) => ({ source, headers: [{ key: "Cache-Control", value: "private, no-store" }] })),
   ];

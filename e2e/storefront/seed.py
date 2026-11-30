@@ -33,7 +33,7 @@ api("PUT","/admin/settings/pickup",{"enabled":True,"unavailableMessage":{"fr":""
  "location":{"storeName":"Magasin de vérification (données de test)","addressLine":"1, rue de l'Essai","city":"Port-au-Prince","region":"Ouest","country":"HT","phone":"+509 0000 0000","email":"test@example.test",
   "additionalLocationInfo":{"fr":"Adresse fictive pour la vérification.","ht":"Adrès fo pou verifikasyon an."},
   "schedule":[{"day":d,"open":d<=5,"from":"09:00" if d<=5 else "","to":"17:00" if d<=5 else ""} for d in range(1,8)],"closureInfo":{"fr":"","ht":""}},
- "instructions":{"general":{"fr":"Apportez votre référence de réservation.","ht":"Pote nimewo referans rezèvasyon w lan."},"contact":{"fr":"","ht":""},"accepted":{"fr":"","ht":""},"ready":{"fr":"Vos produits sont prêts.","ht":"Pwodwi w yo pare."},"policy":{"fr":"","ht":""}}})
+ "instructions":{"general":{"fr":"Apportez votre référence de commande.","ht":"Pote nimewo referans kòmand w lan."},"contact":{"fr":"","ht":""},"accepted":{"fr":"","ht":""},"ready":{"fr":"Vos produits sont prêts.","ht":"Pwodwi w yo pare."},"policy":{"fr":"","ht":""}}})
 
 def cat(slug,fr,ht,order,attrs):
     return api("POST","/admin/categories",{"slug":slug,"name":{"fr":fr,"ht":ht},"description":{"fr":f"{fr} : produits de vérification","ht":f"{ht}: pwodwi verifikasyon"},"active":True,"displayOrder":order,"attributes":attrs})

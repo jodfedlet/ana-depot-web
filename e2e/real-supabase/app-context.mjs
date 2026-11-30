@@ -153,7 +153,7 @@ await run("B. interface, signed-in customer", async () => {
   // navigate inside the app: the context is reused, not asked again
   const browsing = calls.length;
   await page.getByRole("link", { name: /^profil$/i }).first().click(); await settle(page);
-  await page.getByRole("link", { name: /^réservations$/i }).first().click(); await settle(page);
+  await page.getByRole("link", { name: /^commandes$/i }).first().click(); await settle(page);
   check("moving between account pages does not ask for the context again", count(since(calls, browsing), "GET /api/v1/me") === 0, since(calls, browsing).join(" | "));
   // A request still leaving the previous document can land in this slice; the document under test is the one whose GET /me is last.
   const contextAt = loaded.lastIndexOf("GET /api/v1/me");

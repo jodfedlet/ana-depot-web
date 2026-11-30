@@ -88,9 +88,9 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     const nav = await navText(page);
     const has = (label) => new RegExp(label).test(nav);
     const expectNav = {
-      STAFF: { yes: ["Réservations", "Inventaire", "Clients", "Messages clients"], no: ["Produits", "Catégories", "Paiements", "Rapports", "Équipe", "Paramètres du magasin"] },
-      MANAGER: { yes: ["Réservations", "Paiements", "Produits", "Catégories", "Inventaire", "Clients", "Rapports", "Messages clients"], no: ["Équipe", "Paramètres du magasin"] },
-      OWNER: { yes: ["Réservations", "Paiements", "Produits", "Inventaire", "Rapports", "Messages clients", "Équipe", "Paramètres du magasin"], no: [] },
+      STAFF: { yes: ["Commandes", "Inventaire", "Clients", "Messages clients"], no: ["Produits", "Catégories", "Paiements", "Rapports", "Équipe", "Paramètres du magasin"] },
+      MANAGER: { yes: ["Commandes", "Paiements", "Produits", "Catégories", "Inventaire", "Clients", "Rapports", "Messages clients"], no: ["Équipe", "Paramètres du magasin"] },
+      OWNER: { yes: ["Commandes", "Paiements", "Produits", "Inventaire", "Rapports", "Messages clients", "Équipe", "Paramètres du magasin"], no: [] },
     }[role];
     check(`${role}@${width}: the menu offers exactly what the role may open`, expectNav.yes.every(has) && expectNav.no.every((l) => !has(l)), nav);
     if (width >= 1024 || role === "STAFF") await shot(page, `roles-${role.toLowerCase()}-menu-${width}`);
@@ -98,7 +98,7 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     await settle(page, 300);
     const dash = await bodyText(page);
     if (role === "STAFF") check("STAFF: the home is the counter queue, with no money figures", /À traiter au comptoir/.test(dash) && !/Montants reçus|Reçu|Produits les plus vendus/.test(dash), dash.slice(0, 120));
-    else check(`${role}: the home is the full dashboard`, /Réservations ouvertes|Ouvertes/.test(dash) || /Reçu|Encaiss/.test(dash), dash.slice(0, 120));
+    else check(`${role}: the home is the full dashboard`, /Commandes ouvertes|Ouvertes/.test(dash) || /Reçu|Encaiss/.test(dash), dash.slice(0, 120));
     check(`${role}@${width}: no horizontal overflow on the home`, (await overflow(page)) <= 0, await overflow(page));
     await shot(page, `roles-${role.toLowerCase()}-home-${width}`);
 
@@ -139,7 +139,7 @@ await run("team", async () => {
   await counterRow.getByRole("button", { name: "Changer le rôle" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Rôle").selectOption("MANAGER");
-  check("the dialog explains what the chosen role may do", /Réservations, paiements/.test(await dialog.innerText()));
+  check("the dialog explains what the chosen role may do", /Commandes, paiements/.test(await dialog.innerText()));
   await shot(page, "roles-owner-change-role-1280");
   await dialog.getByRole("button", { name: "Enregistrer le rôle" }).click();
   await page.getByText("Rôle modifié.").first().waitFor({ timeout: 10000 });

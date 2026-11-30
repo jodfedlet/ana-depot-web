@@ -1,3 +1,5 @@
+import { offeredManualMethods, type ManualMethod } from "./manual";
+
 /**
  * What payment options the customer may be told about. The BACKEND decides (`GET /api/v1/store/payment-options`); nothing here reads a build-time flag or infers anything from the
  * presence of checkout code. Every doubt resolves to the wording that is true whatever the provider does ("pay at pickup"): a card is advertised only when the backend says it is available.
@@ -11,6 +13,8 @@ export interface PaymentOptionsInput {
   onlineStatus?: string;
   atPickup?: { available?: boolean };
   summary?: string;
+  /** MonCash / NatCash the store currently offers. Absent on an older API: none. Names only, never a phone number. */
+  manualMethods?: string[] | null;
 }
 
 export interface PaymentCapabilities {
@@ -20,9 +24,11 @@ export interface PaymentCapabilities {
   currencies: string[];
   /** Null until the backend has answered. */
   pickupOpen: boolean | null;
+  /** MonCash / NatCash a customer may choose right now. Empty when unknown, closed, or not configured. */
+  manualMethods: ManualMethod[];
 }
 
-export const UNKNOWN_CAPABILITIES: PaymentCapabilities = { mode: "pickup", online: "unknown", currencies: [], pickupOpen: null };
+export const UNKNOWN_CAPABILITIES: PaymentCapabilities = { mode: "pickup", online: "unknown", currencies: [], pickupOpen: null, manualMethods: [] };
 
 const ONLINE: Record<string, OnlineStatus> = { AVAILABLE: "available", DISABLED: "disabled", TEMPORARILY_UNAVAILABLE: "temporarily_unavailable" };
 
@@ -34,5 +40,5 @@ export function toCapabilities(dto: PaymentOptionsInput | null | undefined): Pay
   const pickupOpen = dto.atPickup?.available ?? (dto.summary === undefined ? null : dto.summary !== "NONE");
   const cardOffered = online === "available" && currencies.length > 0;
   const mode: PayMode = pickupOpen === false || dto.summary === "NONE" ? "closed" : cardOffered ? "both" : "pickup";
-  return { mode, online, currencies: cardOffered ? currencies : [], pickupOpen };
+  return { mode, online, currencies: cardOffered ? currencies : [], pickupOpen, manualMethods: mode === "closed" ? [] : offeredManualMethods(dto.manualMethods, pickupOpen) };
 }

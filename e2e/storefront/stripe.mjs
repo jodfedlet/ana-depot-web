@@ -175,7 +175,7 @@ try {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ status: "CONFIRMED" }) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
-    check("reservation not ready yet: online payment is announced, not offered (no button)", /une fois votre réservation prête/.test(await text(page)) && (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0);
+    check("reservation not ready yet: online payment is announced, not offered (no button)", /une fois votre commande prête/.test(await text(page)) && (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0);
     await ctx.close();
   }
   {
@@ -255,7 +255,7 @@ try {
     await page.getByRole("heading", { name: "Confirmez votre numéro de téléphone" }).waitFor();
     check("no phone known: asks for it, makes no status request yet", st.calls.status.length === 0);
     await page.getByLabel(/Téléphone/i).fill("0000"); await page.getByRole("button", { name: "Afficher l'état du paiement" }).click();
-    await page.getByText(/Nous n'avons trouvé aucune réservation/).waitFor();
+    await page.getByText(/Nous n'avons trouvé aucune commande/).waitFor();
     check("wrong phone: the same generic 'not found' message", true);
     await page.getByLabel(/Téléphone/i).fill(PHONE); await page.getByRole("button", { name: "Afficher l'état du paiement" }).click();
     await page.getByRole("heading", { name: "Paiement confirmé" }).waitFor();
@@ -267,7 +267,7 @@ try {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState(); await mockApi(page, st);
     await page.goto(`${WEB}/fr/payment/return?reference=../../etc/passwd`);
-    await page.getByText(/Référence de réservation introuvable/).waitFor();
+    await page.getByText(/Référence de commande introuvable/).waitFor();
     check("a malformed reference is refused locally: no status request is sent", st.calls.status.length === 0);
     await ctx.close();
   }
@@ -280,11 +280,11 @@ try {
     await page.goto(`${WEB}/fr/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Paiement non terminé" }).waitFor();
     const t = await page.locator("main").innerText().then((x) => x.replace(/[\u00a0\u202f]/g, " "));
-    check(`${width}px: "Paiement non terminé", the reservation is kept, pay-at-store still possible`, /Votre réservation est conservée/.test(t) && /payer au magasin/.test(t));
+    check(`${width}px: "Paiement non terminé", the reservation is kept, pay-at-store still possible`, /Votre commande est conservée/.test(t) && /payer au magasin/.test(t));
     const claim = t.match(/annulée|remboursé|remboursement|confirmé/i);
     check(`${width}px: never claims cancellation, success or a refund`, !claim, claim?.[0]);
     check(`${width}px: no payment request was made by the cancelled page`, st.calls.status.length === 0 && st.calls.session.length === 0);
-    await page.getByRole("link", { name: "Revenir à ma réservation" }).click();
+    await page.getByRole("link", { name: "Revenir à ma commande" }).click();
     await page.waitForURL(new RegExp(`/fr/reservations/${REF}`));
     check(`${width}px: the way back leads to the reservation`, true);
     if (width === 390) { await page.goBack(); await page.screenshot({ path: `${SHOTS}/stripe-cancelled-390.png`, fullPage: true }); }
@@ -303,7 +303,7 @@ try {
     await page.screenshot({ path: `${SHOTS}/stripe-track-ht-390.png` });
     await page.goto(`${WEB}/ht/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Peman an pa fini" }).waitFor();
-    check("ht: cancelled page uses the supplied strings", /Rezèvasyon ou a toujou la/.test(await text(page)));
+    check("ht: cancelled page uses the supplied strings", /Kòmand ou a toujou la/.test(await text(page)));
     st.status = (route) => fulfil(route, 200, statusBody(attempt("PENDING")));
     await page.goto(`${WEB}/ht/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: "N ap verifye peman an" }).waitFor();

@@ -42,7 +42,7 @@ async function withState(state, lang, width, fn) {
 const mode = (s) => (s === "both" ? "both" : s === "closed" ? "closed" : "pickup");
 const T = {
   fr: {
-    pay: { both: ["Payez et retirez", /Lorsque la réservation est prête, payez par carte en ligne ou au magasin lors du retrait/], pickup: ["Payez et retirez", /Vous payez au magasin, au moment du retrait/] },
+    pay: { both: ["Payez et retirez", /Lorsque la commande est prête, payez par carte en ligne ou au magasin lors du retrait/], pickup: ["Payez et retirez", /Vous payez au magasin, au moment du retrait/] },
     cart: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /Le paiement se fait au magasin, au moment du retrait/ },
     product: { both: /payez par carte en ligne ou au magasin lors du retrait/, pickup: /Le paiement se fait au magasin, au moment du retrait/ },
     info: { both: /payez par carte en ligne ou au magasin avec votre référence/, pickup: /payez sur place et récupérez vos produits/ },

@@ -20,6 +20,8 @@ export interface PaymentOptionsDto {
   onlineStatus?: "AVAILABLE" | "DISABLED" | "TEMPORARILY_UNAVAILABLE";
   atPickup?: { available: boolean };
   summary?: "BOTH" | "PICKUP_ONLY" | "NONE";
+  /** MonCash / NatCash offered at checkout. Names only: the recipient number is never in this response. */
+  manualMethods?: string[];
 }
 export interface CheckoutSessionDto { attemptId: string; checkoutUrl: string; currency: string; amount: string; expiresAt: string; reused: boolean }
 export interface PaymentAttemptDto { id: string; currency: string; amount: string; status: AttemptStatus; settledAt?: string | null; createdAt: string }
@@ -69,7 +71,7 @@ export interface PaymentStatusView {
   attempts: AttemptView[];
 }
 
-const STATUS: Record<string, ReservationStatus> = { PENDING_REVIEW: "pending_review", CONFIRMED: "confirmed", READY_FOR_PICKUP: "ready_for_pickup", COLLECTED: "collected", REJECTED: "rejected", CANCELLED: "cancelled", EXPIRED: "expired" };
+const STATUS: Record<string, ReservationStatus> = { PENDING_REVIEW: "pending_review", CONFIRMED: "confirmed", PREPARING: "preparing", READY_FOR_PICKUP: "ready_for_pickup", COLLECTED: "collected", REJECTED: "rejected", CANCELLED: "cancelled", EXPIRED: "expired" };
 const PAY = { UNPAID: "unpaid", PARTIAL: "partial", PAID: "paid" } as const;
 const ATTEMPT = new Set<string>(["PENDING", "PROCESSING", "SUCCEEDED", "FAILED", "EXPIRED"]);
 const money = (value: string, currency: string): Money | null => { const minor = decimalToMinor(value, currency); return minor === null ? null : { amount: minor, currency }; };

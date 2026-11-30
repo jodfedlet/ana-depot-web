@@ -126,7 +126,7 @@ let t = await bodyText(page);
 check("offline: the cart still opens with its lines (saved on this device)", t.includes(productName), t.slice(0, 80));
 check("offline: the cart says prices and availability were not refreshed (estimate)", /estimation/i.test(t) && /pas été actualisés/.test(t));
 check("offline: the offline strip is visible", await page.getByTestId("offline-strip").isVisible());
-check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("link", { name: /Réserver/ }).first().getAttribute("aria-disabled")) === "true" && /Réserver nécessite une connexion/.test(t));
+check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("link", { name: /Commander/ }).first().getAttribute("aria-disabled")) === "true" && /Commander nécessite une connexion/.test(t));
 await shot(page, "pwa-offline-cart-desktop");
 await page.goto(`${env.WEB}/fr`); await settle(page, 800);
 t = await bodyText(page);

@@ -51,7 +51,7 @@ else
 fi
 
 echo "== PostgreSQL (isolated test data)"; docker run -d --name ana-e2e-pg -e POSTGRES_PASSWORD="${PG_PASSWORD}" -e POSTGRES_DB=ana -p "127.0.0.1:${PG_PORT}:5432" postgres:17-alpine >/dev/null
-echo "== MinIO (object storage stand-in)"; docker run -d --name ana-e2e-minio -e MINIO_ROOT_USER=e2eminio -e MINIO_ROOT_PASSWORD=e2eminio-secret -e MINIO_DEFAULT_BUCKETS=ana-e2e:public -p "127.0.0.1:${MINIO_PORT}:9000" bitnamilegacy/minio:2025.7.23-debian-12-r3 >/dev/null
+echo "== MinIO (object storage stand-in)"; docker run -d --name ana-e2e-minio -e MINIO_ROOT_USER=e2eminio -e MINIO_ROOT_PASSWORD=e2eminio-secret -e MINIO_DEFAULT_BUCKETS=ana-e2e:public,ana-e2e-receipts -p "127.0.0.1:${MINIO_PORT}:9000" bitnamilegacy/minio:2025.7.23-debian-12-r3 >/dev/null
 for i in $(seq 1 60); do docker exec ana-e2e-pg pg_isready -U postgres -q && break; sleep 1; done
 for i in $(seq 1 60); do curl -fs "http://127.0.0.1:${MINIO_PORT}/minio/health/ready" >/dev/null && break; sleep 1; done
 
@@ -60,14 +60,14 @@ echo "== API (jar) on :${API_PORT}, tokens verified against the hosted project"
 # Generous limits: the suites make dozens of reservations and lookups from ONE address (the rate-limit suites test the real limits explicitly).
 cat > "${STATE}/api.env" <<APIENV
 export JAR='${JAR}'
-export SPRING_APPLICATION_JSON='{"ana":{"rate-limit":{"limits":{"[reservation.submit]":{"max-requests":1000,"window":"PT10M"},"[reservation.lookup]":{"max-requests":200,"window":"PT10M"},"[account.write]":{"max-requests":500,"window":"PT10M"},"[admin.write]":{"max-requests":5000,"window":"PT1M"},"[upload.request]":{"max-requests":500,"window":"PT1M"},"[catalog.read]":{"max-requests":5000,"window":"PT1M"},"[catalog.search]":{"max-requests":2000,"window":"PT1M"}}}}}'
+export SPRING_APPLICATION_JSON='{"ana":{"rate-limit":{"limits":{"[reservation.submit]":{"max-requests":1000,"window":"PT10M"},"[reservation.lookup]":{"max-requests":200,"window":"PT10M"},"[account.write]":{"max-requests":500,"window":"PT10M"},"[admin.write]":{"max-requests":5000,"window":"PT1M"},"[upload.request]":{"max-requests":500,"window":"PT1M"},"[catalog.read]":{"max-requests":5000,"window":"PT1M"},"[catalog.search]":{"max-requests":2000,"window":"PT1M"},"[payment.receipt]":{"max-requests":100,"window":"PT10M"},"[payment.status]":{"max-requests":500,"window":"PT1M"}}}}}'
 export SERVER_PORT='${API_PORT}'
 export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:${PG_PORT}/ana' SPRING_DATASOURCE_USERNAME=postgres SPRING_DATASOURCE_PASSWORD='${PG_PASSWORD}'
 export SUPABASE_JWT_ISSUER='${SB_URL%/}/auth/v1'
 export ANA_CORS_ALLOWED_ORIGINS='http://127.0.0.1:${WEB_PORT}' ANA_TERMS_VERSION=verification-2026-11-17
 export ANA_IDENTITY_SYNC_WEBHOOK_SECRET='${WEBHOOK_SECRET}'
 export ANA_RESERVATION_EXPIRY_INTERVAL=PT2S ANA_MAIL_MODE=log ANA_MAIL_CAPTURE_DIR='${STATE}/mail' ANA_WEB_BASE_URL='http://127.0.0.1:${WEB_PORT}'
-export R2_ACCOUNT_ID=e2e R2_BUCKET_NAME=ana-e2e R2_ACCESS_KEY_ID=e2eminio R2_SECRET_ACCESS_KEY=e2eminio-secret R2_ENDPOINT='http://127.0.0.1:${MINIO_PORT}' R2_PUBLIC_BASE_URL='http://127.0.0.1:${MINIO_PORT}/ana-e2e'
+export R2_ACCOUNT_ID=e2e R2_BUCKET_NAME=ana-e2e R2_RECEIPTS_BUCKET_NAME=ana-e2e-receipts R2_ACCESS_KEY_ID=e2eminio R2_SECRET_ACCESS_KEY=e2eminio-secret R2_ENDPOINT='http://127.0.0.1:${MINIO_PORT}' R2_PUBLIC_BASE_URL='http://127.0.0.1:${MINIO_PORT}/ana-e2e'
 APIENV
 chmod 600 "${STATE}/api.env"
 export E2E_STATE_DIR="${STATE}" E2E_API_PORT="${API_PORT}"

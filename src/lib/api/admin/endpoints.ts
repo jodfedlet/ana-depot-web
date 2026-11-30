@@ -1,3 +1,4 @@
+import type { StaffRole } from "@/lib/auth/authorization";
 import { adminApi as api } from "./client";
 import { refreshesStorefront } from "./storefront-refresh";
 import type {
@@ -30,8 +31,8 @@ export const setStaffActive = (userId: string, active: boolean, o?: W) => api.pu
 export const recoveryCodesStatus = (o?: Opts) => api.get<RecoveryCodesStatusDto>("/me/recovery-codes", undefined, o);
 export const generateRecoveryCodes = (o?: W) => api.post<RecoveryCodesIssuedDto>("/me/recovery-codes", {}, o);
 export const listInvitations = (o?: Opts) => api.get<StaffInvitationDto[]>("/staff/invitations", undefined, o);
-export const createInvitation = (note: string, role: "OWNER" | "MANAGER" | "STAFF", o?: W) => api.post<IssuedInvitationDto>("/staff/invitations", { note, role }, o);
-export const setStaffRole = (userId: string, role: "OWNER" | "MANAGER" | "STAFF", o?: W) => api.put<StaffMemberDto>(`/staff/${userId}/role`, { role }, o);
+export const createInvitation = (note: string, role: StaffRole, o?: W) => api.post<IssuedInvitationDto>("/staff/invitations", { note, role }, o);
+export const setStaffRole = (userId: string, role: StaffRole, o?: W) => api.put<StaffMemberDto>(`/staff/${userId}/role`, { role }, o);
 export const revokeInvitation = (id: string, o?: W) => api.delete(`/staff/invitations/${id}`, o);
 
 // ---- categories ----
@@ -80,6 +81,7 @@ export const listReservations = (q: Q, o?: Opts) => api.get<PageDto<AdminReserva
 export const getReservation = (id: string, o?: Opts) => api.get<AdminReservation>(`/reservations/${id}`, undefined, o);
 export const acceptReservation = (id: string, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/accept`, undefined, o));
 export const rejectReservation = (id: string, reason: string, note: string | undefined, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/reject`, { reason, note }, o));
+export const prepareReservation = (id: string, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/start-preparing`, undefined, o));
 export const readyReservation = (id: string, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/ready`, {}, o));
 export const collectReservation = (id: string, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/collect`, undefined, o));
 export const cancelReservation = (id: string, reason: string, o?: W) => refreshesStorefront(api.post<AdminReservation>(`/reservations/${id}/cancel`, { reason }, o));

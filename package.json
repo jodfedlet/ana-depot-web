@@ -36,6 +36,7 @@
     "e2e:notifications": "node e2e/admin/notifications.mjs",
     "e2e:a11y": "node e2e/a11y/run.mjs",
     "e2e:payment-messaging": "node e2e/storefront/payment-messaging.mjs",
+    "e2e:manual-payments": "node e2e/storefront/manual-payments.mjs",
     "e2e:stripe": "node e2e/storefront/stripe.mjs",
     "e2e:stripe-real": "node e2e/storefront/stripe-real.mjs",
     "e2e:pwa": "node e2e/pwa/run.mjs",

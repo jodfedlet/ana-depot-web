@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminCategory, AdminProduct } from "../api/admin/dto";
-import { axesOf, emptyProductForm, emptyVariant, formToRequest, looksLikeAmount, missingCombinations, productAttributesOf, productToForm } from "./product-form";
+import { axesOf, emptyProductForm, emptyVariant, formToRequest, looksLikeAmount, missingCombinations, productAttributesOf, productToForm, publishGaps } from "./product-form";
 
 const category: AdminCategory = {
   id: "c1", slug: "vetements", name: { fr: "V", ht: "V" }, description: {}, imageUrl: null, active: true, displayOrder: 1, version: 1, createdAt: "", updatedAt: "", productCount: 0, activeProductCount: 0,
@@ -60,6 +60,18 @@ describe("product form <-> API request (MOCKED shapes)", () => {
     expect(f.sku).toBe("");
     expect(() => missingCombinations(axesOf(category), f.variants, f.sku)).not.toThrow();
     expect(formToRequest(f).sku).toBeUndefined();
+  });
+  it("names every gap that blocks publishing", () => {
+    const required = { ...category, attributes: category.attributes.map((a) => a.key === "material" ? { ...a, required: true } : a) };
+    const draft = emptyProductForm("c1");
+    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["nameFr", "nameHt", "price", "attribute"]);
+    draft.nameFr = "Tapis";
+    draft.nameHt = "Tapi";
+    draft.prices.HTG.retail = "500.00";
+    draft.attributes.mat = { optionId: "cotton", text: "", number: "" };
+    expect(publishGaps(draft, required)).toEqual([]);
+    draft.variants = [{ ...emptyVariant(), sku: "", active: false }];
+    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["variant"]);
   });
   it("the attribute section asks for everything except the axes that currently define variants", () => {
     expect(productAttributesOf(category, []).map((a) => a.key)).toEqual(["size", "material"]);

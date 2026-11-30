@@ -53,15 +53,15 @@ describe("home positioning: Ana Dépôt is a general-merchandise store, not a sp
     expect(copy(fr)).not.toMatch(MARKETPLACE.fr);
     expect(copy(ht)).not.toMatch(MARKETPLACE.ht);
   });
-  it("states reservation, store confirmation and pickup, and explains quantity pricing with the products", () => {
-    expect(fr.home.hero.title).toMatch(/r[ée]servez en ligne/i);
-    expect(fr.home.hero.description).toMatch(/r[ée]servation/i);
+  it("states ordering, store confirmation and pickup, and explains quantity pricing with the products", () => {
+    expect(fr.home.hero.title).toMatch(/commandez en ligne/i);
+    expect(fr.home.hero.description).toMatch(/commande/i);
     expect(fr.home.hero.description).toMatch(/confirme/i);
     expect(fr.home.hero.description).toMatch(/payez/i);
     expect(fr.home.hero.description).toMatch(/retir/i);
     expect(fr.home.promo.title).toMatch(/unit[ée]|quantit[ée]/i);
-    expect(ht.home.hero.title).toMatch(/rez[èe]v/i);
-    expect(ht.home.hero.description).toMatch(/rez[èe]vasyon/i);
+    expect(ht.home.hero.title).toMatch(/k[òo]mand/i);
+    expect(ht.home.hero.description).toMatch(/k[òo]mand/i);
     expect(ht.home.hero.description).toMatch(/konfime/i);
     expect(ht.home.hero.description).toMatch(/peye/i);
     expect(ht.home.hero.description).toMatch(/pran/i);
@@ -89,7 +89,7 @@ describe("translator", () => {
     expect(tf("catalog.count", { count: 0 })).toBe("0 produit");
     expect(tf("catalog.count", { count: 5 })).toBe("5 produits");
     expect(th("catalog.count", { count: 5 })).toBe("5 pwodwi");
-    expect(tf("reserve.review.title")).toBe("Vérifiez votre réservation");
+    expect(tf("reserve.review.title")).toBe("Vérifiez votre commande");
     expect(th("status.ready_for_pickup")).toBe("Pare pou pran");
   });
 });
@@ -162,15 +162,15 @@ describe("payment messaging: Stripe card payment is part of the product, but is 
   }
 
   it("fr: the exact agreed wording is used where it was dictated", () => {
-    expect(frFlat["announcement.messageBoth"]).toBe("Réservez en ligne, payez par carte ou au magasin lors du retrait, selon les options disponibles.");
-    expect(frFlat["home.benefits.reserveTitle"]).toBe("Réservez en ligne");
-    expect(frFlat["home.benefits.reserveText"]).toBe("Choisissez vos produits et envoyez votre réservation en quelques clics.");
+    expect(frFlat["announcement.messageBoth"]).toBe("Commandez en ligne, payez par carte ou au magasin lors du retrait, selon les options disponibles.");
+    expect(frFlat["home.benefits.reserveTitle"]).toBe("Commandez en ligne");
+    expect(frFlat["home.benefits.reserveText"]).toBe("Choisissez vos produits et envoyez votre commande en quelques clics.");
     expect(frFlat["home.benefits.payTitleBoth"]).toBe("Payez comme vous le souhaitez");
     expect(frFlat["home.benefits.payTextBoth"]).toBe("Payez en ligne par carte ou au magasin lors du retrait, selon les options proposées.");
     expect(frFlat["home.benefits.wholesaleTitle"]).toBe("Prix dégressifs");
     expect(frFlat["home.benefits.wholesaleText"]).toBe("Profitez de prix avantageux selon les quantités pour les produits concernés.");
-    expect(frFlat["home.benefits.trackTitle"]).toBe("Suivez votre réservation");
-    expect(frFlat["home.benefits.trackText"]).toBe("Consultez le statut de votre réservation à tout moment.");
+    expect(frFlat["home.benefits.trackTitle"]).toBe("Suivez votre commande");
+    expect(frFlat["home.benefits.trackText"]).toBe("Consultez le statut de votre commande à tout moment.");
   });
 
   it("the three phrases reported as misleading no longer exist anywhere in the customer catalogs (fr and ht)", () => {

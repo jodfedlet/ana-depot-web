@@ -30,18 +30,21 @@ export function CatalogView({ query, mode, basePath, initial }: { query: Catalog
   const { categories } = cats;
   const category = query.category ? categories.find((c) => c.slug === query.category) : undefined;
 
-  if (cats.error && !cats.categories.length) return <div className="container-page py-16"><ApiErrorState error={cats.error} onRetry={() => { cats.reload(); if (page.error) page.reload(); }} /></div>;   // one click retries EVERYTHING that failed (an outage fails both requests)
+  const searching = mode === "search";
+  const pendingTitle = searching ? (query.q ? t("catalog.resultsFor", { q: query.q }) : t("catalog.search")) : (category?.name ?? t("catalog.allProducts"));
+  if (cats.error && !cats.categories.length) return <div className="container-page py-16"><h1 className="text-h1 mb-6">{pendingTitle}</h1><ApiErrorState error={cats.error} onRetry={() => { cats.reload(); if (page.error) page.reload(); }} /></div>;   // one click retries EVERYTHING that failed (an outage fails both requests)
   if (page.categoryMissing) {
     return (
       <div className="container-page py-16">
+        <h1 className="sr-only">{t("errorPage.notFoundTitle")}</h1>
         <EmptyState icon={<Compass aria-hidden />} title={t("errorPage.notFoundTitle")} description={t("errorPage.notFoundText")}>
           <ButtonLink href="/products">{t("errorPage.browse")}</ButtonLink>
         </EmptyState>
       </div>
     );
   }
-  if (!page.result && page.error) return <div className="container-page py-16"><ApiErrorState error={page.error} onRetry={() => { page.reload(); if (cats.error) cats.reload(); }} /></div>;
-  if (!page.result) return <CatalogSkeleton />;
+  if (!page.result && page.error) return <div className="container-page py-16"><h1 className="text-h1 mb-6">{pendingTitle}</h1><ApiErrorState error={page.error} onRetry={() => { page.reload(); if (cats.error) cats.reload(); }} /></div>;
+  if (!page.result) return <CatalogSkeleton title={pendingTitle} />;
   const { result } = page;
 
   const currency = query.currency ?? market.defaultProductCurrency; // minor digits only (both launch currencies use 2)
@@ -55,8 +58,7 @@ export function CatalogView({ query, mode, basePath, initial }: { query: Catalog
     priceMajor: { min: major(query.minPrice), max: major(query.maxPrice) },
   };
 
-  const searching = mode === "search";
-  const title = searching ? (query.q ? t("catalog.resultsFor", { q: query.q }) : t("catalog.search")) : (category?.name ?? t("catalog.allProducts"));
+  const title = pendingTitle;
   const home = { label: t("catalog.home"), href: "/" };
   const crumbs: Crumb[] = searching ? [home, { label: t("catalog.search") }] : category ? [home, { label: t("catalog.shop"), href: "/products" }, { label: category.name }] : [home, { label: t("catalog.shop") }];
   const filters = activeFilterCount(query);
