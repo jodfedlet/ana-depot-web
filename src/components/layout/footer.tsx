@@ -21,7 +21,7 @@ export function Footer() {
   const nav = useNavItems();
   const { status } = useSession();
   const signedIn = status === "signed_in";
-  const { view, loading } = usePickupView();
+  const { view, loading, error: pickupError } = usePickupView();
   const loc = view?.location?.addressLine ? view.location : null;
   return (
     <footer className="mt-20 bg-brand-900 text-brand-100 sm:mt-28">
@@ -72,7 +72,7 @@ export function Footer() {
           ) : loading ? (
             <p className="text-label font-normal text-brand-100/70" role="status">{t("common.loading")}</p>
           ) : (
-            <p className="text-label font-normal text-brand-100/90">{view?.status === "disabled" ? t("home.pickup.reservationsPaused") : t("home.pickup.addressMissing")}</p>
+            <p className="text-label font-normal text-brand-100/90">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.reservationsPaused") : t("home.pickup.addressMissing")}</p>
           )}
         </div>
       </div>

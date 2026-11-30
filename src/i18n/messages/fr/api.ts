@@ -2,7 +2,7 @@
 export const api = {
   apiErrors: {
     api_not_configured: "La boutique n'est pas encore reliée à son serveur. Réessayez plus tard.",
-    network_error: "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez.",
+    network_error: "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez. Si le problème continue, le service du magasin est peut-être momentanément indisponible.",
     timeout: "Le serveur met trop de temps à répondre. Réessayez dans un instant.",
     invalid_response: "Réponse inattendue du serveur. Réessayez dans un instant.",
     session_expired: "Votre session a expiré. Reconnectez-vous pour continuer.",

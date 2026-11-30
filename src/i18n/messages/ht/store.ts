@@ -141,6 +141,7 @@ export const store: typeof frStore = {
       text: "Men kote ak lè pou w vin pran pwodwi yo.",
       pending: "Adrès ak lè magazen an ap pibliye byento.",
       addressMissing: "Adrès retrè a poko antre.",
+      unavailable: "Enfòmasyon sou retrè a pa disponib pou kounye a.",
       hoursDefault: "Orè sa yo se yon pwopozisyon. Magazen an ka chanje yo.",
       hoursTitle: "Orè",
       reservationsPaused: "Kòmand yo sispann pou kounye a.",

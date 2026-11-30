@@ -148,7 +148,10 @@ export function PickupSection() {
           ) : pickup.loading ? (
             <div className="flex h-full items-center" role="status" aria-label={t("common.loading")}><Skeleton className="h-24 w-full bg-white/10" /></div>
           ) : pickup.error != null ? (
-            <ApiErrorState error={pickup.error} onRetry={pickup.reload} />
+            <div role="status" className="flex h-full flex-col justify-center gap-3 text-brand-100">
+              <p className="text-label flex items-start gap-3 font-normal"><Store aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-200" />{t("home.pickup.unavailable")}</p>
+              <button type="button" onClick={pickup.reload} className="text-label min-h-11 self-start font-semibold text-white underline underline-offset-4">{t("dataState.retry")}</button>
+            </div>
           ) : (
             <div className="flex h-full items-center gap-3 text-brand-100">
               <Store aria-hidden className="size-6 shrink-0 text-brand-200" />

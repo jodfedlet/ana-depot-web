@@ -4,7 +4,7 @@ import type { api as frApi } from "../fr/api";
 export const api: typeof frApi = {
   apiErrors: {
     api_not_configured: "Boutik la poko konekte ak sèvè li. Tanpri eseye pita.",
-    network_error: "Nou pa ka konekte. Verifye koneksyon entènèt ou, apre sa eseye ankò.",
+    network_error: "Nou pa ka konekte. Verifye koneksyon entènèt ou, apre sa eseye ankò. Si pwoblèm nan kontinye, sèvis magazen an ka pa disponib pou kèk tan.",
     timeout: "Sèvè a pran twòp tan pou reponn. Eseye ankò talè konsa.",
     invalid_response: "Sèvè a bay yon repons nou pa tann. Eseye ankò talè konsa.",
     session_expired: "Sesyon ou an fini. Konekte ankò pou kontinye.",

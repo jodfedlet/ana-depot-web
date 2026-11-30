@@ -139,6 +139,7 @@ export const store = {
       text: "Voici le lieu et les horaires pour retirer vos produits.",
       pending: "L'adresse et les horaires du magasin seront publiés prochainement.",
       addressMissing: "L'adresse de retrait n'est pas encore renseignée.",
+      unavailable: "Les informations de retrait ne sont pas disponibles pour le moment.",
       hoursDefault: "Horaires proposés par défaut. Le magasin peut les modifier.",
       hoursTitle: "Horaires",
       reservationsPaused: "Les commandes sont temporairement suspendues.",
