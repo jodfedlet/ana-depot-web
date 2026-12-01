@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE, isLocale, locales, negotiateLocale } from "./i18n/config";
 import { refreshAuthSession } from "./lib/auth/proxy-session";
 import { buildCsp, embedFrameAncestors } from "./lib/security/csp";
+import { CORRELATION_HEADER, correlationIdFrom } from "./lib/observability/correlation";
 
 /**
  * Jobs (none of them authorization):
@@ -15,7 +16,11 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasLocale = locales.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
   if (hasLocale) {
+    // One id per page request, handed to Server Components (their calls to the API carry it) and echoed to the browser, so a failing page can be traced to its API log lines.
+    const correlationId = correlationIdFrom(request.headers.get(CORRELATION_HEADER));
+    request.headers.set(CORRELATION_HEADER, correlationId);
     const response = await refreshAuthSession(request);
+    response.headers.set(CORRELATION_HEADER, correlationId);
     if (/^\/(fr|ht)\/embed(\/|$)/.test(pathname)) applyEmbedFraming(response);
     else response.headers.set("X-Frame-Options", "DENY");
     return response;

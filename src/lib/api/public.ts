@@ -1,6 +1,7 @@
 import { type CatalogQuery, type SortKey } from "../catalog-types";
 import { currencyDigits } from "../money";
 import { anonymousApiClient } from "./client";
+import { apiNotConfigured } from "./base-url";
 import type { CategoryDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
 import { ApiError, newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
@@ -16,7 +17,7 @@ export { ApiError, newIdempotencyKey };
 
 type Opts = { signal?: AbortSignal };
 
-const notConfigured = () => new ApiError({ status: 0, code: "api_not_configured" });
+const notConfigured = apiNotConfigured;
 function publicClient() {
   const c = anonymousApiClient();
   if (!c) throw notConfigured();

@@ -30,6 +30,7 @@ Design: `docs/design-system.md` (read before changing UI). Business decisions st
     optional server-only `API_BASE_URL`. The service-role key is never used by this app.
   - Privacy: never show whether an address has an account (sign-up/sign-in/recovery/resend are uniform; `user_already_exists` counts as success). Callback redirects are RELATIVE.
   - Checks: `npm test` (mocked/unit), `npm run e2e:stub` (fake Supabase), `npm run e2e:unavailable` (config missing), `npm run e2e:real` (local Supabase + real API; see `docs/authentication.md` and `../ana-depot-api/docs/local-supabase.md`).
+  - **Observability (`docs/observability.md`):** every API call goes through `http.ts` (logs `api.*` events via `lib/observability/logger.ts`, sends `X-Correlation-Id`, labels dev requests `?_op=`); never `fetch` the API elsewhere without logging (server gate: `fetchMe`), never log tokens/bodies/query values/identifiers, never swallow an error silently. Error screens show Code + Référence (`ApiErrorState`). Private routes prefetch on intent only (`i18n/link.tsx`); identical concurrent staff GETs are coalesced (`lib/api/coalesce.ts`, no cache). `devIndicators` stays `false`.
   - `src/lib/api/http.ts` is the typed client for the real API. Admin pages never keep business data in the browser (no demo store, no localStorage records).
 
 ## Reservation and admin domain (the part that must stay correct)

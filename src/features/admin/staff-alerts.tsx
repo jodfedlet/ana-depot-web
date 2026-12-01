@@ -21,7 +21,7 @@ export function useStaffAlerts() {
   useEffect(() => {
     const bump = () => setTick((n) => n + 1);
     window.addEventListener(EVENT, bump);
-    const id = window.setInterval(bump, POLL_MS);
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") bump(); }, POLL_MS); // a hidden tab does not poll; it refreshes when it becomes visible (below)
     const visible = () => { if (document.visibilityState === "visible") bump(); };
     document.addEventListener("visibilitychange", visible);
     return () => { window.removeEventListener(EVENT, bump); window.clearInterval(id); document.removeEventListener("visibilitychange", visible); };

@@ -22,13 +22,16 @@ export function useAdminSignals(permissions: readonly string[]): AdminSignals {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick((n) => n + 1);
+    // A hidden tab does not poll (nobody sees the badge); it refreshes once when the person comes back.
+    const poll = () => { if (document.visibilityState === "visible") bump(); };
     window.addEventListener(EVENT, bump);
-    const id = window.setInterval(bump, POLL_MS);
-    return () => { window.removeEventListener(EVENT, bump); window.clearInterval(id); };
+    document.addEventListener("visibilitychange", poll);
+    const id = window.setInterval(poll, POLL_MS);
+    return () => { window.removeEventListener(EVENT, bump); document.removeEventListener("visibilitychange", poll); window.clearInterval(id); };
   }, []);
   const res = useAdminResource(`signals:${tick}`, async (signal) => {
     // counter staff have no reporting rights (D14): the pending counter then comes from the reservation list itself and the stock badge stays unknown
-    const [overview, pending] = await Promise.all([canReports ? reportOverview({}, { signal }) : Promise.resolve(null), listReservations({ status: "PENDING_REVIEW", size: 4, sort: "OLDEST" }, { signal })]);
+    const [overview, pending] = await Promise.all([canReports ? reportOverview({}, { signal }) : Promise.resolve(null), listReservations({ status: "PENDING_REVIEW", size: 5, sort: "OLDEST" }, { signal })]);
     return { overview, pending };
   });
   const data = res.data;

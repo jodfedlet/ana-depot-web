@@ -36,6 +36,8 @@ const pwaVersion = process.env.PWA_VERSION || Date.now().toString(36);
 
 const nextConfig: NextConfig = {
   env: { PWA_VERSION: pwaVersion },
+  // The floating "N" route indicator of `next dev` is not part of Ana Dépôt's interface. Real compile/runtime errors still raise the error overlay (and the terminal), which is a separate feature.
+  devIndicators: false,
   async headers() {
     return securityHeaders();
   },

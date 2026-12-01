@@ -1,6 +1,7 @@
 import { anonymousApiClient } from "./client";
+import { apiNotConfigured } from "./base-url";
 import { decimalToMinor } from "./decimal";
-import { ApiError, newIdempotencyKey } from "./http";
+import { newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
 import { normalizeReference } from "../reservations/access-store";
 import type { PayerAccess } from "./online-payments";
@@ -52,7 +53,7 @@ type Opts = { signal?: AbortSignal };
 const clientFor = async (access: PayerAccess) => {
   if (access.kind === "owner") return signedInClient();
   const c = anonymousApiClient();
-  if (!c) throw new ApiError({ status: 0, code: "api_not_configured" });
+  if (!c) throw apiNotConfigured();
   return c;
 };
 const phoneBody = (access: PayerAccess) => (access.kind === "guest" ? { phone: access.phone } : {});

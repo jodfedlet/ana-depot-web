@@ -1,6 +1,6 @@
 import { anonymousApiClient } from "./client";
+import { apiNotConfigured } from "./base-url";
 import { decimalToMinor } from "./decimal";
-import { ApiError } from "./http";
 import { signedInClient } from "./session-client";
 import { normalizeReference } from "../reservations/access-store";
 import type { AttemptStatus } from "../payments/online";
@@ -38,7 +38,7 @@ export type PayerAccess = { kind: "guest"; phone: string } | { kind: "owner" };
 const clientFor = async (access: PayerAccess) => {
   if (access.kind === "owner") return signedInClient();
   const c = anonymousApiClient(); // no token on purpose: a present-but-expired bearer would turn a guest call into a 401
-  if (!c) throw new ApiError({ status: 0, code: "api_not_configured" });
+  if (!c) throw apiNotConfigured();
   return c;
 };
 const bodyFor = (access: PayerAccess, rest: Record<string, unknown>) => (access.kind === "guest" ? { phone: access.phone, ...rest } : rest);
@@ -46,7 +46,7 @@ const path = (reference: string, tail: string) => `/api/v1/reservations/${encode
 
 export const getPaymentOptions = async (o: Opts = {}): Promise<PaymentOptionsDto> => {
   const c = anonymousApiClient();
-  if (!c) throw new ApiError({ status: 0, code: "api_not_configured" });
+  if (!c) throw apiNotConfigured();
   return c.get<PaymentOptionsDto>("/api/v1/store/payment-options", undefined, o);
 };
 

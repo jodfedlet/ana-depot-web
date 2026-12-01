@@ -1,3 +1,4 @@
+import { createCoalescer, requestKey } from "../coalesce";
 import { signedInClient } from "../session-client";
 import { isAccessRefusal, recheckAccess } from "./access-recheck";
 
@@ -18,8 +19,11 @@ async function guarded<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Identical GETs issued at the same moment (the shell's counters and the page's own data, a remount) are ONE request; nothing is cached after it settles (lib/api/coalesce.ts). */
+const reads = createCoalescer();
+
 export const adminApi = {
-  get: async <T>(path: string, query?: Query, o?: Opts) => guarded(async () => (await signedInClient()).get<T>(`/api/v1/admin${path}`, query, { signal: o?.signal })),
+  get: async <T>(path: string, query?: Query, o?: Opts) => guarded(() => reads.share<T>(requestKey(path, query), async (signal) => (await signedInClient()).get<T>(`/api/v1/admin${path}`, query, { signal }), o?.signal)),
   post: async <T>(path: string, body?: unknown, o?: Opts) => guarded(async () => (await signedInClient()).post<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
   put: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).put<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),
   patch: async <T>(path: string, body: unknown, o?: Opts) => guarded(async () => (await signedInClient()).patch<T>(`/api/v1/admin${path}`, body, { idempotencyKey: o?.idempotencyKey, signal: o?.signal })),

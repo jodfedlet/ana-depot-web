@@ -153,5 +153,7 @@ export const api: typeof frApi = {
     errorTitle: "Nou pa ka chaje paj sa a",
     retry: "Eseye ankò",
     updating: "Ap mete ajou…",
+    detailsCode: "Kòd : {code}",
+    detailsRef: "Referans : {id}",
   },
 };

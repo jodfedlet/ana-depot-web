@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { resolveAdminAccess } from "./admin-access";
+import { type LogRecord, configureLogging } from "@/lib/observability/logger";
 import { canAccessAdmin, canSeeAdminEntry, hasPermission } from "./authorization";
 import { createAuthStore } from "./auth-store";
 import { readSupabaseConfig, validateSupabaseConfig } from "./config";
@@ -111,7 +112,7 @@ describe("parseMe / fetchMe (mocked fetch)", () => {
     expect(parseMe(null)).toBeNull();
     expect(parseMe({ ...me, customerProfileId: 7 })).toBeNull();
   });
-  const res = (status: number, body?: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+  const res = (status: number, body?: unknown) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => body }) as Response;
   it("sends the bearer token and maps outcomes: ok / 401 / everything else = unreachable", async () => {
     const fetchImpl = vi.fn(async () => res(200, me));
     expect(await fetchMe({ apiBaseUrl: "http://api/", accessToken: "tok", fetchImpl: fetchImpl as unknown as typeof fetch })).toEqual({ kind: "ok", me });
@@ -123,6 +124,25 @@ describe("parseMe / fetchMe (mocked fetch)", () => {
     expect(await fetchMe({ apiBaseUrl: "http://api", accessToken: "t", fetchImpl: (async () => { throw new Error("down"); }) as unknown as typeof fetch })).toEqual({ kind: "unreachable" });
     expect(await fetchMe({ apiBaseUrl: "http://api", accessToken: "t", fetchImpl: (async () => res(200, { staff: true })) as unknown as typeof fetch })).toEqual({ kind: "unreachable" });
     expect(await fetchMe({ apiBaseUrl: undefined, accessToken: "t" })).toEqual({ kind: "unreachable" });
+  });
+  it("sends the page's correlation id to the API and logs WHY the API was unreachable (no token, no body)", async () => {
+    const records: LogRecord[] = [];
+    const restore = configureLogging({ debug: true, sink: (r) => records.push(r) });
+    try {
+      const fetchImpl = vi.fn(async () => ({ ok: false, status: 502, headers: new Headers({ "x-correlation-id": "srv-id-12345" }), json: async () => ({}) }) as unknown as Response);
+      expect(await fetchMe({ apiBaseUrl: "http://api:8080", accessToken: "secret-token-value", correlationId: "page-corr-1234", fetchImpl: fetchImpl as unknown as typeof fetch })).toEqual({ kind: "unreachable" });
+      const init = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init[1].headers as Record<string, string>)["X-Correlation-Id"]).toBe("page-corr-1234");
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({ level: "error", event: "server.api.me_unreachable", fields: { status: 502, code: "http_502", cid: "srv-id-12345", path: "/api/v1/me", origin: "http://api:8080" } });
+      expect(JSON.stringify(records)).not.toContain("secret-token-value");
+      records.length = 0;
+      await fetchMe({ apiBaseUrl: "http://api", accessToken: "t", fetchImpl: (async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch });
+      expect(records[0]).toMatchObject({ event: "server.api.me_unreachable", fields: { code: "network_error" } });
+      records.length = 0;
+      await fetchMe({ apiBaseUrl: undefined, accessToken: "t" });
+      expect(records[0]).toMatchObject({ level: "error", fields: { code: "api_not_configured" } });
+    } finally { restore(); }
   });
 });
 
@@ -151,6 +171,13 @@ describe("resolveAdminAccess (default deny, mocked dependencies)", () => {
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me }) })).state).toBe("forbidden");
     // staff:true always wins, and an inconsistent answer (staff and mfaRequired together) is treated as plain staff by the API contract
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me: { ...me, staff: true, mfaRequired: false } }) })).state).toBe("allowed");
+  });
+  it("a staff member whose BUILD has no public API address gets an explanation, not an administration whose every screen fails", async () => {
+    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false })).state).toBe("browser_api_missing");
+    expect((await resolveAdminAccess({ ...base, browserApiConfigured: true })).state).toBe("allowed");
+    // it never helps anyone else: a customer is still plainly forbidden, a signed-out visitor still goes to sign in
+    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false, fetchMe: async () => ({ kind: "ok" as const, me }) })).state).toBe("forbidden");
+    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false, getVerifiedUser: async () => null })).state).toBe("unauthenticated");
   });
   it("does not even ask the backend when there is no verified user", async () => {
     const fetchMe_ = vi.fn();

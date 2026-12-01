@@ -1,5 +1,6 @@
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { browserApiClient } from "./client";
+import { apiNotConfigured } from "./base-url";
 import { ApiError } from "./http";
 
 /**
@@ -9,7 +10,7 @@ import { ApiError } from "./http";
  */
 export async function signedInClient() {
   const client = browserApiClient();
-  if (!client) throw new ApiError({ status: 0, code: "api_not_configured" });
+  if (!client) throw apiNotConfigured();
   const { data } = (await getBrowserClient()?.auth.getSession()) ?? { data: { session: null } };
   if (!data.session?.access_token) throw new ApiError({ status: 401, code: "session_expired" });
   return client;

@@ -134,12 +134,15 @@ describe("unreachable API diagnostic", () => {
       const api = createApiClient({ baseUrl: "http://api.test", getAccessToken: async () => "secret-token", fetchImpl: fetchImpl as unknown as typeof fetch, retries: 0 });
       expect((await fail(api.get("/api/v1/store/pickup"))).problem.code).toBe("network_error");
       await fail(api.get("/api/v1/categories"));
-      expect(warn).toHaveBeenCalledTimes(1);
-      const message = String(warn.mock.calls[0][0]);
+      // the CORS hint is printed ONCE; each failed call also writes its own structured `api.request.network_error` line (lib/observability/logger.ts)
+      const hints = warn.mock.calls.filter((c) => String(c[0]).startsWith("[ana-depot]"));
+      expect(hints).toHaveLength(1);
+      expect(warn.mock.calls.filter((c) => String(c[0]).includes("api.request.network_error"))).toHaveLength(2);
+      const message = String(hints[0][0]);
       expect(message).toContain("http://api.test");
       expect(message).toContain("http://web.test");
       expect(message).toContain("ANA_CORS_ALLOWED_ORIGINS");
-      expect(message).not.toContain("secret-token");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-token");
     } finally {
       vi.unstubAllGlobals();
       warn.mockRestore();

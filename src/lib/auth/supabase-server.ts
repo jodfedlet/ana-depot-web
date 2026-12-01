@@ -1,13 +1,14 @@
 import "server-only";
-import { serverApiBaseUrl } from "@/lib/api/base-url";
+import { browserApiBaseUrl, serverApiBaseUrl } from "@/lib/api/base-url";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { type AdminAccess, resolveAdminAccess } from "./admin-access";
 import { authCookieOptions } from "./cookie-options";
 import { getSupabaseConfig } from "./config";
 import { fetchMe } from "./me";
+import { CORRELATION_HEADER } from "@/lib/observability/correlation";
 
 /** Server-side Supabase client bound to the request's cookies (Server Components, Route Handlers). */
 export async function createServerSupabase() {
@@ -55,6 +56,7 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
     getVerifiedUser,
     hadSession: () => store.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token")),
     getAccessToken: async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null),
-    fetchMe: (accessToken) => fetchMe({ apiBaseUrl: serverApiBaseUrl(), accessToken }),
+    fetchMe: async (accessToken) => fetchMe({ apiBaseUrl: serverApiBaseUrl(), accessToken, correlationId: (await headers()).get(CORRELATION_HEADER) ?? undefined }),
+    browserApiConfigured: Boolean(browserApiBaseUrl()),
   });
 });

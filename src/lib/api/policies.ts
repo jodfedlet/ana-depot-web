@@ -1,5 +1,5 @@
 import { anonymousApiClient } from "./client";
-import { ApiError } from "./http";
+import { apiNotConfigured } from "./base-url";
 
 /**
  * What the store requires of an order, as the BACKEND states it right now (`GET /api/v1/store/policies`). The terms version and link come from here at run time, never from a
@@ -15,6 +15,6 @@ export interface StorePoliciesDto {
 
 export async function getStorePolicies(o: { signal?: AbortSignal } = {}): Promise<StorePoliciesDto> {
   const c = anonymousApiClient();
-  if (!c) throw new ApiError({ status: 0, code: "api_not_configured" });
+  if (!c) throw apiNotConfigured();
   return c.get<StorePoliciesDto>("/api/v1/store/policies", undefined, o);
 }

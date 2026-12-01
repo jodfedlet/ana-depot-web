@@ -151,5 +151,7 @@ export const api = {
     errorTitle: "Impossible de charger cette page",
     retry: "Réessayer",
     updating: "Mise à jour…",
+    detailsCode: "Code : {code}",
+    detailsRef: "Référence : {id}",
   },
 };

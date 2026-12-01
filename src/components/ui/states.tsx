@@ -29,7 +29,8 @@ export function EmptyState({
   );
 }
 
-export function ErrorState({ title, message, onRetry, className }: { title?: string; message?: string; onRetry?: () => void; className?: string }) {
+/** `details` = short diagnostic facts (error code, reference): small, selectable, never the backend's raw text. */
+export function ErrorState({ title, message, onRetry, className, details }: { title?: string; message?: string; onRetry?: () => void; className?: string; details?: string[] }) {
   const t = useT();
   return (
     <div role="alert" className={cn("mx-auto flex max-w-lg flex-col items-center rounded-panel border border-line bg-surface px-6 py-12 text-center shadow-card sm:py-14", className)}>
@@ -38,6 +39,9 @@ export function ErrorState({ title, message, onRetry, className }: { title?: str
       </div>
       <h2 className="text-h2">{title ?? t("errorPage.title")}</h2>
       <p className="text-body mt-2 text-ink-soft">{message ?? t("errorPage.text")}</p>
+      {details && details.length > 0 && (
+        <p data-testid="error-details" className="text-caption mt-3 select-all text-ink-muted" translate="no">{details.join(" · ")}</p>
+      )}
       {onRetry && (
         <Button className="mt-6" onClick={onRetry}>
           {t("common.tryAgain")}

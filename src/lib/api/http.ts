@@ -8,6 +8,8 @@
  *  - `Idempotency-Key` on writes that may be retried (reservation submit, payments, stock adjustments).
  *  - `X-Correlation-Id` on every request so a user action can be traced through frontend, API logs and audit events.
  */
+import { isDevelopmentBuild, logger, operationOf, routeOf } from "@/lib/observability/logger";
+
 export interface ApiProblem {
   status: number;
   /** Stable code from the API (e.g. `insufficient_stock`, `currency_mismatch`); client-side failures use `network_error` / `timeout` / `invalid_response`. */
@@ -19,6 +21,11 @@ export interface ApiProblem {
   correlationId?: string;
   /** Seconds to wait before retrying (429/503), from `Retry-After`. */
   retryAfterSeconds?: number;
+  /** Diagnostics filled by the client (never shown as the message, never sent anywhere): which call failed and how long it took. The path has identifiers replaced by `:id`. */
+  method?: string;
+  path?: string;
+  durationMs?: number;
+  attempts?: number;
 }
 
 export class ApiError extends Error {
@@ -65,6 +72,10 @@ function warnUnreachable(url: URL | string): void {
 
 const retryableForGet = (p: ApiProblem) => p.code === "network_error" || p.code === "timeout" || p.status === 502 || p.status === 503 || p.status === 504;
 
+/** A call slower than this is logged as a warning even when it succeeded (a slow endpoint is a bug report waiting to happen). */
+export const SLOW_REQUEST_MS = 3_000;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
 export const newIdempotencyKey = (): string => crypto.randomUUID();
 
 /** A list value is sent as a repeated parameter (`attr=a:b&attr=c:d`). */
@@ -83,18 +94,27 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     const correlationId = newId();
     for (let attempt = 1; ; attempt++) {
       try {
-        return await attemptOnce<T>(method, path, body, opts, correlationId);
+        return await attemptOnce<T>(method, path, body, opts, correlationId, attempt);
       } catch (e) {
         const p = e instanceof ApiError ? e.problem : null;
-        if (attempt >= maxAttempts || !p || !retryableForGet(p) || opts.signal?.aborted) throw e;
-        await sleep(backoffDelayMs(attempt, random));
+        if (attempt >= maxAttempts || !p || !retryableForGet(p) || opts.signal?.aborted) {
+          if (p) p.attempts = attempt;
+          throw e;
+        }
+        const delay = backoffDelayMs(attempt, random);
+        logger.warn("api", "api.request.retry", { method, path: routeOf(path), cid: correlationId, code: p.code, status: p.status, attempt, nextAttempt: attempt + 1, delayMs: delay });
+        await sleep(delay);
         if (opts.signal?.aborted) throw e;
       }
     }
   }
 
-  async function attemptOnce<T>(method: string, path: string, body: unknown, opts: CallOptions, correlationId: string): Promise<T> {
+  async function attemptOnce<T>(method: string, path: string, body: unknown, opts: CallOptions, correlationId: string, attempt: number): Promise<T> {
     const url = new URL(`${root}${path}`);
+    const route = routeOf(path);
+    // In `next dev` every browser request is labelled `?_op=admin.reports.overview`: Chrome's Network "Name" column shows the last path segment plus the query, so `overview` / `reservations`
+    // (which exist under several prefixes) stay distinguishable. The API ignores unknown parameters; production URLs are untouched.
+    if (typeof window !== "undefined" && isDevelopmentBuild() && !(opts.query && "_op" in opts.query)) url.searchParams.set("_op", operationOf(path));
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (Array.isArray(v)) v.forEach((x) => url.searchParams.append(k, x));
       else if (v !== undefined) url.searchParams.set(k, String(v));
@@ -107,27 +127,52 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
     const payload = opts.form ?? (body === undefined ? undefined : JSON.stringify(body));
 
+    const queryKeys = [...new Set(url.searchParams.keys())].filter((k) => k !== "_op");
+    const started = now();
+    const elapsed = () => Math.round(now() - started);
+    const base = { method, path: route, op: operationOf(path), cid: correlationId, attempt, queryKeys };
+    logger.debug("api", "api.request.start", base);
+
+    /** One failed attempt: log it in the class it belongs to, and keep the call's own diagnostics on the problem. */
+    const failed = (problem: ApiProblem, event: string, level: "info" | "warn" | "error", extra: Record<string, string | number | undefined> = {}) => {
+      const durationMs = elapsed();
+      logger[level]("api", event, { ...base, cid: problem.correlationId ?? correlationId, status: problem.status, code: problem.code, durationMs, ...extra });
+      return new ApiError({ ...problem, method, path: route, durationMs });
+    };
+
     let response: Response;
     try {
       response = await fetchImpl(url, { method, headers, body: payload, signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), cache: "no-store" });
     } catch (e) {
       const timedOut = e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
+      if (timedOut && opts.signal?.aborted) throw new ApiError({ status: 0, code: "timeout", correlationId, method, path: route, durationMs: elapsed() }); // the caller gave up: not a diagnostic event
       if (!timedOut) warnUnreachable(url);
-      throw new ApiError({ status: 0, code: timedOut ? "timeout" : "network_error", correlationId });
+      throw failed({ status: 0, code: timedOut ? "timeout" : "network_error", correlationId }, timedOut ? "api.request.timeout" : "api.request.network_error", "warn", { timeoutMs: timedOut ? timeoutMs : undefined, origin: new URL(url).origin });
     }
     const echoed = response.headers.get("x-correlation-id") ?? correlationId;
     if (response.ok) {
+      let result: T;
       if (opts.asBytes) {
-        return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" } as T;
+        result = { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" } as T;
+      } else if (response.status === 204) {
+        result = undefined as T;
+      } else {
+        try {
+          result = (await response.json()) as T;
+        } catch {
+          throw failed({ status: response.status, code: "invalid_response", correlationId: echoed }, "api.response.unexpected_format", "error", { contentType: response.headers.get("content-type") ?? undefined });
+        }
       }
-      if (response.status === 204) return undefined as T;
-      try {
-        return (await response.json()) as T;
-      } catch {
-        throw new ApiError({ status: response.status, code: "invalid_response", correlationId: echoed });
-      }
+      const durationMs = elapsed();
+      if (durationMs >= SLOW_REQUEST_MS) logger.warn("api", "api.request.slow", { ...base, cid: echoed, status: response.status, durationMs });
+      else logger.debug("api", "api.request.ok", { ...base, cid: echoed, status: response.status, durationMs });
+      return result;
     }
-    throw new ApiError(await parseProblem(response, echoed));
+    const problem = await parseProblem(response, echoed);
+    if (problem.status === 401) throw failed(problem, "api.auth.unauthenticated", "warn");
+    if (problem.status === 403) throw failed(problem, "api.auth.forbidden", "warn");
+    if (problem.status >= 500) throw failed(problem, "api.request.server_error", "error");
+    throw failed(problem, "api.request.rejected", problem.status === 429 ? "warn" : "info");
   }
 
   return {
