@@ -110,7 +110,7 @@ is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the l
 Registering an account never makes anyone staff. An authenticated customer opening `/admin` gets "access denied".
 
 ## Application context (after sign-in)
-Supabase proves identity. The API is the source of the profile, the preferences, the account status and what the interface may offer. After the session exists, the browser calls `GET /api/v1/me` with `Authorization: Bearer <access token>` (`src/lib/auth/app-context.ts`, one shared in-flight load per user, reused until the user changes, the answer is unusable, or it is older than five minutes). The answer is kept in that store. Protected account screens render nothing of their data until it has loaded: a suspended account sees the suspension notice and a sign-out (no `/me/profile` call), an expired token sees a sign-in link, an API failure sees a retry. A failed context request never shows the account as open.
+Supabase proves identity. The API is the source of the profile, the preferences, the account status and what the interface may offer. After the session exists, the browser calls same-origin `GET /api/v1/me` with `Authorization: Bearer <access token>` through the Next.js proxy (`src/lib/auth/app-context.ts`, one shared in-flight load per user, reused until the user changes, the answer is unusable, or it is older than five minutes). The answer is kept in that store. Protected account screens render nothing of their data until it has loaded: a suspended account sees the suspension notice and a sign-out (no `/me/profile` call), an expired token sees a sign-in link, an API failure sees a retry. A failed context request never shows the account as open.
 
 `capabilities` decides which actions to offer (`RESERVE`, `OWN_RESERVATIONS`, `EDIT_PROFILE`, `EDIT_PREFERENCES`, `ADMINISTRATION`, `COMPLETE_STAFF_MFA`). Hiding a link is not authorization: `/admin` and every `/api/v1/**` write are checked again on the server. The header shows `profile.displayName` and `profile.avatarUrl` from that answer (the avatar only when the API returned an `https` URL). Preferred currency is `PUT /api/v1/me/preferences` and only reorders which of the product's own prices is shown first; prices are never converted. A guest makes no `/me` request and keeps the existing default currency.
 
@@ -123,10 +123,9 @@ Copy `.env.example` to `.env.local`:
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Project URL (`https://<ref>.supabase.co`, or `http://127.0.0.1:54321` for the local CLI) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` **or** `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | The project's **public** key. Use whichever name your project uses; the publishable one wins if both are set |
-| `NEXT_PUBLIC_API_BASE_URL` | browser + server | Public base URL of the Spring Boot API (the typed client in `src/lib/api/client.ts` calls it from the browser) |
+| `API_BASE_URL` | server runtime | Single Spring Boot API origin used by the same-origin proxy and Server Components. It is not inlined into the browser bundle. |
 | `AUTH_SETTINGS_TTL_SECONDS` | server only (optional) | How long the server remembers which sign-in methods the Supabase project offers (default 60; `0` = ask on every request) |
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | build time (optional) | Allow-list and order of the OAuth providers shown (comma-separated, e.g. `google,apple,facebook`); empty = every provider Supabase reports as enabled. See "Which methods are offered" |
-| `API_BASE_URL` | server only (optional) | Server-side override (e.g. an internal address). Server Components call `GET /api/v1/me` with the user's bearer token at `API_BASE_URL`, falling back to `NEXT_PUBLIC_API_BASE_URL` |
 
 **`NEXT_PUBLIC_*` variables are inlined at BUILD time**: changing them requires a rebuild (`npm run build`), not just a restart.
 
@@ -158,7 +157,7 @@ Separate hosted projects for development and production, each with its own URL, 
 
 ### Local development with the Supabase CLI
 A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) lives in `../ana-depot-api/dev/supabase`; start/stop/reset and findings are in
-`../ana-depot-api/docs/local-supabase.md`. Put its API URL and publishable key in `.env.local` together with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080`.
+`../ana-depot-api/docs/local-supabase.md`. Put its Supabase URL and publishable key in `.env.local`; the checked-in `.env.example` supplies the local API default (`http://127.0.0.1:8080`) without a browser-side API URL.
 
 ## How sessions work
 - `@supabase/ssr` stores the session in **cookies** (chunked), not in `localStorage`; no password is ever stored by this app.

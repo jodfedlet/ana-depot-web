@@ -3,7 +3,7 @@ import type { api as frApi } from "../fr/api";
 /** Haitian Creole. NEEDS native-speaker review before launch (see docs/storefront-integration.md). */
 export const api: typeof frApi = {
   apiErrors: {
-    api_not_configured: "Boutik la poko konekte ak sèvè li. Tanpri eseye pita.",
+    api_not_configured: "Nou pa ka chaje pwodwi yo kounye a. Tanpri eseye ankò.",
     network_error: "Nou pa ka konekte. Verifye koneksyon entènèt ou, apre sa eseye ankò. Si pwoblèm nan kontinye, sèvis magazen an ka pa disponib pou kèk tan.",
     timeout: "Sèvè a pran twòp tan pou reponn. Eseye ankò talè konsa.",
     invalid_response: "Sèvè a bay yon repons nou pa tann. Eseye ankò talè konsa.",
@@ -153,7 +153,6 @@ export const api: typeof frApi = {
     errorTitle: "Nou pa ka chaje paj sa a",
     retry: "Eseye ankò",
     updating: "Ap mete ajou…",
-    detailsCode: "Kòd : {code}",
     detailsRef: "Referans : {id}",
   },
 };

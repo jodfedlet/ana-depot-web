@@ -1,7 +1,7 @@
 /** Messages for the live connection to the shop's server: failures, loading states, reservation terms. */
 export const api = {
   apiErrors: {
-    api_not_configured: "La boutique n'est pas encore reliée à son serveur. Réessayez plus tard.",
+    api_not_configured: "Impossible de charger les produits pour le moment. Veuillez réessayer.",
     network_error: "Connexion impossible. Vérifiez votre connexion Internet, puis réessayez. Si le problème continue, le service du magasin est peut-être momentanément indisponible.",
     timeout: "Le serveur met trop de temps à répondre. Réessayez dans un instant.",
     invalid_response: "Réponse inattendue du serveur. Réessayez dans un instant.",
@@ -151,7 +151,6 @@ export const api = {
     errorTitle: "Impossible de charger cette page",
     retry: "Réessayer",
     updating: "Mise à jour…",
-    detailsCode: "Code : {code}",
     detailsRef: "Référence : {id}",
   },
 };

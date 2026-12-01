@@ -9,8 +9,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 let fetchMock: ReturnType<typeof vi.fn>;
 const call = () => { const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit & { headers: Record<string, string> }]; return { url: new URL(String(url)), init }; };
 
-beforeEach(() => { process.env.NEXT_PUBLIC_API_BASE_URL = "http://api.test"; session.token = null; fetchMock = vi.fn(async () => json(200, { reference: "ANA-1", reservationStatus: "PENDING_REVIEW", payment: null })); vi.stubGlobal("fetch", fetchMock); });
-afterEach(() => { vi.unstubAllGlobals(); delete process.env.NEXT_PUBLIC_API_BASE_URL; });
+beforeEach(() => { vi.stubGlobal("window", { location: { origin: "http://shop.test" } }); session.token = null; fetchMock = vi.fn(async () => json(200, { reference: "ANA-1", reservationStatus: "PENDING_REVIEW", payment: null })); vi.stubGlobal("fetch", fetchMock); });
+afterEach(() => vi.unstubAllGlobals());
 
 const payment = {
   id: "p1", method: "MONCASH", status: "AWAITING_PAYMENT", amount: "25000.00", currency: "HTG", recipientPhone: "+50937123456",

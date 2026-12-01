@@ -54,7 +54,7 @@ What the two commands do:
 Every push to `main` therefore builds and deploys. Do not run `cf:deploy` from a laptop for production unless you mean it.
 
 ### Custom domain and `workers.dev`
-No domain is configured (none was supplied). After the first deployment add the domain under the Worker's Settings > Domains & Routes, then set the same origin in `NEXT_PUBLIC_SITE_URL`, in the API's `ANA_CORS_ALLOWED_ORIGINS` and in the Supabase redirect allow-list (below), and redeploy.
+No domain is configured (none was supplied). After the first deployment add the domain under the Worker's Settings > Domains & Routes, then set the same origin in `NEXT_PUBLIC_SITE_URL` and in the Supabase redirect allow-list (below), and redeploy.
 
 ### Development and production Workers (two configurations)
 
@@ -72,32 +72,34 @@ All four scripts pass `--config <file>` to the OpenNext CLI, which forwards it t
 
 ## 4. Environment variables
 
-`NEXT_PUBLIC_*` values are inlined into the browser **and** server bundle at **build time**, and `SECURITY_*` are read by `next.config.ts` at build time. They go in **Settings > Build > Variables and secrets** (build variables are not visible to the running Worker). Changing one needs a new build.
+`NEXT_PUBLIC_*` values and `PWA_VERSION` are inlined at **build time** and belong in **Settings > Build > Variables and secrets**. `SECURITY_*` and `EMBED_ALLOWED_ORIGINS` affect build-generated headers and must also be set as Worker runtime variables where runtime middleware uses them. Runtime variables are not automatically available during the build; changing a build variable requires a new build.
 
 | Name | Where | Required | Notes |
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Build | yes | project URL (public) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Build | yes | the PUBLIC key. The build refuses a secret/service-role key |
-| `NEXT_PUBLIC_API_BASE_URL` | Build | yes | public https URL of the Spring Boot API, no trailing slash. **The API must be reachable from the build** (section 7) |
 | `NEXT_PUBLIC_SITE_URL` | Build | yes | public https origin of the storefront (canonical URLs, sitemap, robots) |
-| `NEXT_PUBLIC_TERMS_VERSION` | Build | yes | must equal the API's `ANA_TERMS_VERSION` |
-| `NEXT_PUBLIC_TERMS_URL` | Build | no | e.g. `/info/terms` |
+| `NEXT_PUBLIC_ASSET_ORIGINS` | Build | yes for production images | public image origin(s) (R2/CDN); becomes CSP `img-src` and service-worker `connect-src` |
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build | no | **Optional allow-list and order** (comma-separated provider ids, e.g. `google,apple,github`). The login and sign-up pages read from the Supabase project at run time which providers (and whether account creation) are enabled, so enabling a provider in the dashboard needs no variable and no rebuild; empty = offer every enabled provider (docs/authentication.md, "Which methods are offered"). Never a secret; a change needs a rebuild |
-| `AUTH_SETTINGS_TTL_SECONDS` | Runtime (Text) or Build | no | how long the Worker remembers the project's sign-in settings (default 60; `0` = every request) |
-| `NEXT_PUBLIC_ASSET_ORIGINS` | Build | yes in production | public image origin(s) (R2/CDN custom domain); becomes the CSP `img-src`/`connect-src` |
-| `SECURITY_HTTPS_ONLY` | Build | yes in production | `true`: HSTS, `upgrade-insecure-requests`, Secure auth cookies. Set only when every hostname serves valid HTTPS |
-| `SECURITY_CSP_REPORT_ONLY` | Build | no | `true` = observe only |
+| `NEXT_PUBLIC_API_DEBUG` | Build | no | enables browser diagnostic logs; avoid enabling in normal production |
 | `PWA_VERSION` | Build | no | unset = build timestamp (new service-worker caches per build) |
-| `API_BASE_URL` | **Runtime** (Settings > Variables and secrets, type *Text*) | no | server-only override used by Server Components. Verified LOCAL that a Worker variable reaches server code |
-| `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | never | no | local fake-Stripe only |
+| `API_BASE_URL` | **Runtime** (Settings > Variables and secrets, type *Text*) | **yes** | Single Spring Boot API origin used by Server Components and the same-origin `/api/v1/**` proxy. Configure a separate correct origin on each Worker/environment; never expose it as `NEXT_PUBLIC_*`. |
+| `AUTH_SETTINGS_TTL_SECONDS` | Runtime (Text) | no | how long the Worker remembers the project's sign-in settings (default 60; `0` = every request) |
+| `ANA_SERVER_RATE_LIMIT_TOKEN` | Runtime secret | no | optional shared secret for storefront server-side catalog reads; if set, use the same secret on the API |
+| `ANA_DEBUG` | Runtime (Text) | no | enables additional server-side diagnostics; normally unset in production |
+| `SECURITY_HTTPS_ONLY` | Build + Runtime | yes in production | `true`: build-time HSTS/upgrade headers and runtime Secure auth cookies. Set only when every hostname serves valid HTTPS |
+| `SECURITY_CSP_REPORT_ONLY` | Build + Runtime | no | `true` = observe-only CSP (including dynamically handled embed responses) |
+| `EMBED_ALLOWED_ORIGINS` | Build + Runtime | no | comma-separated exact http(s) origins allowed to frame only the embed pages; no wildcards |
+| `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | never | no | local fake-Stripe only; do not set in deployed builds |
 
-**Secrets: this application needs none.** Every value above is public by design. The service-role key, database credentials, R2 keys and Stripe keys belong to the API, never to this Worker. Do not add any to `wrangler.jsonc`, `.dev.vars` or Git. (`.dev.vars` is for local `cf:preview` only and is git-ignored.)
+The Supabase URL/key and other `NEXT_PUBLIC_*` values are public by design. The Worker never needs the Supabase service-role key, database credentials, R2 keys or Stripe keys. `ANA_SERVER_RATE_LIMIT_TOKEN` is the only optional shared secret listed here; configure it as a Worker secret, never as a public/build variable. Do not add secrets to `wrangler.jsonc`, `.dev.vars` or Git. (`.dev.vars` is for local `cf:preview` only and is git-ignored.)
 
-Template with placeholders: `../ana-depot-api/docs/staging/web.staging.env.template`; local example: `.env.example`.
+Template with placeholders and scope labels: `../ana-depot-api/docs/staging/web.staging.env.template`; local example: `.env.example`.
 
 ### Settings outside Cloudflare that must match
-- **API**: `ANA_CORS_ALLOWED_ORIGINS` = the Worker origin(s); `ANA_TERMS_VERSION` = `NEXT_PUBLIC_TERMS_VERSION`.
+- **API**: the API publishes the current terms label and URL through `/api/v1/store/policies`; the storefront reads them at runtime, so no terms version needs to be duplicated in a web build. Browser API calls are same-origin through the Worker, so they do not depend on API CORS; retain the API's explicit CORS allow-list for any other approved browser consumers.
 - **Supabase Auth** (hosted project): Site URL = the Worker origin; redirect allow-list includes `https://<origin>/fr/auth/callback` and `/ht/auth/callback`.
+- **GitHub Actions**: the web workflow runs CI only, supplies no deployment variables, and does not deploy. Configure web build/runtime values in the matching Cloudflare Worker environment. The API deployment workflow uses GitHub OIDC identity secrets and sets `SPRING_PROFILES_ACTIVE=dev`; the API's other environment variables and secrets remain configured on the Azure Container App (see the API deployment guide). It does not derive or inject the web's `API_BASE_URL`.
 
 ## 5. Compatibility findings (LOCAL, workerd, stub API)
 
@@ -127,7 +129,7 @@ Static files (`/_next/static/*`, everything in `public/`) are served by Cloudfla
 3. **Every request with a `Cookie` header answered 500** (`Cannot read properties of undefined (reading 'parse')` in OpenNext's middleware converter): `@opennextjs/aws` 4.2.0 default-imports `cookie`, and `cookie@1.1.1` has no default export. This would have broken every signed-in visitor and every visitor with a language cookie. Fixed with a scoped `overrides` entry (`@opennextjs/aws` -> `cookie 0.7.2`); `@supabase/ssr` keeps its own `cookie@1.1.1`. No upstream fix was found. **Remove the override when an OpenNext release fixes it** (test: build, `curl -H "Cookie: a=b" <worker>/fr` must be 200).
 4. **`/offline.html` was redirected to `/offline`** by Workers static assets; the service worker precaches `/offline.html`. Fixed with `assets.html_handling: "none"`.
 5. **`npm ci` fails on npm 10** (this repo's lockfile was written by npm 11; it failed before this change too, because of `@emnapi/runtime`). Workers Builds defaults to npm 10.9.2, so `packageManager` pins `npm@11.6.1`; `npm ci --dry-run` passes with it.
-6. **Build needs the API.** `next build` prerenders catalog pages from the live API (identical with plain `next build`: it fails with an unreachable `NEXT_PUBLIC_API_BASE_URL`). Section 7.
+6. **The browser does not need a build-time API URL.** Browser requests use the same-origin `/api/v1/**` proxy, and the proxy plus Server Components read runtime `API_BASE_URL`. The API must be reachable from the Worker at runtime. A build may render an unconfigured catalog placeholder if no API is available during prerender; the browser then requests real data through the runtime proxy.
 7. **"No such Durable Object class is exported: DOQueueHandler / DOShardedTagCache" is a harmless message, not a missing export.** The generated Worker (`.open-next/worker.js`) and the final `wrangler` bundle both export `DOQueueHandler`, `DOShardedTagCache` and `BucketCachePurge`, the names match `wrangler.jsonc`, and migration `v1` creates both bound classes as SQLite classes. The message is printed by the adapter's own `getPlatformProxy` step at the start of `opennextjs-cloudflare deploy` / `preview` (right after the banner, before the cache is populated and before the Worker runs); that step loads `wrangler.jsonc` without the Worker code, so it cannot see classes that live in the Worker. OpenNext lists it under [Known issues](https://opennext.js.org/cloudflare/known-issues). A real problem would show in the deployed Worker's own logs (Observability) or as a failed upload, not in the deploy step output. `BucketCachePurge` is exported by the adapter but unused (no cache purge configured), so it needs no binding or migration.
 8. **(was an open risk, now resolved by item 9)** the build used to print "Cache Components are not fully supported on Cloudflare yet" and Next warned about `setTimeout()`; neither appears with the classic model.
 9. **The deployed development Worker answered `GET /ht?_rsc=…` with 500 "The Workers runtime canceled this request because it detected that your Worker's code had hung". Root cause: Next.js Cache Components on Cloudflare Workers.**
@@ -143,8 +145,8 @@ Static files (`/_next/static/*`, everything in `public/`) are served by Cloudfla
 
 ## 7. First deployment checklist (order matters)
 
-1. Hosted Supabase project and the API are running and migrated; the API's public URL is reachable **from Cloudflare's build machines** and lists the Worker origin in `ANA_CORS_ALLOWED_ORIGINS` (the `workers.dev` URL is known only after the first deploy: deploy once, then add it).
-2. Create the Worker from the repository (name `ana-depot-web`), set the settings of section 3 and the **build variables** of section 4 (staging values first, never production by mistake).
+1. Hosted Supabase project and API are running and migrated; each Worker has its environment-specific `API_BASE_URL` runtime variable and can reach that API.
+2. Create the Worker from the repository (name `ana-depot-web`), set the settings of section 3, the **build variables** of section 4, and the required runtime `API_BASE_URL` (staging values first, never production by mistake).
 3. Trigger a build (push to `main` or "Retry build"). Expected: the `Node.js middleware ... experimental` warning (the Cache Components warning no longer appears), the Durable Object message of section 6 item 7, then "Populating remote R2 incremental cache", then a deployed version.
 4. Smoke test the deployed URL; **any 5xx fails the release**:
    `/fr`, `/ht`, `/` (307), `/fr/products`, `/fr/products/<unknown>` (404), `/fr/auth/login`, `/fr/admin` (sign-in gate), `/sitemap.xml`, `/robots.txt`, `/sw.js`, `/offline.html` (200, no redirect), and the same with `-H "Cookie: a=b"`.
@@ -156,8 +158,8 @@ Rollback: Workers & Pages > `ana-depot-web` > Deployments > roll back to a previ
 ## 8. Local commands
 
 ```bash
-npm run cf:build     # build the Worker bundle into .open-next/ (needs the build variables in the shell or .env.local, and the API reachable)
-npm run cf:preview   # build, fill a LOCAL simulated cache and run the Worker in workerd on :8787
+npm run cf:build     # build the Worker bundle into .open-next/ (needs build variables; no API origin is inlined)
+npm run cf:preview   # build, fill a LOCAL simulated cache and run the Worker in workerd on :8787; configure runtime API_BASE_URL in .dev.vars
 npm run cf:deploy    # DEPLOYS to Cloudflare (what Workers Builds runs). Not for casual use.
 npm run cf:upload    # uploads a new Worker version without deploying it
 ```

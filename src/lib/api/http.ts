@@ -9,6 +9,10 @@
  *  - `X-Correlation-Id` on every request so a user action can be traced through frontend, API logs and audit events.
  */
 import { isDevelopmentBuild, logger, operationOf, routeOf } from "@/lib/observability/logger";
+import { isValidCorrelationId } from "@/lib/observability/correlation";
+
+/** Browser requests use the same-origin Next.js proxy, whose upstream comes from runtime `API_BASE_URL`. */
+export const SAME_ORIGIN_API_BASE = "same-origin";
 
 export interface ApiProblem {
   status: number;
@@ -36,7 +40,7 @@ export class ApiError extends Error {
   /** Transient failures worth retrying; permanent ones (validation, authorization) never are. */
   get retryable(): boolean {
     const { status, code } = this.problem;
-    return code === "network_error" || code === "timeout" || status === 429 || status === 502 || status === 503 || status === 504;
+    return code !== "api_not_configured" && (code === "network_error" || code === "timeout" || status === 429 || status === 502 || status === 503 || status === 504);
   }
 }
 
@@ -58,19 +62,16 @@ export interface ApiClientOptions {
 export const backoffDelayMs = (attempt: number, random: () => number = Math.random): number => Math.round(random() * Math.min(3000, 300 * 2 ** (attempt - 1)));
 /** What a GET may be retried after: nothing reached the app (network/timeout) or a gateway/availability error. 429 is NOT retried (it would only feed the limiter); 4xx are permanent. */
 let warnedUnreachable = false;
-/**
- * A browser `fetch` that fails before any HTTP answer (network down, API stopped, or the API refusing this web origin in CORS) looks the same to the page.
- * Say so once in the console, with the two things to check, so "Impossible de charger cette page" is not a mystery. Never logs tokens, headers or bodies.
- */
+/** A same-origin proxy failure has an HTTP response and is logged by the proxy; this covers browser transport errors only. */
 function warnUnreachable(url: URL | string): void {
   if (warnedUnreachable || typeof window === "undefined") return;
   warnedUnreachable = true;
   try {
-    console.warn(`[ana-depot] The browser could not reach the API at ${new URL(url).origin} from ${window.location.origin}. Check that the API is running and that ${window.location.origin} is listed in the API's ANA_CORS_ALLOWED_ORIGINS (docs: ana-depot-api/README.md).`);
+    console.warn(`[ana-depot] The browser could not reach the same-origin API endpoint ${new URL(url).pathname} from ${window.location.origin}.`);
   } catch { /* a malformed URL is reported by the call itself */ }
 }
 
-const retryableForGet = (p: ApiProblem) => p.code === "network_error" || p.code === "timeout" || p.status === 502 || p.status === 503 || p.status === 504;
+const retryableForGet = (p: ApiProblem) => p.code !== "api_not_configured" && (p.code === "network_error" || p.code === "timeout" || p.status === 502 || p.status === 503 || p.status === 504);
 
 /** A call slower than this is logged as a warning even when it succeeded (a slow endpoint is a bug report waiting to happen). */
 export const SLOW_REQUEST_MS = 3_000;
@@ -110,15 +111,19 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
   }
 
   async function attemptOnce<T>(method: string, path: string, body: unknown, opts: CallOptions, correlationId: string, attempt: number): Promise<T> {
-    const url = new URL(`${root}${path}`);
+    const url = baseUrl === SAME_ORIGIN_API_BASE
+      ? typeof window === "undefined" ? undefined : new URL(path, window.location.origin)
+      : new URL(`${root}${path}`);
+    const searchParams = url?.searchParams ?? new URLSearchParams(path.split("?")[1] ?? "");
     const route = routeOf(path);
     // In `next dev` every browser request is labelled `?_op=admin.reports.overview`: Chrome's Network "Name" column shows the last path segment plus the query, so `overview` / `reservations`
     // (which exist under several prefixes) stay distinguishable. The API ignores unknown parameters; production URLs are untouched.
-    if (typeof window !== "undefined" && isDevelopmentBuild() && !(opts.query && "_op" in opts.query)) url.searchParams.set("_op", operationOf(path));
+    if (typeof window !== "undefined" && isDevelopmentBuild() && !(opts.query && "_op" in opts.query)) searchParams.set("_op", operationOf(path));
     for (const [k, v] of Object.entries(opts.query ?? {})) {
-      if (Array.isArray(v)) v.forEach((x) => url.searchParams.append(k, x));
-      else if (v !== undefined) url.searchParams.set(k, String(v));
+      if (Array.isArray(v)) v.forEach((x) => searchParams.append(k, x));
+      else if (v !== undefined) searchParams.set(k, String(v));
     }
+    const requestUrl: URL | string = url ?? `${path.split("?")[0]}${searchParams.size ? `?${searchParams}` : ""}`;
     const headers: Record<string, string> = { Accept: opts.asBytes ? "application/octet-stream, application/json, application/problem+json" : "application/json, application/problem+json", "X-Correlation-Id": correlationId };
     const token = await getAccessToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -127,29 +132,33 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
     const payload = opts.form ?? (body === undefined ? undefined : JSON.stringify(body));
 
-    const queryKeys = [...new Set(url.searchParams.keys())].filter((k) => k !== "_op");
+    const queryKeys = [...new Set(searchParams.keys())].filter((k) => k !== "_op");
     const started = now();
     const elapsed = () => Math.round(now() - started);
     const base = { method, path: route, op: operationOf(path), cid: correlationId, attempt, queryKeys };
+    const serverRequestFields = typeof window === "undefined"
+      ? { upstreamUrl: url ? `${url.origin}${route}` : undefined }
+      : {};
     logger.debug("api", "api.request.start", base);
 
     /** One failed attempt: log it in the class it belongs to, and keep the call's own diagnostics on the problem. */
     const failed = (problem: ApiProblem, event: string, level: "info" | "warn" | "error", extra: Record<string, string | number | undefined> = {}) => {
       const durationMs = elapsed();
-      logger[level]("api", event, { ...base, cid: problem.correlationId ?? correlationId, status: problem.status, code: problem.code, durationMs, ...extra });
+      logger[level]("api", event, { ...base, ...serverRequestFields, cid: problem.correlationId ?? correlationId, status: problem.status, code: problem.code, durationMs, ...extra });
       return new ApiError({ ...problem, method, path: route, durationMs });
     };
 
     let response: Response;
     try {
-      response = await fetchImpl(url, { method, headers, body: payload, signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), cache: "no-store" });
+      response = await fetchImpl(requestUrl, { method, headers, body: payload, signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), cache: "no-store" });
     } catch (e) {
       const timedOut = e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
       if (timedOut && opts.signal?.aborted) throw new ApiError({ status: 0, code: "timeout", correlationId, method, path: route, durationMs: elapsed() }); // the caller gave up: not a diagnostic event
-      if (!timedOut) warnUnreachable(url);
-      throw failed({ status: 0, code: timedOut ? "timeout" : "network_error", correlationId }, timedOut ? "api.request.timeout" : "api.request.network_error", "warn", { timeoutMs: timedOut ? timeoutMs : undefined, origin: new URL(url).origin });
+      if (!timedOut) warnUnreachable(requestUrl);
+      throw failed({ status: 0, code: timedOut ? "timeout" : "network_error", correlationId }, timedOut ? "api.request.timeout" : "api.request.network_error", "warn", { timeoutMs: timedOut ? timeoutMs : undefined, origin: url?.origin });
     }
-    const echoed = response.headers.get("x-correlation-id") ?? correlationId;
+    const responseCid = response.headers.get("x-correlation-id");
+    const echoed = isValidCorrelationId(responseCid) ? responseCid : correlationId;
     if (response.ok) {
       let result: T;
       if (opts.asBytes) {
@@ -164,15 +173,17 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
         }
       }
       const durationMs = elapsed();
+      if (typeof window === "undefined") logger.info("api", "api.server.request.completed", { ...base, ...serverRequestFields, cid: echoed, status: response.status, durationMs });
       if (durationMs >= SLOW_REQUEST_MS) logger.warn("api", "api.request.slow", { ...base, cid: echoed, status: response.status, durationMs });
       else logger.debug("api", "api.request.ok", { ...base, cid: echoed, status: response.status, durationMs });
       return result;
     }
     const problem = await parseProblem(response, echoed);
-    if (problem.status === 401) throw failed(problem, "api.auth.unauthenticated", "warn");
-    if (problem.status === 403) throw failed(problem, "api.auth.forbidden", "warn");
-    if (problem.status >= 500) throw failed(problem, "api.request.server_error", "error");
-    throw failed(problem, "api.request.rejected", problem.status === 429 ? "warn" : "info");
+    if (typeof window === "undefined") logger.info("api", "api.server.request.completed", { ...base, ...serverRequestFields, cid: echoed, status: response.status, durationMs: elapsed(), code: problem.code });
+    if (problem.status === 401) throw failed(problem, "api.auth.unauthenticated", "warn", { ...serverRequestFields });
+    if (problem.status === 403) throw failed(problem, "api.auth.forbidden", "warn", { ...serverRequestFields });
+    if (problem.status >= 500) throw failed(problem, "api.request.server_error", "error", { ...serverRequestFields });
+    throw failed(problem, "api.request.rejected", problem.status === 429 ? "warn" : "info", { ...serverRequestFields });
   }
 
   return {

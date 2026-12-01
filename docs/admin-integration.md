@@ -39,6 +39,8 @@ business record in the browser. Backend rules are never re-implemented: the UI r
 | Team (`/admin/team`) | Invite with a one-time code (shown once), remove / restore access with confirmation, pending invitations first and history on demand; a role (Owner / Manager / Staff) chosen at invitation and changed by an owner; recovery codes per member (count shown, never the codes) |
 | Payments report | Received money split by method (cash / online) and currency; reservation value (sales) is a separate tab |
 
+**Potential optimization:** the dashboard currently requests 20 `READY_FOR_PICKUP` reservations and filters unpaid entries client-side. A backend payment-status filter would avoid missing unpaid reservations beyond that page and reduce transferred data; this is a follow-up requiring an API contract/backend change.
+
 ## Verification
 `npm run e2e:notifications` covers customer e-mail end to end against a real SMTP catcher (API in `ANA_MAIL_MODE=smtp`, short retry timings; it stops and starts the catcher container for the outage test).
 `npm run e2e:team` covers the team and staff second factor (needs the API with `ANA_STAFF_REQUIRE_MFA=true`); `npm run e2e:a11y` runs axe on every main screen (390/1280 px, fr+ht).
@@ -47,7 +49,7 @@ Unit tests (`npm test`) cover the pure form logic, idempotency, upload and error
 
 ## Open decisions (not invented)
 Overpayment and partial-payment policy and who may record payments · hold period/expiry · customer cancellation and refunds · staff roles/permissions · low-stock policy · notification channel ·
-terms text/version (`NEXT_PUBLIC_TERMS_VERSION` must equal the API's `ANA_TERMS_VERSION`) · R2 public image domain · native Haitian Creole review of every new string.
+terms text/version (published in Store settings; the storefront reads it from the API) · R2 public image domain · native Haitian Creole review of every new string.
 
 ## Roles in the administration (D14, approved) and the second factor (D15)
 * `lib/admin/access.ts` maps each page to the permission the server requires (`/me.permissions`): the menu hides what the role may not open, a page opened by URL says it is not available with the role (no data, no error screen), controls the role lacks are not rendered (reverse/adjust payment, stock adjustment, customer edit, resend a message, products/reports/settings/team). The SERVER refuses the same requests (`AdminAccessMatrixIntegrationTest`).

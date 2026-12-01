@@ -12,8 +12,8 @@
  * The Google consent screen and Google -> Supabase hand-back cannot be tested here (they need a Google OAuth client and an enabled provider).
  *
  * Build the app and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
- *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
- *   npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
+ *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> npm run build
+ *   API_BASE_URL=http://127.0.0.1:8086 npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL. Usage: npm run e2e:oauth
  */
 import fs from "node:fs";

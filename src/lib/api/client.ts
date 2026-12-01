@@ -4,13 +4,11 @@ import { getBrowserClient } from "@/lib/auth/supabase-browser";
 
 /**
  * Ready-made API clients. Which calls are made from where (see docs/authentication.md):
- *  - BROWSER: `browserApiClient()` — uses `NEXT_PUBLIC_API_BASE_URL` and forwards the CURRENT Supabase access token
- *    (read from the session on every call, so refreshed tokens are used; the token is never logged or stored by this code).
- *  - SERVER: `serverApiClient(token)` — uses `API_BASE_URL` (or the public one) with a token the caller already verified.
+ *  - BROWSER: `browserApiClient()` — calls the same-origin `/api/v1/**` proxy and forwards the current Supabase access token.
+ *  - SERVER: `serverApiClient(token)` — uses runtime `API_BASE_URL` with a token the caller already verified.
  */
 export function browserApiClient(options: Partial<ApiClientOptions> = {}) {
   const baseUrl = browserApiBaseUrl();
-  if (!baseUrl) return null;
   return createApiClient({
     baseUrl,
     getAccessToken: async () => {
@@ -29,7 +27,7 @@ export function browserApiClient(options: Partial<ApiClientOptions> = {}) {
  */
 export function anonymousApiClient(options: Partial<ApiClientOptions> = {}) {
   const baseUrl = browserApiBaseUrl();
-  return baseUrl ? createApiClient({ baseUrl, ...options }) : null;
+  return createApiClient({ baseUrl, ...options });
 }
 
 export function serverApiClient(accessToken: string | null, options: Partial<ApiClientOptions> = {}) {

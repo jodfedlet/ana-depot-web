@@ -1,12 +1,12 @@
 # Storefront ↔ backend integration
 
 The **customer storefront** (browse, search, product pages, cart, guest reservation, tracking, customer account) talks to the real Spring Boot API
-(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`). The **administration** is connected separately (see `admin-integration.md`).
+(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`) through the same-origin Next.js proxy. The **administration** is connected separately (see `admin-integration.md`).
 
 ```
-Browser (Next.js storefront) ──HTTPS+CORS──▶ Spring Boot API ──▶ Supabase PostgreSQL
-        │                                         ▲
-        └── Supabase Auth (session cookie) ───────┘ (the API verifies the Supabase JWT; authorization is the API's)
+Browser ──HTTPS──▶ Next.js `/api/v1/**` proxy ──runtime `API_BASE_URL`──▶ Spring Boot API ──▶ PostgreSQL
+   │                     (same-origin)                                      │
+   └── Supabase Auth ────────────────────────────────────────────────────────┘ (API verifies JWT; authorization is the API's)
 Product images: Cloudflare R2 public URLs returned by the API (the browser only reads them).
 ```
 
@@ -18,23 +18,20 @@ Product images: Cloudflare R2 public URLs returned by the API (the browser only 
 | DTO → view model | `src/lib/api/map-catalog.ts`, `map-reservation.ts`, `decimal.ts` (decimal strings → integer minor units, no floats) |
 | Data hooks | `catalog-hooks.ts` (categories, listing/search, product page), `pickup-hooks.ts`, `reservation-hooks.ts`, `account-hooks.ts`, `cart-check.ts`, `use-resource.ts` |
 | Errors | `src/lib/api/errors.ts` (stable `code` → `apiErrors.*` message; status fallback; uncertain-outcome detection) |
-| HTTP client | `src/lib/api/http.ts` / `client.ts` (timeout, `Retry-After`, correlation id, `Idempotency-Key`) |
+| HTTP client / proxy | `src/lib/api/http.ts`, `client.ts`, `proxy.ts`, `app/api/v1/[...path]/route.ts` (timeout, `Retry-After`, correlation id, `Idempotency-Key`, safe header forwarding) |
 | Terms gate | `src/config/terms.ts` |
 | Browser-side state (only this) | cart `ana.cart.v4` (localStorage); guest access + just-submitted answer + pending idempotency key (sessionStorage, this tab only) |
 
-## Environment (all `NEXT_PUBLIC_*` are inlined at build time; none is a secret)
+## Environment
 | Variable | Meaning |
 |---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | API origin the **browser** calls. The API must list the storefront origin in `ANA_CORS_ALLOWED_ORIGINS` (exact origins, no wildcard, no cookies). |
-| `API_BASE_URL` | optional server-only override (internal address) used by server code (admin gate). |
+| `API_BASE_URL` | Single server-side API origin used by the proxy and Server Components. Runtime-only on Cloudflare; local `.env.example` defaults to the API's documented port 8080. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `…_ANON_KEY`) | Supabase Auth (public key only; the service-role key is never used here). |
-| `NEXT_PUBLIC_TERMS_VERSION` | label of the reservation terms in force. **Must equal the API's `ANA_TERMS_VERSION`.** Unset ⇒ the acknowledgement is not offered and reservations cannot be sent (see below). |
-| `NEXT_PUBLIC_TERMS_URL` | optional link to the published terms (a local path or an `https://` URL). |
 
 ## Local development
 1. API + Supabase + (optionally) MinIO as in `../ana-depot-api/docs/local-supabase.md` and `../ana-depot-api/README.md`; seed with `e2e/storefront/seed.py`.
-2. `.env.local` with the values above (never commit it). `npm run dev` (or build + start).
-3. Without `NEXT_PUBLIC_API_BASE_URL` every data screen shows a clear "not connected" error state; nothing falls back to fake data.
+2. Copy `.env.example` to `.env.local`, add the local Supabase publishable key, then run `npm run dev`. The example already points `API_BASE_URL` at the API's documented local port; browser API traffic is same-origin and does not require API CORS.
+3. If the API is unavailable or unconfigured, the screen shows a localized safe error and a working retry; no fake data is returned.
 
 ## Behaviour (what the code guarantees)
 **Catalog & search.** The list, its order, totals and paging come from `GET /products` / `/products/search`; the browser sends the URL's filters (`q`, `category`,
@@ -56,9 +53,7 @@ After a timeout/lost connection the outcome is shown as **uncertain** and "Retry
 The confirmation page shows the server's own 201 answer (kept for the tab) and never says confirmed/paid/ready unless the status says so. Pickup (`GET /store/pickup`): `available` shows the real address/hours;
 `disabled` shows the owner's message and blocks; `not_configured` blocks; nothing is hardcoded.
 
-**Terms.** The backend stores the acknowledgement time and **its own** `ANA_TERMS_VERSION`. The storefront needs to know a terms version exists: `NEXT_PUBLIC_TERMS_VERSION`. Without it the checkbox is replaced by an
-explanation and sending is disabled — nobody can accept terms that do not exist. No legal text is bundled; the existing "before you reserve" bullets are a process summary, not terms.
-*Gap:* the API exposes no public endpoint for the terms version/text, so the two variables must be kept equal by hand.
+**Terms.** The backend stores the acknowledgement time and the currently published version. The storefront reads the version and optional URL from `/api/v1/store/policies`; the API is the single source of truth, so terms changes do not require a web rebuild. When no terms are published, nothing is asked of the customer and ordering is not blocked. When the policy request fails, the form fails closed and offers a retry. No legal text is bundled; the existing "before you reserve" bullets are a process summary, not terms.
 
 **Tracking.** `POST /reservations/lookup` (reference + phone in the body). Wrong phone, unknown reference and too-short phone are the same message. The phone typed (or used to submit) is kept for **this tab only**
 (sessionStorage) so the page can ask the server again; nothing about the reservation is rebuilt locally. The API response carries no internal notes, staff identities or ledger entries; customer-visible notes appear in the history.
@@ -71,7 +66,7 @@ are (even with the same phone/e-mail). An expired or missing session is reported
 **Images.** `images[].url` as returned (the configured public R2 domain). Remote http(s) images are served by their host (`unoptimized`, because the domain is deployment configuration, not build configuration); a missing or failing
 image becomes a neutral placeholder; only http(s) URLs are accepted.
 
-**Errors.** `apiErrorKey` maps the API's stable `code` to a French/Creole message; unknown codes fall back by status (401/403/404/429/5xx); raw `detail` and stack text are never shown. Network/timeout (10 s) and 429 have their own
+**Errors.** `apiErrorKey` maps the API's stable `code` to a French/Creole message; unknown codes fall back by status (401/403/404/429/5xx); raw `detail`, diagnostic codes and stack text are never shown. Network/timeout (10 s) and 429 have their own
 messages; every data screen has a retry. Writes are never retried automatically.
 
 ## Tests

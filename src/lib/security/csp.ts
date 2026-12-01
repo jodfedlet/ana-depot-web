@@ -2,7 +2,7 @@
  * Content-Security-Policy for the storefront + administration, built from deployment configuration (no hand-edited strings per environment).
  *
  * What is allowed, and why:
- *  - `connect-src`: the app itself, the configured Supabase project (Auth), the configured Spring Boot API and the asset origin(s) (the service worker fetches images). Nothing else can receive data from a script.
+ *  - `connect-src`: the app itself, the configured Supabase project (Auth) and the asset origin(s). API calls use the same-origin Next.js proxy.
  *  - `img-src`: the app, `data:`/`blob:` (seller upload previews) and the configured asset origin(s) (`NEXT_PUBLIC_ASSET_ORIGINS`, the public R2/CDN domain the API serves
  *    product images from). If no asset origin is configured, production falls back to `https:` (images cannot run code) and the build prints a warning.
  *  - `script-src 'self' 'unsafe-inline'`: a deliberate, documented trade-off. A nonce would force every page to render dynamically and defeats Partial Prerendering /
@@ -14,12 +14,10 @@
 export interface CspInput {
   /** `NEXT_PUBLIC_SUPABASE_URL` */
   supabaseUrl?: string;
-  /** `NEXT_PUBLIC_API_BASE_URL` (the browser calls this) */
-  apiBaseUrl?: string;
   /** `NEXT_PUBLIC_ASSET_ORIGINS`: comma-separated origins images are served from */
   assetOrigins?: string;
   development?: boolean;
-  /** The site is served over HTTPS (adds `upgrade-insecure-requests`). Off for local http verification, where it would break calls to the local API. */
+  /** The site is served over HTTPS (adds `upgrade-insecure-requests`). Off for plain-http local development. */
   httpsOnly?: boolean;
   /** Who may frame the page. Omitted means nobody (`'none'`). */
   frameAncestors?: string[];
@@ -50,14 +48,13 @@ export function embedFrameAncestors(raw: string | undefined): string[] {
 export function buildCsp(input: CspInput): string {
   const dev = !!input.development;
   const supabase = originOf(input.supabaseUrl);
-  const api = originOf(input.apiBaseUrl);
   const assets = assetOriginsOf(input.assetOrigins);
 
   // The asset origins are also `connect-src`: the service worker (src/pwa/sw.js) fetches images with fetch(), which is governed by connect-src, not img-src
   // (without it every product image failed with ERR_FAILED once the worker was active). Read-only public origin(s) the deployment owns.
-  const connect = ["'self'", ...uniq([supabase, api, ...assets]), ...(dev ? ["ws:", "wss:"] : [])];
+  const connect = ["'self'", ...uniq([supabase, ...assets]), ...(dev ? ["ws:", "wss:"] : [])];
   const img = ["'self'", "data:", "blob:", ...(assets.length ? assets : dev ? [] : ["https:"])];
-  // In development the local object store / API are plain http on loopback: allow loopback images so product photos render.
+  // In development the local object store is plain http on loopback: allow loopback images so product photos render.
   if (dev) img.push("http://127.0.0.1:*", "http://localhost:*");
 
   const directives: [string, string[]][] = [

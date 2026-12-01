@@ -4,8 +4,8 @@
  * Real-behavior claims belong to ../real-supabase/run.mjs.
  *
  * Build the web app with:
- *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399
- * then `node e2e/stub-supabase/stub.mjs &`, `next start -p 3100 -H 127.0.0.1`, and `npm run e2e:stub`.
+ *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 npm run build
+ * then `node e2e/stub-supabase/stub.mjs`, `API_BASE_URL=http://127.0.0.1:54399 npx next start -p 3100 -H 127.0.0.1`, and `npm run e2e:stub`.
  */
 import fs from "node:fs";
 import os from "node:os";

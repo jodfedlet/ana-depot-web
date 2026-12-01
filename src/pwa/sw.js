@@ -1,11 +1,11 @@
 /*
- * Ana Dépôt service worker. Served as /sw.js by `app/sw.js/route.ts`, which puts a `const ANA_SW = { version, apiOrigin, assetOrigins }` line and
+ * Ana Dépôt service worker. Served as /sw.js by `app/sw.js/route.ts`, which puts a `const ANA_SW = { version, assetOrigins }` line and
  * `policy.js` (the pure cache rules, global `AnaPolicy`) in front of this file. Hand-written on purpose: ~200 lines that can be audited, no build plugin.
  *
  * What it does (see docs/pwa.md for the full table):
  *   static  /_next/static/**        cache-first (content-hashed files)
  *   page    public storefront pages network-first (4s), cached copy when offline
- *   api     public catalog JSON     network-first (4s), cached copy (<= 24h) when the network fails, the page is told ("stale")
+ *   api     same-origin public catalog proxy JSON network-first (4s), cached copy (<= 24h) when the network fails, the page is told ("stale")
  *   image   images                  stale-while-revalidate
  *   everything else (admin, account, auth, reservations, anything with Authorization, POST/PUT/..., Supabase)  -> NOT intercepted, never cached.
  * It never queues, replays or fakes a write. Offline, a private navigation gets the offline notice (HTTP 503), never a stale copy.
@@ -39,7 +39,7 @@ async function precache() {
 async function cachePage(path) {
   var url = new URL(path, self.location.origin).toString();
   var res = await fetch(url, { credentials: "omit", cache: "reload" });
-  var kind = P.classify({ url: url, method: "GET", mode: "navigate", origin: self.location.origin, apiOrigin: ANA_SW.apiOrigin, assetOrigins: ANA_SW.assetOrigins });
+  var kind = P.classify({ url: url, method: "GET", mode: "navigate", origin: self.location.origin, assetOrigins: ANA_SW.assetOrigins });
   if (kind !== "page" || !P.isCacheable({ kind: kind, status: res.status, type: res.type, redirected: res.redirected, cacheControl: res.headers.get("cache-control") })) return;
   var html = await res.clone().text();
   await put("pages", url, res);
@@ -83,7 +83,7 @@ async function cacheLoaded(urls, page) {
   await Promise.all(urls.map(async function (raw) {
     try {
       var url = new URL(raw, self.location.origin).toString();
-      var kind = P.classify({ url: url, method: "GET", mode: "cors", destination: /\.(png|jpe?g|webp|avif|gif|svg)(\?|$)/i.test(url) ? "image" : "", origin: self.location.origin, apiOrigin: ANA_SW.apiOrigin, assetOrigins: ANA_SW.assetOrigins });
+      var kind = P.classify({ url: url, method: "GET", mode: "cors", destination: /\.(png|jpe?g|webp|avif|gif|svg)(\?|$)/i.test(url) ? "image" : "", origin: self.location.origin, assetOrigins: ANA_SW.assetOrigins });
       if (kind === "static") await cacheStatic(url);
     } catch { /* ignore */ }
   }));
@@ -95,7 +95,7 @@ self.addEventListener("fetch", function (event) {
   var req = event.request;
   var kind = P.classify({
     url: req.url, method: req.method, mode: req.mode, destination: req.destination, origin: self.location.origin,
-    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), apiOrigin: ANA_SW.apiOrigin, assetOrigins: ANA_SW.assetOrigins,
+    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), assetOrigins: ANA_SW.assetOrigins,
   });
   if (kind === "bypass") return; // not intercepted: the browser does its normal, uncached thing
   if (kind === "static") event.respondWith(cacheFirst(req, "static", kind));

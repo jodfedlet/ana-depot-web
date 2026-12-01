@@ -26,7 +26,6 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
   const httpsOnly = flag(env.SECURITY_HTTPS_ONLY);
   const csp = buildCsp({
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
-    apiBaseUrl: env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
     development,
     httpsOnly,
@@ -48,7 +47,6 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
   ];
   const embedCsp = buildCsp({
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
-    apiBaseUrl: env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
     development,
     httpsOnly,

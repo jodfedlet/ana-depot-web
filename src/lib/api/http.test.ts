@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, backoffDelayMs, createApiClient } from "./http";
+import { ApiError, backoffDelayMs, createApiClient, SAME_ORIGIN_API_BASE } from "./http";
+import { isTransientError, isUncertainOutcome } from "./errors";
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json", ...headers } });
@@ -11,6 +12,16 @@ async function fail(call: Promise<unknown>): Promise<ApiError> {
 }
 
 describe("API client (mocked fetch)", () => {
+  it("uses a visible same-origin API path in browsers", async () => {
+    vi.stubGlobal("window", { location: { origin: "https://shop.example" } });
+    const fetchImpl = vi.fn(async () => json(200, []));
+    const api = createApiClient({ baseUrl: SAME_ORIGIN_API_BASE, fetchImpl: fetchImpl as unknown as typeof fetch });
+
+    await api.get("/api/v1/products", { page: 1 });
+    const [url] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(url)).toBe("https://shop.example/api/v1/products?page=1");
+    vi.unstubAllGlobals();
+  });
   it("sends bearer token, correlation id and idempotency key; parses JSON", async () => {
     const fetchImpl = vi.fn(async () => json(200, { id: "r1" }));
     const api = createApiClient({ baseUrl: "http://api/", getAccessToken: async () => "tok", fetchImpl: fetchImpl as unknown as typeof fetch, newId: () => "corr-1" });
@@ -31,11 +42,11 @@ describe("API client (mocked fetch)", () => {
     expect(init.headers).not.toHaveProperty("Idempotency-Key");
   });
   it("parses RFC 9457 problems with their stable code, field errors, correlation id and Retry-After", async () => {
-    const fetchImpl = vi.fn(async () => json(429, { code: "rate_limited", title: "Too many requests", errors: [{ field: "qty", code: "min" }, { nope: 1 }] }, { "retry-after": "30", "x-correlation-id": "srv-1" }));
+    const fetchImpl = vi.fn(async () => json(429, { code: "rate_limited", title: "Too many requests", errors: [{ field: "qty", code: "min" }, { nope: 1 }] }, { "retry-after": "30", "x-correlation-id": "srv-00001" }));
     const api = createApiClient({ baseUrl: "http://api", fetchImpl: fetchImpl as unknown as typeof fetch });
     const error = await fail(api.get("/x"));
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).problem).toMatchObject({ status: 429, code: "rate_limited", correlationId: "srv-1", retryAfterSeconds: 30, errors: [{ field: "qty", code: "min" }] });
+    expect((error as ApiError).problem).toMatchObject({ status: 429, code: "rate_limited", correlationId: "srv-00001", retryAfterSeconds: 30, errors: [{ field: "qty", code: "min" }] });
     expect((error as ApiError).retryable).toBe(true);
   });
   it("treats validation/authorization failures as permanent and transport failures as retryable", async () => {
@@ -101,6 +112,15 @@ describe("timeouts, retries and backoff", () => {
       expect(n, `status ${status}`).toBe(1);
     }
   });
+  it("does not retry missing API configuration or treat it as an uncertain/transient operation", async () => {
+    let n = 0;
+    const { api } = mk(async () => { n++; return json(503, { code: "api_not_configured" }); });
+    const error = await fail(api.get("/x"));
+    expect(n).toBe(1);
+    expect(error.retryable).toBe(false);
+    expect(isTransientError(error)).toBe(false);
+    expect(isUncertainOutcome(error)).toBe(false);
+  });
   it("does not retry a call the caller cancelled", async () => {
     const ctl = new AbortController();
     let n = 0;
@@ -126,7 +146,7 @@ describe("timeouts, retries and backoff", () => {
 });
 
 describe("unreachable API diagnostic", () => {
-  it("names the API origin, the page origin and ANA_CORS_ALLOWED_ORIGINS once, and never leaks the token", async () => {
+  it("names the same-origin endpoint and page origin once, and never leaks the token", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal("window", { location: { origin: "http://web.test" } });
     try {
@@ -139,9 +159,10 @@ describe("unreachable API diagnostic", () => {
       expect(hints).toHaveLength(1);
       expect(warn.mock.calls.filter((c) => String(c[0]).includes("api.request.network_error"))).toHaveLength(2);
       const message = String(hints[0][0]);
-      expect(message).toContain("http://api.test");
+      expect(message).toContain("/api/v1/store/pickup");
       expect(message).toContain("http://web.test");
-      expect(message).toContain("ANA_CORS_ALLOWED_ORIGINS");
+      expect(message).not.toContain("api.test");
+      expect(message).not.toContain("ANA_CORS_ALLOWED_ORIGINS");
       expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-token");
     } finally {
       vi.unstubAllGlobals();

@@ -20,9 +20,10 @@ describe("API client logging", () => {
   it("logs started and completed with method, route, status, duration and the correlation id", async () => {
     logs();
     await client(async () => json(200, [], { "x-correlation-id": "srv-echo-0001" })).get("/api/v1/admin/reservations", { q: "marie 509370", page: 0 });
-    expect(events()).toEqual(["api.request.start", "api.request.ok"]);
+    expect(events()).toEqual(["api.request.start", "api.server.request.completed", "api.request.ok"]);
     expect(records[0]).toMatchObject({ level: "debug", scope: "api", fields: { method: "GET", path: "/api/v1/admin/reservations", op: "admin.reservations", cid: "corr-fixed-0001", attempt: 1, queryKeys: ["q", "page"] } });
     expect(records[1].fields).toMatchObject({ status: 200, cid: "srv-echo-0001" });
+    expect(records[1].fields.upstreamUrl).toBe("http://api/api/v1/admin/reservations");
     expect(typeof records[1].fields.durationMs).toBe("number");
   });
   it("never logs the token, the query VALUES, request bodies or identifiers", async () => {
@@ -34,11 +35,16 @@ describe("API client logging", () => {
     expect(text).not.toMatch(/super-secret-token|Bearer|Marie|Joseph|50937001234|ANA-7K2P9Q/);
     expect(text).toContain("/api/v1/admin/reservations/:id");
   });
-  it("is silent about successes in production (no debug) but still reports failures", async () => {
+  it("logs server-side upstream completions in production but keeps failures explicit", async () => {
     records = [];
     restore = configureLogging({ debug: false, sink: (r) => records.push(r) });
     await client(async () => json(200, [])).get("/x");
-    expect(records).toHaveLength(0);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      level: "info",
+      event: "api.server.request.completed",
+      fields: { method: "GET", path: "/x", upstreamUrl: "http://api/x", status: 200, cid: "corr-fixed-0001" },
+    });
     await fail(client(async () => json(500, { code: "internal_error" })).get("/x", undefined, undefined));
     expect(records.map((r) => r.event)).toContain("api.request.server_error");
   });
@@ -149,12 +155,14 @@ describe("retry behaviour and error classes", () => {
     await fail(client(async () => { ac.abort(); throw new DOMException("a", "AbortError"); }).get("/x", undefined, { signal: ac.signal }));
     expect(events()).toEqual(["api.request.start"]);
   });
-  it("distinguishes network, authentication, permission and server errors for the interface", async () => {
+  it("distinguishes missing configuration, network, authentication, permission and server errors for the interface", async () => {
     const e = async (f: () => Promise<Response>) => fail(client(f, { retries: 0 }).get("/x"));
+    const config = new ApiError({ status: 503, code: "api_not_configured" });
     const net = await e(async () => { throw new TypeError("down"); });
     const auth = await e(async () => json(401, { code: "unauthenticated" }));
     const perm = await e(async () => json(403, { code: "forbidden" }));
     const srv = await e(async () => json(500, { code: "internal_error" }));
+    expect(apiErrorKey(config)).toBe("apiErrors.api_not_configured");
     expect(apiErrorKey(net)).toBe("apiErrors.network_error");
     expect(isSessionProblem(auth)).toBe(true);  expect(isForbidden(auth)).toBe(false);
     expect(isForbidden(perm)).toBe(true);       expect(isSessionProblem(perm)).toBe(false);

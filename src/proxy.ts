@@ -38,7 +38,6 @@ function applyEmbedFraming(response: NextResponse) {
   const ancestors = embedFrameAncestors(process.env.EMBED_ALLOWED_ORIGINS);
   const csp = buildCsp({
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: process.env.NEXT_PUBLIC_ASSET_ORIGINS,
     development: process.env.NODE_ENV === "development",
     httpsOnly: /^(1|true|yes)$/i.test(process.env.SECURITY_HTTPS_ONLY?.trim() ?? ""),

@@ -54,9 +54,6 @@ export const admin = {
     notConfiguredTitle: "Connexion non configurée",
     notConfiguredText: "L'authentification n'est pas configurée sur ce déploiement : l'administration est inaccessible.",
     backToStore: "Retour à la boutique",
-    apiMissingTitle: "Configuration incomplète",
-    apiMissingText: "Le serveur du site répond, mais cette version de l'application ne contient pas l'adresse publique de l'API : le navigateur ne peut donc charger aucune donnée. Demandez à la personne qui déploie le site de renseigner NEXT_PUBLIC_API_BASE_URL au moment de la construction (build), puis de redéployer.",
-    apiMissingCode: "Code : {code}",
   },
   dashboard: {
     title: "Tableau de bord",

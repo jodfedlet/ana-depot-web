@@ -8,8 +8,6 @@ export type AdminAccess =
   | { state: "backend_unreachable"; email: string }
   | { state: "forbidden"; email: string; userId: string }
   | { state: "mfa_required"; me: Me }
-  /** Staff, and the server can reach the API, but THIS BUILD has no public API address: every browser data call would fail before being sent (see `apiNotConfigured`). */
-  | { state: "browser_api_missing"; me: Me }
   | { state: "allowed"; me: Me };
 
 export interface AccessDeps {
@@ -20,8 +18,6 @@ export interface AccessDeps {
   hadSession?: () => boolean;
   getAccessToken: () => Promise<string | null>;
   fetchMe: (accessToken: string) => Promise<MeResult>;
-  /** Whether the browser bundle knows where the API is (`NEXT_PUBLIC_API_BASE_URL`, inlined at build). Omitted = assume yes. */
-  browserApiConfigured?: boolean;
 }
 
 /**
@@ -39,6 +35,6 @@ export async function resolveAdminAccess(deps: AccessDeps): Promise<AdminAccess>
   if (result.kind === "unauthorized") return { state: "session_invalid" };
   if (result.kind === "unreachable") return { state: "backend_unreachable", email: user.email };
   if (result.me.userId !== user.id) return { state: "session_invalid" }; // token and profile must describe the same person
-  if (canAccessAdmin(result.me)) return deps.browserApiConfigured === false ? { state: "browser_api_missing", me: result.me } : { state: "allowed", me: result.me };
+  if (canAccessAdmin(result.me)) return { state: "allowed", me: result.me };
   return result.me.mfaRequired ? { state: "mfa_required", me: result.me } : { state: "forbidden", email: user.email, userId: user.id };
 }

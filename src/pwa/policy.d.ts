@@ -9,7 +9,6 @@ export interface ClassifyInput {
   hasAuthorization?: boolean;
   hasRange?: boolean;
   origin: string;
-  apiOrigin: string | null;
   assetOrigins?: string[];
 }
 export interface CacheableInput {

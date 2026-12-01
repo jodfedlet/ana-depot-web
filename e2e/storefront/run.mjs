@@ -264,6 +264,9 @@ const guest = { first: "Marie", last: "Vérification", phone: uniqPhone(), email
 let guestRef = null;
 await run("guest", async () => {
   section("7. Guest reservation: HTG + USD, real reference, duplicate protection");
+  const policies = await publicApi("/store/policies");
+  const termsVersion = policies.termsVersion;
+  if (!policies.termsRequired || !termsVersion) throw new Error("the test API must publish a terms version in /store/policies");
   const { page } = await newPage(browser);
   const potBefore = (await inventoryOf(P.pot.id)).reserved;
   const teeS = P.tee.variants.find((v) => v.sku === "TEE-001-S");
@@ -278,7 +281,7 @@ await run("guest", async () => {
   await fillContact(page, guest);
   let t = await bodyText(page);
   check("review shows the live pickup address from the API", t.includes("Magasin de vérification (données de test)") && t.includes("1, rue de l'Essai"));
-  check("review shows the terms version label (and no invented legal text)", t.includes(`version ${env.TERMS}`));
+  check("review shows the API-published terms version label (and no invented legal text)", t.includes(`version ${termsVersion}`));
   await page.getByRole("button", { name: "Envoyer la commande" }).click();
   await sleep(300);
   check("submitting without acknowledging the terms is refused, nothing sent", /Cochez la case/.test(await bodyText(page)) && posts.length === 0);
@@ -302,7 +305,7 @@ await run("guest", async () => {
   const d = await detailByRef(guestRef);
   check("backend: reservation pending, unpaid, French, with both currencies", d.status === "PENDING_REVIEW" && d.paymentStatus === "UNPAID" && d.locale === "fr" && d.balances.map((b) => b.currency).sort().join() === "HTG,USD");
   check("backend: totals priced by the server (HTG 2800.00, USD 21.00 = 2 × 10.50 sale)", d.balances.find((b) => b.currency === "HTG").total === "2800.00" && d.balances.find((b) => b.currency === "USD").total === "21.00");
-  check("backend: terms acknowledgement stored with the configured version and a timestamp", d.terms?.version === env.TERMS && !!d.terms?.acceptedAt, JSON.stringify(d.terms));
+  check("backend: terms acknowledgement stored with the API-published version and a timestamp", d.terms?.version === termsVersion && !!d.terms?.acceptedAt, JSON.stringify(d.terms));
   check("backend: stock is held (reserved) for both items, shared across currencies", (await inventoryOf(P.pot.id)).reserved === potBefore + 1 && (await inventoryOf(P.tee.id, teeS.id)).reserved === teeBefore + 2);
   const all = (await admin("GET", `/admin/reservations?q=${guest.phone}`)).body.items;
   check("backend: exactly one reservation exists for this guest", all.length === 1, String(all.length));

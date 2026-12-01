@@ -9,8 +9,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 let fetchMock: ReturnType<typeof vi.fn>;
 const call = (n = 0) => { const [url, init] = fetchMock.mock.calls[n] as unknown as [URL, RequestInit & { headers: Record<string, string> }]; return { url: new URL(String(url)), init, body: init.body ? JSON.parse(String(init.body)) : undefined }; };
 
-beforeEach(() => { process.env.NEXT_PUBLIC_API_BASE_URL = "http://api.test"; session.token = null; fetchMock = vi.fn(async () => json(200, {})); vi.stubGlobal("fetch", fetchMock); });
-afterEach(() => { vi.unstubAllGlobals(); delete process.env.NEXT_PUBLIC_API_BASE_URL; });
+beforeEach(() => { vi.stubGlobal("window", { location: { origin: "http://shop.test" } }); session.token = null; fetchMock = vi.fn(async () => json(200, {})); vi.stubGlobal("fetch", fetchMock); });
+afterEach(() => vi.unstubAllGlobals());
 
 describe("online payment calls (MOCKED fetch: proves wiring, not the real backend or Stripe)", () => {
   it("reads the payment options anonymously", async () => {

@@ -7,7 +7,7 @@ What makes the public storefront crawlable and fast, how it is cached, and what 
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | The public https origin of the storefront (e.g. `https://www.example.com`). **Required for production SEO**: canonical URLs, hreflang, Open Graph URLs, JSON-LD URLs, `sitemap.xml` and the `Sitemap:` line of `robots.txt` are built from it. Without it production emits none of them (and the build prints a warning); development falls back to `http://localhost:3000`. It is the owner's domain: nothing guesses it. |
 | `NEXT_PUBLIC_ASSET_ORIGINS` | Image origins for the CSP (see `docs/security.md`). |
-| `API_BASE_URL` / `NEXT_PUBLIC_API_BASE_URL` | Where the server reads the public catalog from (server-side rendering, proxy, sitemap). |
+| `API_BASE_URL` | Runtime Spring Boot API origin used for server-rendered catalog data and the same-origin browser proxy. |
 
 ## What is server-rendered
 | Route | Rendering | Notes |

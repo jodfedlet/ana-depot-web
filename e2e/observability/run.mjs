@@ -2,8 +2,8 @@
  * OBSERVABILITY browser suite (Chromium): the administration Dashboard and Reservations against the REAL Spring Boot API, with the failures a developer has to be able to diagnose.
  *
  *   1. Dashboard loads real API data            2. Reservations loads real API data (paging, total from the API)
- *   3. API requests are easy to identify         (correlation id on every call, `_op` label in `next dev`, distinct names)
- *   4. A failed API request is diagnosable       (translated message + code + reference in the page, structured line in the console with the same reference)
+ *   3. API requests are easy to identify         (same-origin `/api/v1/**`, correlation id, `_op` label in `next dev`)
+ *   4. A failed API request is diagnosable       (safe translated message + reference in the page, structured line in the console with the same reference)
  *   5. Retry really sends a new request and the page recovers (and a failed WRITE-style call is never repeated by the client)
  *   6. No Next.js development indicator remains  (run against `next dev`; reports N/A against a production build)
  *   7. No excessive or duplicate requests        (no identical API call twice, bounded `_rsc` prefetch traffic)
@@ -83,13 +83,13 @@ function chromiumPath() { if (process.env.CHROMIUM_PATH) return process.env.CHRO
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: process.env.E2E_HEADED !== "1" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
-const apiCalls = [];      // every request to the API origin: { method, url, headers, status, cid, t }
+const apiCalls = [];      // same-origin proxy requests: { method, url, headers, status, cid, t }
 const rscCalls = [];
 const consoleLines = [];
 const pageErrors = [];
 page.on("request", (r) => {
   const u = new URL(r.url());
-  if (r.url().startsWith(API)) apiCalls.push({ method: r.method(), url: r.url(), path: u.pathname, query: u.search, headers: r.headers(), t: Date.now(), status: null, cid: null });
+  if (r.url().startsWith(WEB) && u.pathname.startsWith("/api/v1/")) apiCalls.push({ method: r.method(), url: r.url(), path: u.pathname, query: u.search, headers: r.headers(), t: Date.now(), status: null, cid: null });
   if (u.searchParams.has("_rsc")) rscCalls.push({ path: u.pathname, t: Date.now() });
 });
 page.on("response", (r) => { const c = apiCalls.findLast((x) => x.url === r.url() && x.status === null); if (c) { c.status = r.status(); c.cid = r.headers()["x-correlation-id"] ?? null; } });
@@ -109,7 +109,6 @@ await page.waitForLoadState("networkidle").catch(() => {});
 // ------------------------------------------------------------------------------------------------ 1. Dashboard
 section("1. The Dashboard loads real API data");
 const dashStart = apiCalls.length;
-const dashRsc = rscCalls.length;
 await page.goto(`${WEB}/fr/admin/dashboard`);
 const dashLoaded = await until(async () => (await page.locator('main [role="alert"]').count()) === 0 && /Prêt pour l'ouverture/.test(await mainText()) && /Commandes/i.test(await mainText()));
 await sleep(1500);
@@ -166,15 +165,15 @@ section("4. A failed API request is diagnosable   5. Retry sends a new request a
 let mode = "server_error";
 let intercepted = 0;
 const SERVER_CID = "e2e-failing-cid-0001";
-await page.route(`${API}/api/v1/admin/reservations*`, async (route) => {
+await page.route(`${WEB}/api/v1/admin/reservations*`, async (route) => {
   if (new URL(route.request().url()).pathname !== "/api/v1/admin/reservations") return route.continue();
   const isList = /size=20/.test(new URL(route.request().url()).search);   // the page's list call (the shell's counter call is `size=5`)
   if (isList) intercepted++;
   if (!isList && mode !== "network") return route.continue();
-  if (mode === "unavailable") return route.fulfill({ status: 503, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID, "access-control-allow-origin": WEB, "access-control-expose-headers": "X-Correlation-Id" }, body: JSON.stringify({ status: 503, code: "storage_unavailable", correlationId: SERVER_CID }) });
-  if (mode === "server_error") return route.fulfill({ status: 500, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID, "access-control-allow-origin": WEB, "access-control-expose-headers": "X-Correlation-Id" }, body: JSON.stringify({ status: 500, code: "internal_error", detail: "Something went wrong.", correlationId: SERVER_CID }) });
+  if (mode === "unavailable") return route.fulfill({ status: 503, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID }, body: JSON.stringify({ status: 503, code: "storage_unavailable", correlationId: SERVER_CID }) });
+  if (mode === "server_error") return route.fulfill({ status: 500, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID }, body: JSON.stringify({ status: 500, code: "internal_error", detail: "Something went wrong.", correlationId: SERVER_CID }) });
   if (mode === "network") return route.abort("connectionrefused");
-  if (mode === "forbidden") return route.fulfill({ status: 403, contentType: "application/problem+json", headers: { "access-control-allow-origin": WEB }, body: JSON.stringify({ status: 403, code: "forbidden" }) });
+  if (mode === "forbidden") return route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify({ status: 403, code: "forbidden" }) });
   return route.continue();
 });
 const failStart = consoleLines.length;
@@ -182,8 +181,8 @@ await page.goto(`${WEB}/fr/admin/reservations?page=0`);
 const alert = await until(async () => { const a = page.locator('main [data-testid="error-details"]'); return (await a.count()) ? a.first().innerText() : null; }, 20000);
 await shot("4-failed-request");
 const errText = await mainText();
-check("the user sees a clear, translated message and the Retry button (no raw backend text)", /Impossible de charger cette page/.test(errText) && /Réessayer/.test(errText) && !/Something went wrong|internal_error:/.test(errText.replace(/Code : internal_error/, "")), errText.slice(0, 160));
-check("the page shows the error code and the correlation id to quote", !!alert && alert.includes("internal_error") && alert.includes(SERVER_CID), alert);
+check("the user sees a clear, translated message and Retry, with no raw backend text or diagnostic code", /Une erreur est survenue de notre côté/.test(errText) && /Réessayer/.test(errText) && !/Something went wrong|internal_error/.test(errText), errText.slice(0, 160));
+check("the page shows only the safe correlation reference", !!alert && alert.includes(SERVER_CID) && !alert.includes("internal_error"), alert);
 const failedLine = consoleLines.slice(failStart).find((l) => l.text.includes("api.request.server_error"));
 check("the console holds a structured line with method, route, status and the SAME id", !!failedLine && failedLine.text.includes("GET /api/v1/admin/reservations") && failedLine.text.includes("500") && failedLine.text.includes(SERVER_CID), failedLine?.text);
 check("a 500 is NOT retried automatically (one request; the person decides)", intercepted === 1, `intercepted=${intercepted}`);
@@ -214,7 +213,7 @@ mode = "network";
 const netStart = consoleLines.length;
 await page.goto(`${WEB}/fr/admin/reservations?page=0`);
 const netDetails = await until(async () => { const a = page.locator('main [data-testid="error-details"]'); return (await a.count()) ? a.first().innerText() : null; }, 20000);
-check("a network failure is told apart: its own message and code", /Connexion impossible/.test(await mainText()) && /network_error/.test(netDetails ?? ""), netDetails);
+check("a network failure has its own localized customer message and only a safe reference", /Connexion impossible/.test(await mainText()) && !/network_error/.test(netDetails ?? ""), netDetails);
 check("the console has api.request.network_error (warn) and retries logged", consoleLines.slice(netStart).some((l) => l.text.includes("api.request.network_error")) && consoleLines.slice(netStart).some((l) => l.text.includes("api.request.retry")), "");
 mode = "ok";
 await page.getByRole("button", { name: "Réessayer" }).click();
@@ -228,7 +227,7 @@ await shot("5b-forbidden");
 check("a permission failure is told apart (403 -> access denied, no data, no retry loop)", !!forbidden && (await page.locator("main table tbody tr").count()) === 0, "");
 check("it was logged as api.auth.forbidden", consoleLines.some((l) => l.text.includes("api.auth.forbidden")), "");
 mode = "ok";
-await page.unroute(`${API}/api/v1/admin/reservations*`);
+await page.unroute(`${WEB}/api/v1/admin/reservations*`);
 
 // ------------------------------------------------------------------------------------------------ 6. dev indicator
 section("6. No Next.js development indicator");
@@ -250,7 +249,7 @@ check("the Ana Dépôt interface itself is intact (header, navigation, title)", 
 section("7. No excessive or duplicate requests");
 const fresh = await ctx.newPage();
 const freshApi = [], freshRsc = [];
-fresh.on("request", (r) => { const u = new URL(r.url()); if (r.url().startsWith(API)) freshApi.push({ key: `${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
+fresh.on("request", (r) => { const u = new URL(r.url()); if (r.url().startsWith(WEB) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
 await fresh.goto(`${WEB}/fr/admin/dashboard`);
 await sleep(7000);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());

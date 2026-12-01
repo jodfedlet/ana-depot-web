@@ -5,7 +5,7 @@
  * The single most important property: a response is only ever cached when this file says so, and it says so ONLY for
  *   - hashed build assets,
  *   - public storefront pages (an ALLOW-list of paths, everything else is treated as private),
- *   - the PUBLIC catalog read endpoints of the API (an ALLOW-list, GET, no Authorization header),
+ *   - the PUBLIC catalog read endpoints of the same-origin API proxy (an ALLOW-list, GET, no Authorization header),
  *   - images.
  * Staff pages (/admin), account, auth, reservation creation/tracking, every request carrying credentials, Supabase traffic and every non-GET
  * request are never cached and never served from a cache.
@@ -22,7 +22,7 @@
   /** Public pages that may be kept for offline reading (after the locale): home, catalog, product, cart, search, info pages. The bare `/` (the manifest's start_url, redirected to a language by the proxy) is allowed so an installed app can open offline; the redirect itself is never stored, `fallbackKeys` answers from the saved language home. */
   var PUBLIC_PAGE = /^(\/|\/(fr|ht)(\/(products(\/[^/]+)?|cart|search|info\/[^/]+))?\/?)$/;
 
-  /** The public, anonymous catalog endpoints of the API. `/api/v1/admin/**`, `/me/**` and `/reservations/**` can never match. */
+  /** The public, anonymous catalog endpoints of the same-origin API proxy. `/api/v1/admin/**`, `/me/**` and `/reservations/**` can never match. */
   var PUBLIC_API = /^\/api\/v1\/(products|products\/search|products\/[^/]+|categories|categories\/[^/]+|store\/pickup)\/?$/;
 
   /** The offline notice and its two helper files: precached at install, always answered from the cache. */
@@ -61,7 +61,7 @@
 
   /**
    * Decides what the worker does with a request.
-   *   input: { url, method, mode, destination, hasAuthorization, hasRange, origin (of the app), apiOrigin (or null), assetOrigins (array, may be empty) }
+   *   input: { url, method, mode, destination, hasAuthorization, hasRange, origin (of the app), assetOrigins (array, may be empty) }
    *   output: "bypass"   -> not intercepted at all (the browser handles it; nothing cached)
    *           "static"   -> hashed build asset: cache-first
    *           "page"     -> public storefront page: network-first with timeout, cached copy offline
@@ -78,7 +78,6 @@
     if (u.protocol !== "http:" && u.protocol !== "https:") return "bypass";
 
     if (u.origin !== r.origin) {
-      if (r.apiOrigin && u.origin === r.apiOrigin) return PUBLIC_API.test(u.pathname) ? "api" : "bypass";
       if (r.destination === "image") {
         var allowed = r.assetOrigins && r.assetOrigins.length ? r.assetOrigins.indexOf(u.origin) !== -1 : true;
         return allowed ? "image" : "bypass";
@@ -91,7 +90,9 @@
     if (SHELL_FILES.indexOf(p) !== -1) return "shell";
     if (p.indexOf("/_next/static/") === 0) return "static";
     if (p.indexOf("/_next/image") === 0) return "image";
-    if (p.indexOf("/_next/") === 0 || p.indexOf("/api/") === 0) return "bypass";
+    if (p.indexOf("/_next/") === 0) return "bypass";
+    if (p.indexOf("/api/v1/") === 0) return PUBLIC_API.test(p) ? "api" : "bypass";
+    if (p.indexOf("/api/") === 0) return "bypass";
     if (r.mode === "navigate") {
       if (isPrivatePath(p)) return "private-page";
       return isPublicPage(p) ? "page" : "private-page"; // unknown pages are treated as private: safe by default

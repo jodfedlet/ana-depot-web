@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assetOriginsOf, buildCsp, originOf } from "./csp";
 import { PRIVATE_PAGE_SOURCES, securityHeaders, securityWarnings } from "./headers";
 
-const base = { supabaseUrl: "https://abc.supabase.co/", apiBaseUrl: "https://api.example.com/base/path", assetOrigins: "https://img.example.com, https://cdn.example.com/x" };
+const base = { supabaseUrl: "https://abc.supabase.co/", assetOrigins: "https://img.example.com, https://cdn.example.com/x" };
 const directive = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
 
 describe("originOf", () => {
@@ -21,10 +21,10 @@ describe("originOf", () => {
 describe("buildCsp", () => {
   const csp = buildCsp(base);
   it("allows only the configured origins to be connected to (the asset origins too: the service worker fetches images)", () => {
-    expect(directive(csp, "connect-src")).toBe("connect-src 'self' https://abc.supabase.co https://api.example.com https://img.example.com https://cdn.example.com");
+    expect(directive(csp, "connect-src")).toBe("connect-src 'self' https://abc.supabase.co https://img.example.com https://cdn.example.com");
   });
   it("never opens connect-src wider than the configured origins, even without asset origins", () => {
-    expect(directive(buildCsp({ ...base, assetOrigins: undefined }), "connect-src")).toBe("connect-src 'self' https://abc.supabase.co https://api.example.com");
+    expect(directive(buildCsp({ ...base, assetOrigins: undefined }), "connect-src")).toBe("connect-src 'self' https://abc.supabase.co");
   });
   it("allows images from the asset origins, data and blob only", () => {
     expect(directive(csp, "img-src")).toBe("img-src 'self' data: blob: https://img.example.com https://cdn.example.com");
@@ -51,7 +51,7 @@ describe("buildCsp", () => {
     expect(buildCsp({ ...base, httpsOnly: true })).toContain("upgrade-insecure-requests");
   });
   it("ignores a configured value that is not an http(s) URL (no injection through env)", () => {
-    const evil = buildCsp({ supabaseUrl: "https://ok.test; script-src *", apiBaseUrl: "javascript:x", assetOrigins: "https://x.test; default-src *" });
+    const evil = buildCsp({ supabaseUrl: "https://ok.test; script-src *", assetOrigins: "https://x.test; default-src *" });
     expect(evil.split(";").length).toBe(buildCsp({}).split(";").length);
     expect(evil).not.toContain("script-src *");
   });

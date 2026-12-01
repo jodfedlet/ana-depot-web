@@ -11,7 +11,6 @@ import { AdminShell } from "./admin-shell";
 import { StaffMfa } from "./staff-mfa";
 import { Link } from "@/i18n/link";
 import { getAdminAccess } from "@/lib/auth/supabase-server";
-import { logger } from "@/lib/observability/logger";
 
 const displayName = (email: string) => {
   const local = email.split("@")[0] ?? "";
@@ -37,21 +36,6 @@ export async function AdminGate({ locale, children }: { locale: Locale; children
   }
 
   const t = getT(locale);
-  if (access.state === "browser_api_missing") {
-    // The server reached the API (this very page rendered), but the browser bundle was built without NEXT_PUBLIC_API_BASE_URL: nothing in the administration could load data.
-    // Say so plainly instead of rendering a shell whose every screen fails with "not connected".
-    logger.error("web", "admin.config.browser_api_missing", { code: "api_not_configured", hint: "NEXT_PUBLIC_API_BASE_URL is empty in this build; set it at build time (it is inlined) and redeploy." });
-    return (
-      <div className="grid min-h-dvh place-items-center bg-sand-50 p-4">
-        <main id="main" className="w-full max-w-lg rounded-card border border-line bg-surface p-4">
-          <EmptyState icon={<Settings2 aria-hidden />} title={t("admin.guard.apiMissingTitle")} description={t("admin.guard.apiMissingText")}>
-            <ButtonLink href="/" variant="outline">{t("admin.guard.backToStore")}</ButtonLink>
-          </EmptyState>
-          <p className="mt-4 border-t border-line pt-4 text-caption text-ink-soft">{t("admin.guard.apiMissingCode", { code: "api_not_configured" })}</p>
-        </main>
-      </div>
-    );
-  }
   if (access.state === "mfa_required") {
     // an active team member whose session has not passed the second factor yet: nothing of the administration is rendered, only the verification step
     return (

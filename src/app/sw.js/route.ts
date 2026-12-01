@@ -24,7 +24,6 @@ const originOf = (value: string | undefined): string | null => {
 export function GET() {
   const config = {
     version: process.env.PWA_VERSION ?? "dev",
-    apiOrigin: originOf(process.env.NEXT_PUBLIC_API_BASE_URL),
     // Optional allow-list of image hosts (comma separated origins). Empty = any host may serve images (they are only ever images).
     assetOrigins: (process.env.NEXT_PUBLIC_ASSET_ORIGINS ?? "").split(",").map((o) => originOf(o.trim())).filter((o): o is string => !!o),
   };

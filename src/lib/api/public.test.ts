@@ -11,12 +11,12 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const call = (n = 0) => { const [url, init] = fetchMock.mock.calls[n] as unknown as [URL, RequestInit & { headers: Record<string, string> }]; return { url: new URL(String(url)), init }; };
 
 beforeEach(() => {
-  process.env.NEXT_PUBLIC_API_BASE_URL = "http://api.test";
+  vi.stubGlobal("window", { location: { origin: "http://shop.test" } });
   session.token = null;
   fetchMock = vi.fn(async () => json(200, { items: [], page: 0, size: 12, totalItems: 0, totalPages: 0 }));
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => { vi.unstubAllGlobals(); delete process.env.NEXT_PUBLIC_API_BASE_URL; });
+afterEach(() => vi.unstubAllGlobals());
 
 describe("query building (URL query -> API parameters)", () => {
   it("sends zero-based pages, the documented filters and repeated attr/brand parameters", () => {
@@ -108,9 +108,4 @@ describe("storefront calls (MOCKED fetch: proves wiring, not the real backend)",
     expect(call().init.headers.Authorization).toBe("Bearer tok");
   });
 
-  it("reports a missing API base URL as a configuration problem, not a crash", async () => {
-    delete process.env.NEXT_PUBLIC_API_BASE_URL;
-    const error = await getPickup().catch((e: unknown) => e);
-    expect((error as ApiError).problem.code).toBe("api_not_configured");
-  });
 });

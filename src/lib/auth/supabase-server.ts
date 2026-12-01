@@ -1,5 +1,5 @@
 import "server-only";
-import { browserApiBaseUrl, serverApiBaseUrl } from "@/lib/api/base-url";
+import { serverApiBaseUrl } from "@/lib/api/base-url";
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
@@ -57,6 +57,5 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
     hadSession: () => store.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token")),
     getAccessToken: async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null),
     fetchMe: async (accessToken) => fetchMe({ apiBaseUrl: serverApiBaseUrl(), accessToken, correlationId: (await headers()).get(CORRELATION_HEADER) ?? undefined }),
-    browserApiConfigured: Boolean(browserApiBaseUrl()),
   });
 });

@@ -46,7 +46,7 @@ export function apiErrorKey(error: unknown): ApiErrorKey {
  */
 export const isUncertainOutcome = (error: unknown): boolean => {
   const p = problemOf(error);
-  return !!p && (p.code === "timeout" || p.code === "network_error" || p.status === 502 || p.status === 503 || p.status === 504);
+  return !!p && p.code !== "api_not_configured" && (p.code === "timeout" || p.code === "network_error" || p.status === 502 || p.status === 503 || p.status === 504);
 };
 
 export const isSessionProblem = (error: unknown): boolean => {
@@ -72,4 +72,4 @@ export const isVersionConflict = (error: unknown): boolean => problemOf(error)?.
 export const isForbidden = (error: unknown): boolean => problemOf(error)?.status === 403;
 
 /** A failure where the write may or may not have been applied (no answer, or the gateway/server failed): the retry must reuse the same idempotency key. */
-export const isTransientError = (error: unknown): boolean => { const p = problemOf(error); return !!p && (p.code === "timeout" || p.code === "network_error" || p.status >= 502); };
+export const isTransientError = (error: unknown): boolean => { const p = problemOf(error); return !!p && p.code !== "api_not_configured" && (p.code === "timeout" || p.code === "network_error" || p.status >= 502); };

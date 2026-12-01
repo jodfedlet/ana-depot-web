@@ -7,7 +7,7 @@ const P = createRequire(import.meta.url)("./policy.js") as typeof Policy;
 
 const ORIGIN = "https://shop.example";
 const API = "https://api.example";
-const base = { method: "GET", mode: "cors", destination: "", origin: ORIGIN, apiOrigin: API, assetOrigins: ["https://img.example"] };
+const base = { method: "GET", mode: "cors", destination: "", origin: ORIGIN, assetOrigins: ["https://img.example"] };
 const classify = (url: string, extra: Partial<Policy.ClassifyInput> = {}) => P.classify({ ...base, url, ...extra });
 const nav = (path: string) => classify(`${ORIGIN}${path}`, { mode: "navigate", destination: "document" });
 
@@ -34,19 +34,20 @@ describe("classify: what the worker may touch", () => {
 
   it("only caches the public catalog endpoints of the API", () => {
     for (const p of ["/api/v1/products", "/api/v1/products/search", "/api/v1/products/clou-acier", "/api/v1/categories", "/api/v1/categories/maison", "/api/v1/store/pickup"]) {
-      expect(classify(`${API}${p}`)).toBe("api");
+      expect(classify(`${ORIGIN}${p}`)).toBe("api");
     }
     for (const p of ["/api/v1/admin/products", "/api/v1/admin/reports/overview", "/api/v1/me", "/api/v1/me/reservations", "/api/v1/reservations", "/api/v1/reservations/lookup", "/api/v1/uploads", "/actuator/health"]) {
-      expect(classify(`${API}${p}`)).toBe("bypass");
+      expect(classify(`${ORIGIN}${p}`)).toBe("bypass");
     }
+    expect(classify(`${API}/api/v1/products`)).toBe("bypass");
   });
 
   it("never touches a request that carries credentials, a write, or a range", () => {
-    expect(classify(`${API}/api/v1/products`, { hasAuthorization: true })).toBe("bypass");
-    expect(classify(`${API}/api/v1/me`, { hasAuthorization: true })).toBe("bypass");
+    expect(classify(`${ORIGIN}/api/v1/products`, { hasAuthorization: true })).toBe("bypass");
+    expect(classify(`${ORIGIN}/api/v1/me`, { hasAuthorization: true })).toBe("bypass");
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-      expect(classify(`${API}/api/v1/reservations`, { method })).toBe("bypass");
-      expect(classify(`${API}/api/v1/products`, { method })).toBe("bypass");
+      expect(classify(`${ORIGIN}/api/v1/reservations`, { method })).toBe("bypass");
+      expect(classify(`${ORIGIN}/api/v1/products`, { method })).toBe("bypass");
       expect(classify(`${ORIGIN}/fr/cart`, { method, mode: "navigate" })).toBe("bypass");
     }
     expect(classify(`${ORIGIN}/_next/static/a.js`, { hasRange: true })).toBe("bypass");

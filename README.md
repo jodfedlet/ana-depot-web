@@ -171,18 +171,14 @@ Verification e-mails never leave your machine: read them in **Mailpit** at <http
 cd ../                                   # ana-depot-api
 export JAVA_HOME=~/.sdkman/candidates/java/25.0.1-tem     # or wherever your JDK 25 is
 cp .env.example .env
-$EDITOR .env      # set SPRING_DATASOURCE_PASSWORD (any strong value) and, for local sign-in, the two lines below
-#   SUPABASE_URL=http://127.0.0.1:54321
-#   SUPABASE_JWT_ISSUER=http://127.0.0.1:54321/auth/v1
-#   ANA_CORS_ALLOWED_ORIGINS=http://127.0.0.1:3000
-#   ANA_TERMS_VERSION=2026-01          # any label; the web's NEXT_PUBLIC_TERMS_VERSION must be identical
+$EDITOR .env      # replace SPRING_DATASOURCE_PASSWORD from the local-only sample
 set -a; source .env; set +a              # Spring does not read .env itself
 docker compose up -d postgres
-SPRING_PROFILES_ACTIVE=local mvn spring-boot:run     # Flyway creates the schema on start-up
+mvn spring-boot:run                       # .env.example selects local and includes local Supabase URL/issuer defaults
 curl localhost:8080/actuator/health                  # {"status":"UP"}
 ```
 **Database migrations** are applied automatically by the API at every start (Flyway, `src/main/resources/db/migration`); there is no separate step. Hibernate only validates that the entities match the schema.
-`.env.example` contains `<placeholder>` values for every setting: **replace each one you keep with a real value and delete or empty the others** (a line such as `R2_ACCOUNT_ID=<cloudflare-account-id>` breaks `source .env`, and a half-filled `R2_*` group is logged as an error). Leaving all `R2_*` empty keeps image uploads disabled; the API says so rather than failing silently.
+The API example supplies local database and Supabase URL defaults. Replace the local database password; uncomment and fill only optional integration groups you use. Never uncomment half of the R2 group: leave it all unset to keep image uploads disabled.
 
 ### 4.4 Configure and start the web app
 
@@ -190,12 +186,10 @@ curl localhost:8080/actuator/health                  # {"status":"UP"}
 cd ../ana-depot-web
 cp .env.example .env.local
 ```
-Fill `.env.local` (full reference in §4.5):
+The example already points at the local API and Supabase URL. Copy the publishable key printed by `supabase status` into `.env.local`:
 ```
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<the publishable key printed by `supabase status`>
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
-NEXT_PUBLIC_TERMS_VERSION=2026-01
 ```
 ```bash
 npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
@@ -211,24 +205,25 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 
 ### 4.6 Environment variable reference
 
-**Web app** (`.env.local` locally; *Build variables* on Cloudflare). `NEXT_PUBLIC_*` values are **inlined at build time**: after changing one, rebuild. Every value below is public by design; the web app needs **no secret**.
+**Web app** (`.env.local` locally; build/runtime variables on Cloudflare). `NEXT_PUBLIC_*` and `PWA_VERSION` are build-time values. Server-only runtime settings are not exposed to the browser. `ANA_SERVER_RATE_LIMIT_TOKEN` is an optional secret shared with the API.
 
-| Variable | Purpose | Required | Example (safe) | Where to get it |
-|---|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | **yes** | `https://abcd1234.supabase.co`, local `http://127.0.0.1:54321` | Supabase dashboard → Project Settings → API (or *Connect*) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | the project's **public** key. The build refuses a secret/service-role key | **yes** | `sb_publishable_…` | same page → API Keys → *Publishable key* |
-| `NEXT_PUBLIC_API_BASE_URL` | public URL of the API, no trailing slash. The browser calls it directly | **yes** | `https://api.example.com`, local `http://localhost:8080` | where you host the API |
-| `NEXT_PUBLIC_TERMS_VERSION` | label of the reservation terms in force; **must equal the API's `ANA_TERMS_VERSION`**. Empty = reservations cannot be sent | **yes** (to take reservations) | `2026-01` | decided by the business |
-| `NEXT_PUBLIC_TERMS_URL` | where the terms are published (`/info/terms` or an https URL) | no | `/info/terms` | |
-| `NEXT_PUBLIC_SITE_URL` | public https origin: canonical URLs, sitemap, robots | **yes** in production | `https://www.example.com` | your domain |
-| `NEXT_PUBLIC_ASSET_ORIGINS` | origin(s) product images come from; becomes the CSP `img-src` | **yes** in production | `https://images.example.com`, local MinIO `http://127.0.0.1:9000` | the R2 public domain |
-| `SECURITY_HTTPS_ONLY` | `true` = HSTS, `upgrade-insecure-requests`, `Secure` auth cookies | **yes** in production (HTTPS only) | `true` | leave unset for plain-http local runs |
-| `SECURITY_CSP_REPORT_ONLY` | `true` = observe the CSP without blocking | no | `true` | |
-| `API_BASE_URL` | server-only API address if different from the public one (e.g. internal network) | no | `http://api.internal:8080` | runtime variable |
-| `AUTH_SETTINGS_TTL_SECONDS` | how long the server remembers which sign-in methods Supabase offers. Default 60; `0` = every request | no | `60` | |
-| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | **optional allow-list and order** of the OAuth providers offered, comma-separated Supabase identifiers (`google,apple,facebook,github,azure`…; `microsoft` is read as `azure`; unsupported names are ignored and logged). Empty = offer every provider the Supabase project reports as enabled (§6.3). Providers not enabled in Supabase are never shown. **Build-time** | no | `google,apple` | |
-| `PWA_VERSION` | pin the service-worker cache name (default: one per build) | no | `2026-11-29` | |
-| `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | tests only (fake Stripe). Never set | no | | |
+| Variable | Scope | Purpose / requirement |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Build, public | Required for Supabase Auth; local default is `http://127.0.0.1:54321`. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Build, public | Required for sign-in; use only the project's public key. The build rejects service-role/secret keys. |
+| `NEXT_PUBLIC_SITE_URL` | Build, public | Required in production for canonical URLs, sitemap and robots; set to the local web origin during development. |
+| `NEXT_PUBLIC_ASSET_ORIGINS` | Build, public | Set in deployments serving product images; comma-separated R2/CDN origins used by CSP and the service worker. |
+| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build, public | Optional OAuth provider allow-list and order; empty offers every provider Supabase reports enabled. |
+| `NEXT_PUBLIC_API_DEBUG` | Build, public | Optional browser diagnostic logging; normally false/unset in production. |
+| `PWA_VERSION` | Build | Optional service-worker cache version; otherwise generated per build. |
+| `API_BASE_URL` | Server runtime | Required upstream Spring Boot origin for SSR and `/api/v1/**` proxy. The local example defaults to `http://127.0.0.1:8080`; Cloudflare requires a Worker runtime variable. |
+| `AUTH_SETTINGS_TTL_SECONDS` | Server runtime | Optional auth-settings cache duration in seconds (default 60; `0` disables caching). |
+| `ANA_SERVER_RATE_LIMIT_TOKEN` | Server runtime secret | Optional shared secret for storefront server-side catalog reads; if used, it must match the API value. |
+| `ANA_DEBUG` | Server runtime | Optional additional server diagnostics; normally unset in production. |
+| `SECURITY_HTTPS_ONLY` | Build + server runtime | Set true for HTTPS-only deployments (HSTS/build headers and Secure auth cookies); false for local HTTP. |
+| `SECURITY_CSP_REPORT_ONLY` | Build + server runtime | Optional observe-only CSP mode. |
+| `EMBED_ALLOWED_ORIGINS` | Build + server runtime | Optional comma-separated exact origins allowed to frame embed pages; no wildcards. |
+| `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | Local test build only | Optional fake-Stripe redirect origin; never set in deployment. |
 
 **API** (`ana-depot-api/.env` locally; secrets/variables of the container host in production). Complete list with comments: [`.env.example`](../ana-depot-api/.env.example),
 [`docs/staging/api.staging.env.template`](../ana-depot-api/docs/staging/api.staging.env.template), `application.yaml`.
@@ -240,8 +235,8 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` | where tokens are verified (`<url>/auth/v1`). With both empty **every token is rejected** | yes | Supabase → Project Settings → API |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_AUDIENCE` | optional key-set URL override; audience default `authenticated` | no | |
 | `ANA_STAFF_REQUIRE_MFA` | staff need a second factor. **Default `true` in profile `prod`**, `false` otherwise | no | |
-| `ANA_CORS_ALLOWED_ORIGINS` | exact storefront origin(s), comma-separated, no wildcard | **yes** | your storefront URL |
-| `ANA_TERMS_VERSION` | must equal the web's `NEXT_PUBLIC_TERMS_VERSION` | yes | |
+| `ANA_CORS_ALLOWED_ORIGINS` | exact browser origins allowed to call the API directly; the same-origin web proxy does not require CORS | required for approved direct browser clients | your storefront URL |
+| `ANA_TERMS_VERSION` | Optional configuration fallback for the terms published by the API; the storefront reads current terms from `/api/v1/store/policies` | only when configuring terms by environment | |
 | `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | image storage (all or none). *Secrets* | to upload images | Cloudflare → R2 (§5.5) |
 | `ANA_MAIL_MODE`, `ANA_MAIL_FROM_ADDRESS`, `ANA_MAIL_SMTP_*`, `ANA_WEB_BASE_URL` | customer e-mail (`smtp` in prod; `log` writes files in development) | prod | your SMTP provider |
 | `ANA_STRIPE_ENABLED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ANA_STRIPE_ENABLED_CURRENCIES`, `ANA_STRIPE_RETURN_BASE_URL` | optional online payment (off by default) | no | Stripe dashboard ([`docs/payments-stripe.md`](../ana-depot-api/docs/payments-stripe.md)) |
@@ -383,7 +378,7 @@ Roles (fixed): **Owner** (everything, including team and settings), **Manager** 
 |---|---|---|
 | **"Accès refusé"** with your e-mail | You are signed in but are not a team member | Check the e-mail shown is the account you provisioned. Copy the ID shown and compare it with the value you gave the API. If you never provisioned it: §6.4. If you hold an invitation code: use the link on the same page |
 | API log: `…is set but IGNORED: the store already has team members` | The one-time setup already ran, possibly for a **different** account (a wrong but valid ID uses it up) | Any SQL client on the application's database: `select user_id, active, role, note, granted_at from <schema>.staff_members;`. If the wrong account is listed and nobody else uses the administration yet: `delete from <schema>.staff_members where user_id = '<wrong id>';`, then provision again (§6.4). Never do this once real colleagues exist |
-| **"Vérification des autorisations impossible"** | The website cannot reach the API (or got an unexpected answer). Access is refused for safety | Check `NEXT_PUBLIC_API_BASE_URL` (a build variable), that the API is up (`/actuator/health`), and that it can verify tokens (`SUPABASE_URL` set to the **same** project) |
+| **"Vérification des autorisations impossible"** | The website cannot reach the API (or got an unexpected answer). Access is refused for safety | Check the Worker runtime `API_BASE_URL`, that the API is up (`/actuator/health`), and that it can verify tokens (`SUPABASE_URL` set to the **same** project) |
 | You are sent back to sign-in with *session expired* | The login expired or was revoked | Sign in again |
 | The second-factor screen appears | Normal for team members in production | Enrol or enter your code. Lost your phone: use a recovery code ("I lost my authenticator"); without one, an operator must remove your factor in the Supabase dashboard (Authentication → Users; the exact screen is not verified, see [`auth.md`](../ana-depot-api/docs/auth.md)) |
 | "Account creation closed" when you try to sign up | Supabase *Allow new users to sign up* is off | Switch it on, or create the user in the dashboard (§6.1 B) |
@@ -449,9 +444,9 @@ Safety: browser suites that **write** data refuse to run unless every URL is exp
 
 Example, stub-stack run (exercises the administration entry point, provider buttons (any provider, one card), closed sign-up, e-mail registration, locale routes):
 ```bash
-NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 npm run build
 node e2e/stub-supabase/stub.mjs &
-AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npx next start -p 3100 -H 127.0.0.1 &
+AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 npx next start -p 3100 -H 127.0.0.1 &
 WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
 ```
 **What is not covered by any test:** hosted Supabase, a real Google round trip, real R2, real Cloudflare deployment, real Stripe, a physical phone for the PWA.
@@ -463,10 +458,10 @@ WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
 
 ### Web app (Cloudflare Workers via OpenNext)
 - **Build/deploy commands** (Workers Builds, one project per Worker): development `npm run cf:build:dev` then `npm run cf:deploy:dev` (Worker `ana-depot-web-dev`, `wrangler.dev.jsonc`); production `npm run cf:build:prod` then `npm run cf:deploy:prod` (Worker `ana-depot-web`, `wrangler.jsonc`). The Worker name in the dashboard must equal `name` in the config. Root directory `/`, production branch `main`, Node 24 from `.node-version`.
-- **Variables:** every `NEXT_PUBLIC_*` and `SECURITY_*` value of §4.6 goes under **Settings → Build → Variables and secrets** (they are inlined at build time; a change needs a new build). `API_BASE_URL` is the only runtime variable. **The web app needs no secret.**
-  Production minimum: the three Supabase/API values, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TERMS_VERSION`, `NEXT_PUBLIC_ASSET_ORIGINS`, `SECURITY_HTTPS_ONLY=true`. The API must be reachable during the build.
+- **Variables:** configure build-time public values and security settings as in §4.6 under **Settings → Build → Variables and secrets**. `API_BASE_URL` and other server-only settings belong in Worker runtime variables/secrets, not build variables. The Worker never needs Supabase service-role, database, R2 or Stripe credentials.
+  Production minimum: the public Supabase URL/key, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ASSET_ORIGINS` when serving product images, `SECURITY_HTTPS_ONLY=true` in build and runtime, and the environment's runtime `API_BASE_URL`. The API must be reachable from the running Worker, not from build machines.
 - **Cloudflare resources:** a private R2 cache bucket (`ana-depot-web-cache` / `-dev-cache`, created by the deploy step) and two Durable Object classes, declared in `wrangler*.jsonc`.
-- **Domain and redirect URLs:** add the domain under the Worker's *Settings → Domains & Routes*, then make the same origin appear in `NEXT_PUBLIC_SITE_URL`, the API's `ANA_CORS_ALLOWED_ORIGINS`, and Supabase *Site URL* + *Redirect URLs* (§5.3), and redeploy.
+- **Domain and redirect URLs:** add the domain under the Worker's *Settings → Domains & Routes*, then make the same origin appear in `NEXT_PUBLIC_SITE_URL` and Supabase *Site URL* + *Redirect URLs* (§5.3), and redeploy.
 - **Every push to `main` builds and deploys** when Workers Builds is connected.
 
 ### API (container)
@@ -504,12 +499,12 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | Verification e-mail never arrives / link says invalid | built-in sender limits or no SMTP; templates not the token-hash ones; link opened in another browser for a PKCE flow | configure SMTP and the templates (§5.3); locally read Mailpit |
 | **A customer cannot open the administration** | correct: customers are denied | the account must be provisioned (§6.4) or hold an invitation code |
 | **First administrator provisioning fails** | value is an e-mail, not a UUID; the API was not restarted; staff table already non-empty; the account was created in a different Supabase project than the API trusts | follow §6.4 *Check that it worked* and §6.7 |
-| Admin shows "Vérification des autorisations impossible" | API unreachable from the **server** of the web app, or CORS/URL wrong | check `NEXT_PUBLIC_API_BASE_URL` / `API_BASE_URL`, API health, `ANA_CORS_ALLOWED_ORIGINS` |
+| Admin shows "Vérification des autorisations impossible" | API unreachable from the **server** of the web app | check runtime `API_BASE_URL`, API health, and matching `SUPABASE_URL` |
 | **Database migration fails** at API start | the application role does not own the tables, a pooler in transaction mode, or a manually edited schema (`ddl-auto=validate`) | use a direct (non-transaction-pooled) connection and the owning role (`docs/database-providers.md`); never edit tables by hand |
 | **Application does not update after deployment** | the Worker build did not finish or used old build variables; `NEXT_PUBLIC_*` changed without a rebuild | check the Workers Builds log, trigger a new build, then hard-reload |
 | **PWA shows an old version** | the new service worker is waiting until a safe moment | navigate to another page, or close all tabs of the site and reopen; DevTools → Application → Service Workers → *Unregister* / *Clear storage* for a stuck device. Reserve/tracking/auth pages are intentionally never auto-reloaded |
 | Images do not load or uploads fail | `R2_*` incomplete (uploads disabled by design), CORS rule on the bucket missing, `NEXT_PUBLIC_ASSET_ORIGINS` not set to the public origin | `docs/storage-r2.md` |
-| Reservation cannot be sent | `NEXT_PUBLIC_TERMS_VERSION` empty or different from the API's `ANA_TERMS_VERSION`; pickup not configured | set both equal (rebuild); configure pickup in the administration |
+| Reservation cannot be sent | Order terms are not published or the API could not return store policies; pickup is not configured | configure terms and pickup in Store settings; retry the policies request |
 
 ## 11. Documentation map
 

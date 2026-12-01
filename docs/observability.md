@@ -8,21 +8,19 @@ page request ─▶ proxy.ts mints/keeps x-correlation-id ─▶ Server Componen
                       └─ echoed in the page response header; the API echoes it in every response (and in the error body)
 ```
 
-## Why "Impossible de charger cette page" appears while the page returned HTTP 200
-A Next.js page/`_rsc` request succeeding only says the **web server** rendered. The data is loaded afterwards **by the browser**, straight from the API, so its failure is invisible in those requests.
-The failure reproduced and fixed here: the server-side admin gate reads `API_BASE_URL || NEXT_PUBLIC_API_BASE_URL` at runtime, but the browser bundle only has `NEXT_PUBLIC_API_BASE_URL`, **inlined at build**.
-Built without it, the gate passed (HTTP 200) and every browser call threw `api_not_configured` **before sending anything** (so the Network panel showed no API request at all) and the screen said "the shop is not connected".
-Now: the gate shows *Configuration incomplète* for staff (`browser_api_missing`), the server logs `admin.config.browser_api_missing`, and the browser logs `api.config.missing_base_url` once, naming the cause.
-Other causes show as their own code: `network_error` (API down, wrong URL, or this origin missing from `ANA_CORS_ALLOWED_ORIGINS` — the console says which), `timeout`, `401/403`, `5xx` + correlation id.
+## Why Network may show a page or `_rsc` request instead of the upstream API
+The browser intentionally calls the same-origin Next.js endpoint `/api/v1/**`; that route forwards to the Spring Boot API using runtime `API_BASE_URL`. Chrome shows the identifiable same-origin endpoint, HTTP method, status, response and correlation ID. It does not show a second upstream request: Next.js makes that request server-side.
+The original browser failure was caused by requiring `NEXT_PUBLIC_API_BASE_URL` in the frontend build while the server-side admin gate used runtime `API_BASE_URL`. The browser bundle is no longer configured with or dependent on an API origin. The proxy and Server Components now share the runtime `API_BASE_URL` source of truth.
+If the runtime API address is missing, the proxy logs `api_not_configured` and returns a structured `503`; customers receive only a localized safe message and a retry. Other diagnostics distinguish `network_error`, `timeout`, 401/403, 429, 5xx and invalid response formats.
 
 ## Finding a request in Chrome DevTools
-* **Network → filter `8080`** (your API origin) or `/api/v1`. Every call has the request header `X-Correlation-Id`; the response echoes it.
-* In `next dev` every browser call is labelled `?_op=admin.reports.overview` (Chrome's *Name* column shows `overview?_op=admin.reports.overview`), so `reports/reservations` and the reservation list (`reservations?_op=admin.reservations`) are told apart. Production URLs are untouched.
+* **Network → filter `/api/v1`**. Browser calls appear as same-origin requests, with method, response status/body and `X-Correlation-Id`. In `next dev`, a safe `_op` query label makes similarly named endpoints distinguishable.
 * **Console → filter `[ana:api]`**, or paste a correlation id. Lines: `[ana:api] api.request.server_error GET /api/v1/admin/reservations 500 12ms cid=…`.
-* On an error screen the page itself shows **Code** and **Référence** (= correlation id). Search the API log for `correlationId=<Référence>`.
+* For upstream requests, search Next.js/Workers structured logs for `api.server.proxy.*` or `api.server.request.completed`; records include upstream URL, method, status, duration and correlation ID but never credentials or bodies. The same ID is sent to Spring Boot.
+* The customer-facing error screen shows a localized message and, when available, only a safe **Référence**. Search frontend/Next and API logs using that correlation ID.
 
 ## Log events (`src/lib/observability/logger.ts`)
-`warn`/`error` are always on; `debug`/`info` only in development, with `NEXT_PUBLIC_API_DEBUG=true` (build), `ANA_DEBUG=1` (server) or `localStorage.setItem("ana.debug","1")` (browser, reload).
+`warn`/`error` are always on; request lifecycle `debug`/`info` is enabled in development, with `NEXT_PUBLIC_API_DEBUG=true` (build), `ANA_DEBUG=1` (server) or `localStorage.setItem("ana.debug","1")` (browser, reload). Server API completion records (`api.server.*`) are always logged at info level.
 Browser: one console line + fields object. Server: one JSON line (`{"ts","level","scope","event","cid",…}`).
 
 | event | level | meaning |
@@ -35,7 +33,8 @@ Browser: one console line + fields object. Server: one JSON line (`{"ts","level"
 | `api.request.server_error` | error | ≥ 500 |
 | `api.response.unexpected_format` | error | 2xx that is not JSON |
 | `api.request.rejected` | info (warn for 429) | other 4xx |
-| `api.config.missing_base_url` | error | browser has no API address (once) |
+| `api.server.proxy.*` | info / warn / error | upstream API request and response metadata from the Next.js server |
+| `api.server.request.completed` | info | direct Server Component API calls, including upstream URL and correlation id |
 | `server.api.me_unreachable` / `me_refused` / `me_unexpected_format` | error / warn | the admin gate's `GET /api/v1/me` and WHY it failed |
 Never logged: tokens, cookies, request/response bodies, query values, identifiers (reservation references, phones → `:id`), names, e-mails, payment data (the logger also drops such keys).
 

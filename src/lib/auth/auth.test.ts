@@ -172,12 +172,10 @@ describe("resolveAdminAccess (default deny, mocked dependencies)", () => {
     // staff:true always wins, and an inconsistent answer (staff and mfaRequired together) is treated as plain staff by the API contract
     expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me: { ...me, staff: true, mfaRequired: false } }) })).state).toBe("allowed");
   });
-  it("a staff member whose BUILD has no public API address gets an explanation, not an administration whose every screen fails", async () => {
-    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false })).state).toBe("browser_api_missing");
-    expect((await resolveAdminAccess({ ...base, browserApiConfigured: true })).state).toBe("allowed");
-    // it never helps anyone else: a customer is still plainly forbidden, a signed-out visitor still goes to sign in
-    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false, fetchMe: async () => ({ kind: "ok" as const, me }) })).state).toBe("forbidden");
-    expect((await resolveAdminAccess({ ...base, browserApiConfigured: false, getVerifiedUser: async () => null })).state).toBe("unauthenticated");
+  it("uses the server-side API gate independently of browser build configuration", async () => {
+    expect((await resolveAdminAccess(base)).state).toBe("allowed");
+    expect((await resolveAdminAccess({ ...base, fetchMe: async () => ({ kind: "ok" as const, me }) })).state).toBe("forbidden");
+    expect((await resolveAdminAccess({ ...base, getVerifiedUser: async () => null })).state).toBe("unauthenticated");
   });
   it("does not even ask the backend when there is no verified user", async () => {
     const fetchMe_ = vi.fn();

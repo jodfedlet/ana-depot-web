@@ -5,7 +5,7 @@
  * (Owner, Administrator, Manager, Staff); the frontend only ever asks the questions in `authorization.ts`, and only to decide what to SHOW (every endpoint authorizes again).
  */
 import { type CurrencyCode, isSupportedCurrency } from "@/lib/money";
-import { correlationIdFrom } from "@/lib/observability/correlation";
+import { correlationIdFrom, isValidCorrelationId } from "@/lib/observability/correlation";
 import { logger } from "@/lib/observability/logger";
 
 export interface Me {
@@ -111,11 +111,12 @@ export async function fetchMe({ apiBaseUrl, accessToken, fetchImpl = fetch, time
   const cid = correlationIdFrom(correlationId);
   const base = { method: "GET", path: "/api/v1/me", cid, op: "me" };
   if (!apiBaseUrl) {
-    logger.error("web", "server.api.me_unreachable", { ...base, code: "api_not_configured", hint: "neither API_BASE_URL nor NEXT_PUBLIC_API_BASE_URL is set on the server" });
+    logger.error("web", "server.api.me_unreachable", { ...base, code: "api_not_configured", hint: "API_BASE_URL is not set on the server" });
     return { kind: "unreachable" };
   }
   const started = Date.now();
   const origin = (() => { try { return new URL(apiBaseUrl).origin; } catch { return "invalid-url"; } })();
+  const upstreamUrl = `${origin}/api/v1/me`;
   try {
     const response = await fetchImpl(`${apiBaseUrl.replace(/\/+$/, "")}/api/v1/me`, {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json", "X-Correlation-Id": cid },
@@ -123,25 +124,26 @@ export async function fetchMe({ apiBaseUrl, accessToken, fetchImpl = fetch, time
       signal: AbortSignal.timeout(timeoutMs),
     });
     const durationMs = Date.now() - started;
-    const echoed = response.headers.get("x-correlation-id") ?? cid;
+    const responseCid = response.headers.get("x-correlation-id");
+    const echoed = isValidCorrelationId(responseCid) ? responseCid : cid;
     if (response.status === 401 || response.status === 403) {
-      logger.warn("web", "server.api.me_refused", { ...base, cid: echoed, status: response.status, durationMs });
+      logger.warn("web", "server.api.me_refused", { ...base, cid: echoed, status: response.status, durationMs, upstreamUrl });
       return { kind: "unauthorized" };
     }
     if (!response.ok) {
-      logger.error("web", "server.api.me_unreachable", { ...base, cid: echoed, status: response.status, code: `http_${response.status}`, durationMs, origin });
+      logger.error("web", "server.api.me_unreachable", { ...base, cid: echoed, status: response.status, code: `http_${response.status}`, durationMs, origin, upstreamUrl });
       return { kind: "unreachable" };
     }
     const me = parseMe(await response.json());
     if (!me) {
-      logger.error("web", "server.api.me_unexpected_format", { ...base, cid: echoed, status: response.status, code: "invalid_response", durationMs, origin });
+      logger.error("web", "server.api.me_unexpected_format", { ...base, cid: echoed, status: response.status, code: "invalid_response", durationMs, origin, upstreamUrl });
       return { kind: "unreachable" };
     }
-    logger.debug("web", "server.api.me_ok", { ...base, cid: echoed, status: response.status, durationMs });
+    logger.info("web", "server.api.me_ok", { ...base, cid: echoed, status: response.status, durationMs, origin, upstreamUrl });
     return { kind: "ok", me };
   } catch (e) {
     const timedOut = e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
-    logger.error("web", "server.api.me_unreachable", { ...base, code: timedOut ? "timeout" : "network_error", durationMs: Date.now() - started, origin, cause: e instanceof Error ? e.name : "unknown" });
+    logger.error("web", "server.api.me_unreachable", { ...base, code: timedOut ? "timeout" : "network_error", durationMs: Date.now() - started, origin, upstreamUrl, cause: e instanceof Error ? e.name : "unknown" });
     return { kind: "unreachable" };
   }
 }

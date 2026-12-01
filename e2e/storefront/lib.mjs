@@ -30,7 +30,6 @@ export const env = {
   STAFF_EMAIL: process.env.STAFF_EMAIL,
   STAFF_PASSWORD: process.env.STAFF_PASSWORD,
   SHOTS: process.env.SHOTS_DIR ?? "e2e/storefront/screenshots",
-  TERMS: process.env.NEXT_PUBLIC_TERMS_VERSION ?? "verification-2026-11-17",
 };
 if (!PUBLIC_ONLY && (!env.KEY || !env.STAFF_EMAIL || !env.STAFF_PASSWORD)) {
   console.error("Set SUPABASE_PUBLIC_KEY (the hosted test project's publishable key) and STAFF_EMAIL / STAFF_PASSWORD (a dedicated staff account of that project). Run `node e2e/preflight.mjs` to see what is missing.");

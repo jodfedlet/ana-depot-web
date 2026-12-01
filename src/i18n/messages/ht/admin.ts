@@ -57,9 +57,6 @@ export const admin: typeof frAdmin = {
     notConfiguredTitle: "Koneksyon an pa konfigire",
     notConfiguredText: "Otantifikasyon an pa konfigire sou deplwaman sa a: pa ka aksede administrasyon an.",
     backToStore: "Retounen nan magazen an",
-    apiMissingTitle: "Konfigirasyon an pa konplè",
-    apiMissingText: "Sèvè sit la ap reponn, men vèsyon aplikasyon sa a pa genyen adrès piblik API a: pou sa navigatè a pa ka chaje okenn done. Mande moun k ap deplwaye sit la pou l mete NEXT_PUBLIC_API_BASE_URL lè l ap konstwi (build) aplikasyon an, epi redeplwaye l.",
-    apiMissingCode: "Kòd : {code}",
   },
   dashboard: {
     title: "Tablo bò",

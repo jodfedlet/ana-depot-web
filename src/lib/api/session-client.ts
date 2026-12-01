@@ -1,6 +1,5 @@
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { browserApiClient } from "./client";
-import { apiNotConfigured } from "./base-url";
 import { ApiError } from "./http";
 
 /**
@@ -9,9 +8,9 @@ import { ApiError } from "./http";
  * signed-in action must never silently become a guest call. Authorization itself (customer vs staff) is the API's decision, never the browser's.
  */
 export async function signedInClient() {
-  const client = browserApiClient();
-  if (!client) throw apiNotConfigured();
-  const { data } = (await getBrowserClient()?.auth.getSession()) ?? { data: { session: null } };
-  if (!data.session?.access_token) throw new ApiError({ status: 401, code: "session_expired" });
-  return client;
+  const sessionClient = getBrowserClient();
+  const { data } = (await sessionClient?.auth.getSession()) ?? { data: { session: null } };
+  const accessToken = data.session?.access_token;
+  if (!accessToken) throw new ApiError({ status: 401, code: "session_expired" });
+  return browserApiClient({ getAccessToken: async () => accessToken });
 }

@@ -4,15 +4,13 @@ import { browserApiBaseUrl, serverApiBaseUrl } from "./base-url";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("API base URL resolution (mocked env)", () => {
-  it("server prefers the server-only URL, falls back to the public one; browser only ever sees the public one", () => {
+  it("uses the runtime API address on the server and always routes browser calls through the same-origin proxy", () => {
     vi.stubEnv("API_BASE_URL", "http://internal:8080");
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.com");
     expect(serverApiBaseUrl()).toBe("http://internal:8080");
-    expect(browserApiBaseUrl()).toBe("https://api.example.com");
+    expect(browserApiBaseUrl()).toBe("same-origin");
     vi.stubEnv("API_BASE_URL", "");
-    expect(serverApiBaseUrl()).toBe("https://api.example.com");
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
     expect(serverApiBaseUrl()).toBeUndefined();
-    expect(browserApiBaseUrl()).toBeUndefined();
+    expect(browserApiBaseUrl()).toBe("same-origin");
   });
 });
