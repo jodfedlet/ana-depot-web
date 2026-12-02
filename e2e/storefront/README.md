@@ -16,12 +16,12 @@ A developer's database, a real shop or a service that does not answer is refused
 ## Prerequisites
 1. A dedicated, confirmed **staff** identity in the hosted test project, whose Supabase `app_metadata.roles` contains `"admin"` (the API synchronizes it into the staff table on sign-in; `e2e/stack/up.sh` checks it from `STAFF_EMAIL` / `STAFF_PASSWORD`).
 2. API running with:
-   - `ANA_CORS_ALLOWED_ORIGINS=http://127.0.0.1:3100` (the storefront origin),
+   - `ANA_CORS_ALLOWED_ORIGINS=http://127.0.0.1:3100` (the direct browser origin),
    - a published terms version (configured with `ANA_TERMS_VERSION` or Store settings); the storefront reads it from the API at runtime,
    - R2 variables pointing at MinIO with a public bucket (so seeded product images are real objects),
    - higher rate limits for `reservation.submit` and `reservation.lookup` (the suite makes dozens of reservations/lookups from one address; the defaults are 10 and 20 per 10 minutes).
-3. Web built with the local Supabase URL/public key and started with the local API `API_BASE_URL` runtime setting:
-   `npm run build && npx next start -p 3100 -H 127.0.0.1`.
+3. Web built with the local Supabase URL/public key and the local API origin as a public build variable:
+   `NEXT_PUBLIC_SUPABASE_URL=<local-supabase-url> NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local-publishable-key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build && npx next start -p 3100 -H 127.0.0.1`.
 4. Seed (once): `python3 e2e/storefront/seed.py` (needs `SUPABASE_PUBLIC_KEY`, `STAFF_EMAIL`, `STAFF_PASSWORD`).
 
 ## Run

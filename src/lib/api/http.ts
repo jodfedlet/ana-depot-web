@@ -1,6 +1,6 @@
 /**
- * Typed HTTP boundary for the Ana Dépôt API (Spring Boot). The storefront (catalog, search, pickup, reservations, tracking, customer account)
- * goes through it (`lib/api/public.ts`); the administration screens still read browser-local demo stores (out of scope of the storefront phase).
+ * Typed browser HTTP boundary for the Ana Dépôt API (Spring Boot). Storefront and administration operations use this client;
+ * the backend remains authoritative for data, validation and authorization.
  *
  * Conventions it implements:
  *  - `Authorization: Bearer <Supabase access token>`; the backend validates the token and decides authorization.
@@ -10,9 +10,6 @@
  */
 import { isDevelopmentBuild, logger, operationOf, routeOf } from "@/lib/observability/logger";
 import { isValidCorrelationId } from "@/lib/observability/correlation";
-
-/** Browser requests use the same-origin Next.js proxy, whose upstream comes from runtime `API_BASE_URL`. */
-export const SAME_ORIGIN_API_BASE = "same-origin";
 
 export interface ApiProblem {
   status: number;
@@ -62,12 +59,13 @@ export interface ApiClientOptions {
 export const backoffDelayMs = (attempt: number, random: () => number = Math.random): number => Math.round(random() * Math.min(3000, 300 * 2 ** (attempt - 1)));
 /** What a GET may be retried after: nothing reached the app (network/timeout) or a gateway/availability error. 429 is NOT retried (it would only feed the limiter); 4xx are permanent. */
 let warnedUnreachable = false;
-/** A same-origin proxy failure has an HTTP response and is logged by the proxy; this covers browser transport errors only. */
+/** A direct browser transport failure may be caused by connectivity, CORS or CSP configuration. */
 function warnUnreachable(url: URL | string): void {
   if (warnedUnreachable || typeof window === "undefined") return;
   warnedUnreachable = true;
   try {
-    console.warn(`[ana-depot] The browser could not reach the same-origin API endpoint ${new URL(url).pathname} from ${window.location.origin}.`);
+    const target = new URL(url);
+    console.warn(`[ana-depot] The browser could not reach the API endpoint ${target.pathname} on ${target.origin}. Check API reachability, CORS and CSP.`);
   } catch { /* a malformed URL is reported by the call itself */ }
 }
 
@@ -111,10 +109,8 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
   }
 
   async function attemptOnce<T>(method: string, path: string, body: unknown, opts: CallOptions, correlationId: string, attempt: number): Promise<T> {
-    const url = baseUrl === SAME_ORIGIN_API_BASE
-      ? typeof window === "undefined" ? undefined : new URL(path, window.location.origin)
-      : new URL(`${root}${path}`);
-    const searchParams = url?.searchParams ?? new URLSearchParams(path.split("?")[1] ?? "");
+    const url = new URL(`${root}${path}`);
+    const searchParams = url.searchParams;
     const route = routeOf(path);
     // In `next dev` every browser request is labelled `?_op=admin.reports.overview`: Chrome's Network "Name" column shows the last path segment plus the query, so `overview` / `reservations`
     // (which exist under several prefixes) stay distinguishable. The API ignores unknown parameters; production URLs are untouched.
@@ -123,7 +119,7 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
       if (Array.isArray(v)) v.forEach((x) => searchParams.append(k, x));
       else if (v !== undefined) searchParams.set(k, String(v));
     }
-    const requestUrl: URL | string = url ?? `${path.split("?")[0]}${searchParams.size ? `?${searchParams}` : ""}`;
+    const requestUrl: URL = url;
     const headers: Record<string, string> = { Accept: opts.asBytes ? "application/octet-stream, application/json, application/problem+json" : "application/json, application/problem+json", "X-Correlation-Id": correlationId };
     const token = await getAccessToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -136,15 +132,12 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     const started = now();
     const elapsed = () => Math.round(now() - started);
     const base = { method, path: route, op: operationOf(path), cid: correlationId, attempt, queryKeys };
-    const serverRequestFields = typeof window === "undefined"
-      ? { upstreamUrl: url ? `${url.origin}${route}` : undefined }
-      : {};
     logger.debug("api", "api.request.start", base);
 
     /** One failed attempt: log it in the class it belongs to, and keep the call's own diagnostics on the problem. */
     const failed = (problem: ApiProblem, event: string, level: "info" | "warn" | "error", extra: Record<string, string | number | undefined> = {}) => {
       const durationMs = elapsed();
-      logger[level]("api", event, { ...base, ...serverRequestFields, cid: problem.correlationId ?? correlationId, status: problem.status, code: problem.code, durationMs, ...extra });
+      logger[level]("api", event, { ...base, cid: problem.correlationId ?? correlationId, status: problem.status, code: problem.code, durationMs, ...extra });
       return new ApiError({ ...problem, method, path: route, durationMs });
     };
 
@@ -173,17 +166,15 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
         }
       }
       const durationMs = elapsed();
-      if (typeof window === "undefined") logger.info("api", "api.server.request.completed", { ...base, ...serverRequestFields, cid: echoed, status: response.status, durationMs });
       if (durationMs >= SLOW_REQUEST_MS) logger.warn("api", "api.request.slow", { ...base, cid: echoed, status: response.status, durationMs });
       else logger.debug("api", "api.request.ok", { ...base, cid: echoed, status: response.status, durationMs });
       return result;
     }
     const problem = await parseProblem(response, echoed);
-    if (typeof window === "undefined") logger.info("api", "api.server.request.completed", { ...base, ...serverRequestFields, cid: echoed, status: response.status, durationMs: elapsed(), code: problem.code });
-    if (problem.status === 401) throw failed(problem, "api.auth.unauthenticated", "warn", { ...serverRequestFields });
-    if (problem.status === 403) throw failed(problem, "api.auth.forbidden", "warn", { ...serverRequestFields });
-    if (problem.status >= 500) throw failed(problem, "api.request.server_error", "error", { ...serverRequestFields });
-    throw failed(problem, "api.request.rejected", problem.status === 429 ? "warn" : "info", { ...serverRequestFields });
+    if (problem.status === 401) throw failed(problem, "api.auth.unauthenticated", "warn");
+    if (problem.status === 403) throw failed(problem, "api.auth.forbidden", "warn");
+    if (problem.status >= 500) throw failed(problem, "api.request.server_error", "error");
+    throw failed(problem, "api.request.rejected", problem.status === 429 ? "warn" : "info");
   }
 
   return {

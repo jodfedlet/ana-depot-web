@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { ApiError, backoffDelayMs, createApiClient, SAME_ORIGIN_API_BASE } from "./http";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, backoffDelayMs, createApiClient } from "./http";
+import { browserApiClient } from "./client";
 import { isTransientError, isUncertainOutcome } from "./errors";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json", ...headers } });
@@ -12,15 +18,23 @@ async function fail(call: Promise<unknown>): Promise<ApiError> {
 }
 
 describe("API client (mocked fetch)", () => {
-  it("uses a visible same-origin API path in browsers", async () => {
+  it("sends browser requests directly to the configured backend origin", async () => {
     vi.stubGlobal("window", { location: { origin: "https://shop.example" } });
-    const fetchImpl = vi.fn(async () => json(200, []));
-    const api = createApiClient({ baseUrl: SAME_ORIGIN_API_BASE, fetchImpl: fetchImpl as unknown as typeof fetch });
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://ana-depot-api-671ab563217a.herokuapp.com");
+    const fetchImpl = vi.fn(async () => json(200, { staff: true }));
+    const api = browserApiClient({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      getAccessToken: async () => null,
+      newId: () => "browser-corr-0001",
+    });
+    if (!api) throw new Error("expected configured browser API client");
 
-    await api.get("/api/v1/products", { page: 1 });
-    const [url] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(String(url)).toBe("https://shop.example/api/v1/products?page=1");
-    vi.unstubAllGlobals();
+    await api.get("/api/v1/me");
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(url)).toBe("https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/me");
+    expect(new URL(String(url)).origin).not.toBe("https://shop.example");
+    expect(init.method).toBe("GET");
+    expect(init.headers).toMatchObject({ "X-Correlation-Id": "browser-corr-0001" });
   });
   it("sends bearer token, correlation id and idempotency key; parses JSON", async () => {
     const fetchImpl = vi.fn(async () => json(200, { id: "r1" }));
@@ -146,7 +160,7 @@ describe("timeouts, retries and backoff", () => {
 });
 
 describe("unreachable API diagnostic", () => {
-  it("names the same-origin endpoint and page origin once, and never leaks the token", async () => {
+  it("names the direct API endpoint once, and never leaks the token", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal("window", { location: { origin: "http://web.test" } });
     try {
@@ -160,9 +174,8 @@ describe("unreachable API diagnostic", () => {
       expect(warn.mock.calls.filter((c) => String(c[0]).includes("api.request.network_error"))).toHaveLength(2);
       const message = String(hints[0][0]);
       expect(message).toContain("/api/v1/store/pickup");
-      expect(message).toContain("http://web.test");
-      expect(message).not.toContain("api.test");
-      expect(message).not.toContain("ANA_CORS_ALLOWED_ORIGINS");
+      expect(message).toContain("http://api.test");
+      expect(message).toContain("CORS and CSP");
       expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-token");
     } finally {
       vi.unstubAllGlobals();

@@ -1,13 +1,20 @@
 // LOCAL STUB of the Ana Dépôt API for e2e/real-supabase/auth-flows.mjs. It does NOT validate JWTs (the real backend does, through JWKS): it only echoes the claims of
 // the bearer token and records which authenticated paths were called, so the web app's session wiring can be observed. It is not evidence about the backend.
-// Run: node e2e/real-supabase/stub-api.mjs   (listens on 127.0.0.1:8086)
+// Run: node e2e/real-supabase/stub-api.mjs   (listens on 127.0.0.1:8086; local CORS headers support direct browser requests)
 import http from "node:http";
 
 const claims = (auth) => { try { return JSON.parse(Buffer.from(auth.split(" ")[1].split(".")[1], "base64url").toString()); } catch { return null; } };
 const calls = [];
 http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
-  const send = (c, b) => { res.writeHead(c, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": req.headers["access-control-request-headers"] ?? "authorization,content-type", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS" }); res.end(JSON.stringify(b)); };
+  const send = (c, b) => { res.writeHead(c, {
+    "content-type": "application/json",
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": req.headers["access-control-request-headers"] ?? "Authorization, Content-Type, Accept, Idempotency-Key, X-Correlation-Id",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "access-control-expose-headers": "X-Correlation-Id, Retry-After",
+    ...(req.headers["x-correlation-id"] ? { "x-correlation-id": req.headers["x-correlation-id"] } : {}),
+  }); res.end(JSON.stringify(b)); };
   if (req.method === "OPTIONS") return send(204, {});
   const c = claims(req.headers.authorization ?? "");
   if (c && u.pathname.startsWith("/api/v1/me")) calls.push({ path: u.pathname, sub: c.sub });

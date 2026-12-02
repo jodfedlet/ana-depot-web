@@ -13,6 +13,7 @@ const norm = (t) => t.replace(/[  ]/g, " ");
 const api = (path, init) => fetch(`${env.API}/api/v1${path}`, init);
 const json = async (res) => { try { return await res.json(); } catch { return null; } };
 const failedRequests = [];
+const apiOrigin = new URL(env.API).origin;
 
 const INFO = ["how-it-works", "pickup", "contact", "terms", "privacy", "returns", "reservation-policy", "cookies"];
 const PAGES = ["", "/products", "/search", "/cart", "/reserve", "/reservations", "/auth/login", "/auth/sign-up", "/auth/forgot-password", ...INFO.map((s) => `/info/${s}`)];
@@ -40,6 +41,40 @@ await run("pages", async () => {
   }
   check("no [i18n] missing-key warning and no uncaught browser error on any page", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
   check("no failed critical network request while browsing the public pages", failedRequests.length === 0, failedRequests.slice(0, 3).join(" | "));
+});
+
+await run("browser-api-origin", async () => {
+  section("1b. Public business requests go directly to the configured API");
+  const { ctx, page } = await newPage(browser);
+  const calls = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/v1/")) {
+      calls.push({ request, method: request.method(), url: url.href, origin: url.origin, path: url.pathname, status: null, correlationId: null, responseCorrelationId: null });
+    }
+  });
+  page.on("response", (response) => {
+    const call = calls.find((candidate) => candidate.request === response.request());
+    if (!call) return;
+    call.status = response.status();
+    call.responseCorrelationId = response.headers()["x-correlation-id"] ?? null;
+  });
+
+  const categoriesResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.origin === apiOrigin && url.pathname === "/api/v1/categories" && response.request().method() === "GET";
+  }, { timeout: 10000 }).catch(() => null);
+  await page.goto(`${env.WEB}/fr/products`, { waitUntil: "domcontentloaded" });
+  await categoriesResponse;
+  await settle(page, 500);
+
+  const categories = calls.find((call) => call.method === "GET" && call.path === "/api/v1/categories");
+  const businessCalls = calls.filter((call) => call.method !== "OPTIONS");
+  check("the browser sends public API traffic to the configured API origin, never the same-origin proxy", businessCalls.length > 0 && businessCalls.every((call) => call.origin === apiOrigin), [...new Set(businessCalls.map((call) => call.origin))].join(", "));
+  check("GET /api/v1/categories has the exact configured backend Request URL", !!categories && categories.url === `${env.API.replace(/\/$/, "")}/api/v1/categories`, categories?.url);
+  check("the categories request returns 200 and its response exposes the matching correlation id", !!categories && categories.status === 200 && /^[A-Za-z0-9_-]{8,64}$/.test(categories.request.headers()["x-correlation-id"] ?? "") && categories.responseCorrelationId === categories.request.headers()["x-correlation-id"], `${categories?.status} ${categories?.responseCorrelationId ?? ""}`);
+  console.log(`INFO  /fr/products: ${businessCalls.length} browser API calls (${new Set(businessCalls.map((call) => `${call.method} ${call.path}`)).size} distinct operations)`);
+  await ctx.close();
 });
 
 await run("links", async () => {

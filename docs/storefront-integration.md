@@ -1,12 +1,12 @@
 # Storefront ↔ backend integration
 
-The **customer storefront** (browse, search, product pages, cart, guest reservation, tracking, customer account) talks to the real Spring Boot API
-(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`) through the same-origin Next.js proxy. The **administration** is connected separately (see `admin-integration.md`).
+The entire frontend (storefront, customer account and administration) talks directly to the Spring Boot API
+(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`) from browser components. The Next.js server does not fetch business data or perform Spring Boot access checks.
 
 ```
-Browser ──HTTPS──▶ Next.js `/api/v1/**` proxy ──runtime `API_BASE_URL`──▶ Spring Boot API ──▶ PostgreSQL
-   │                     (same-origin)                                      │
-   └── Supabase Auth ────────────────────────────────────────────────────────┘ (API verifies JWT; authorization is the API's)
+Browser ──HTTPS + CORS──▶ Spring Boot API ──▶ PostgreSQL
+   └── Supabase Auth
+       └── build-time `NEXT_PUBLIC_API_BASE_URL` (API origin; no `/api/v1` suffix)
 Product images: Cloudflare R2 public URLs returned by the API (the browser only reads them).
 ```
 
@@ -18,19 +18,19 @@ Product images: Cloudflare R2 public URLs returned by the API (the browser only 
 | DTO → view model | `src/lib/api/map-catalog.ts`, `map-reservation.ts`, `decimal.ts` (decimal strings → integer minor units, no floats) |
 | Data hooks | `catalog-hooks.ts` (categories, listing/search, product page), `pickup-hooks.ts`, `reservation-hooks.ts`, `account-hooks.ts`, `cart-check.ts`, `use-resource.ts` |
 | Errors | `src/lib/api/errors.ts` (stable `code` → `apiErrors.*` message; status fallback; uncertain-outcome detection) |
-| HTTP client / proxy | `src/lib/api/http.ts`, `client.ts`, `proxy.ts`, `app/api/v1/[...path]/route.ts` (timeout, `Retry-After`, correlation id, `Idempotency-Key`, safe header forwarding) |
+| HTTP client | `src/lib/api/http.ts`, `client.ts` (timeout, `Retry-After`, correlation id, `Idempotency-Key`, safe customer-facing errors) |
 | Terms gate | `src/config/terms.ts` |
 | Browser-side state (only this) | cart `ana.cart.v4` (localStorage); guest access + just-submitted answer + pending idempotency key (sessionStorage, this tab only) |
 
 ## Environment
 | Variable | Meaning |
 |---|---|
-| `API_BASE_URL` | Single server-side API origin used by the proxy and Server Components. Runtime-only on Cloudflare; local `.env.example` defaults to the API's documented port 8080. |
+| `NEXT_PUBLIC_API_BASE_URL` | Build-time public API origin used by browser calls. No path suffix. Local `.env.example` defaults to `http://127.0.0.1:8080`; DEV build uses the configured DEV API origin. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `…_ANON_KEY`) | Supabase Auth (public key only; the service-role key is never used here). |
 
 ## Local development
 1. API + Supabase + (optionally) MinIO as in `../ana-depot-api/docs/local-supabase.md` and `../ana-depot-api/README.md`; seed with `e2e/storefront/seed.py`.
-2. Copy `.env.example` to `.env.local`, add the local Supabase publishable key, then run `npm run dev`. The example already points `API_BASE_URL` at the API's documented local port; browser API traffic is same-origin and does not require API CORS.
+2. Copy `.env.example` to `.env.local`, add the local Supabase publishable key, then run `npm run dev`. The example configures the public build-time API origin to the local API port. The local Spring profile allows the usual localhost/127.0.0.1 web origins; deployed API environments must set exact `ANA_CORS_ALLOWED_ORIGINS`.
 3. If the API is unavailable or unconfigured, the screen shows a localized safe error and a working retry; no fake data is returned.
 
 ## Behaviour (what the code guarantees)

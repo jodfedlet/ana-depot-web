@@ -1,25 +1,19 @@
-import { ApiError, SAME_ORIGIN_API_BASE } from "./http";
+import { ApiError } from "./http";
+import { parseApiOrigin } from "./origin";
 import { logger } from "@/lib/observability/logger";
 
 /**
- * Where the Ana Dépôt API lives, for the two places that call it:
- *  - SERVER code (Server Components and the same-origin API proxy) uses the runtime-only `API_BASE_URL`.
- *  - BROWSER code always calls the same-origin `/api/v1/**` proxy; the proxy and Server Components share `API_BASE_URL`.
- * Both are plain base URLs without a trailing path; the access token always comes from the Supabase session and is never logged.
+ * The public API origin is inlined into the browser bundle at build time. Browser code calls Spring Boot directly;
+ * the Next.js server never calls the business API.
  */
-export function serverApiBaseUrl(): string | undefined {
-  return process.env.API_BASE_URL || undefined;
-}
-
-export function browserApiBaseUrl(): string {
-  return SAME_ORIGIN_API_BASE;
+export function browserApiBaseUrl(): string | undefined {
+  return parseApiOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
 }
 
 /**
- * The proxy reports missing runtime configuration using the same stable problem code. This fallback remains for
- * defensive call sites that cannot construct a client.
+ * Keep missing or invalid public build configuration on the same safe diagnostic path.
  */
 export function apiNotConfigured(): ApiError {
-  logger.error("api", "api.config.missing_base_url", { code: "api_not_configured" });
+  logger.error("api", "api.config.public_base_url_unavailable", { code: "api_not_configured", variable: "NEXT_PUBLIC_API_BASE_URL" });
   return new ApiError({ status: 503, code: "api_not_configured" });
 }

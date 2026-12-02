@@ -26,6 +26,12 @@ describe("buildCsp", () => {
   it("never opens connect-src wider than the configured origins, even without asset origins", () => {
     expect(directive(buildCsp({ ...base, assetOrigins: undefined }), "connect-src")).toBe("connect-src 'self' https://abc.supabase.co");
   });
+  it("allows only the configured API origin in connect-src, not its path", () => {
+    const csp = buildCsp({ ...base, apiUrl: "https://api.dev.example.com/api/v1" });
+    expect(directive(csp, "connect-src")).toContain("https://api.dev.example.com");
+    expect(directive(csp, "connect-src")).not.toContain("/api/v1");
+    expect(directive(csp, "connect-src")).not.toContain("*");
+  });
   it("allows images from the asset origins, data and blob only", () => {
     expect(directive(csp, "img-src")).toBe("img-src 'self' data: blob: https://img.example.com https://cdn.example.com");
   });

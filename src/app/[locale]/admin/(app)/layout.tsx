@@ -10,7 +10,7 @@ async function Gate({ params, children }: { params: LayoutProps<"/[locale]/admin
   return <AdminGate locale={locale}>{children}</AdminGate>;
 }
 
-/** Everything under /admin (except sign-in) is behind the server-side staff check. */
+/** Everything under /admin (except sign-in) is hidden until the browser confirms staff context; the API authorizes each operation. */
 export default function AdminAppLayout({ children, params }: LayoutProps<"/[locale]/admin">) {
   return (
     <Suspense fallback={<AdminLoading />}>

@@ -9,7 +9,7 @@ import { ProductGrid } from "@/features/catalog/product-card";
 import { Link } from "@/i18n/link";
 import { useLText, useT } from "@/i18n/provider";
 import { useCardOffered } from "@/lib/api/payment-capabilities";
-import { type CatalogInitial, useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
+import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { HOME_QUERY } from "@/lib/catalog-query";
 import type { CatalogQuery, Category, Product } from "@/lib/catalog-types";
@@ -181,10 +181,10 @@ function WholesaleCollection() {
 }
 
 /** Home merchandising from the API: the active categories, the latest published products (the API's `newest` order; no "featured" flag exists) and the wholesale collection. */
-export function HomeCatalogSections({ initial }: { initial?: CatalogInitial }) {
+export function HomeCatalogSections() {
   const t = useT();
-  const cats = useCategories(initial?.categories);
-  const latest = useCatalogPage(HOME_QUERY, initial);
+  const cats = useCategories();
+  const latest = useCatalogPage(HOME_QUERY);
   const loading = (cats.loading && !cats.categories.length) || (latest.loading && !latest.result);
   if (loading) return <div className="container-page mt-14" role="status" aria-label={t("common.loading")}><Skeleton className="h-8 w-56" /><div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="aspect-[4/3]" />)}</div></div>;
   if (cats.error != null && !cats.categories.length) return <div className="container-page mt-14"><ApiErrorState error={cats.error} onRetry={cats.reload} /></div>;

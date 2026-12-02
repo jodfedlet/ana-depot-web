@@ -6,9 +6,6 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { HomeCatalogSections, Hero, StepsStrip } from "@/features/home/sections";
 import { isLocale } from "@/i18n/config";
 import { getT } from "@/i18n/server";
-import type { CatalogInitial } from "@/lib/api/catalog-hooks";
-import { loadCategories, loadProductPage } from "@/lib/api/server-catalog";
-import { HOME_QUERY } from "@/lib/catalog-query";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo/jsonld";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { siteOrigin } from "@/lib/seo/site";
@@ -21,16 +18,6 @@ export async function generateMetadata({ params }: PageProps<"/[locale]">): Prom
   return { ...pageMetadata({ locale, path: "/", title: "Ana Dépôt", description: t("site.description") }), title: { absolute: "Ana Dépôt" } };
 }
 
-/** The home merchandising (categories + latest products) is fetched on the server so the first HTML already contains it; on any problem the browser loads it as before. */
-async function homeInitial(): Promise<CatalogInitial | undefined> {
-  try {
-    const [categories, page] = await Promise.all([loadCategories(), loadProductPage(HOME_QUERY, HOME_QUERY.pageSize)]);
-    return categories.status === "ok" && page.status === "ok" ? { categories: categories.data, page: page.data } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The data part of the home page. `params` is read inside a <Suspense> boundary (Next 16). */
 async function HomeData({ params }: Pick<PageProps<"/[locale]">, "params">) {
   const { locale } = await params;
@@ -40,7 +27,7 @@ async function HomeData({ params }: Pick<PageProps<"/[locale]">, "params">) {
     <>
       <JsonLd data={organizationJsonLd(origin)} />
       <JsonLd data={websiteJsonLd(locale, origin)} />
-      <HomeCatalogSections initial={await homeInitial()} />
+      <HomeCatalogSections />
     </>
   );
 }

@@ -1,16 +1,21 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import type { Locale } from "@/i18n/config";
-import { getT } from "@/i18n/server";
-import { ShieldAlert, ServerCrash, Settings2 } from "lucide-react";
+import { useT } from "@/i18n/provider";
+import { ShieldAlert, ServerCrash } from "lucide-react";
 import { AdminSignOutButton } from "./admin-actions";
 import { AdminIdentityProvider } from "./admin-identity";
-import { AdminShell } from "./admin-shell";
+import { AdminLoading, AdminShell } from "./admin-shell";
 import { StaffMfa } from "./staff-mfa";
 import { Link } from "@/i18n/link";
-import { getAdminAccess } from "@/lib/auth/supabase-server";
+import { authStore } from "@/lib/auth/auth-store";
+import { appContext, useAppContext } from "@/lib/auth/use-app-context";
+import { adminGateState } from "@/lib/auth/admin-gate-state";
 
 const displayName = (email: string) => {
   const local = email.split("@")[0] ?? "";
@@ -18,25 +23,34 @@ const displayName = (email: string) => {
 };
 
 /**
- * SERVER-SIDE access control for the whole administration. Nothing inside `children` is rendered unless the request
- * carries a valid Supabase session AND the backend says that person is staff (deny by default). It runs behind
- * <Suspense> because it reads the request's cookies. Layouts do not re-run on client-side navigation, so every
- * admin API call must (and will) be authorized by the backend again; this gate decides what the first render shows.
+ * Client-side display gate. Spring Boot remains the authorization boundary and checks every admin API request.
+ * The server renders only the loading state; staff data is fetched after Supabase confirms the browser session.
  */
-export async function AdminGate({ locale, children }: { locale: Locale; children: ReactNode }) {
-  const access = await getAdminAccess();
-  if (access.state === "unauthenticated") redirect(`/${locale}/auth/login?next=${encodeURIComponent("/admin")}`);
-  if (access.state === "session_invalid") redirect(`/${locale}/auth/login?status=expired&next=${encodeURIComponent("/admin")}`);
-  if (access.state === "allowed") {
+export function AdminGate({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const context = useAppContext();
+  const state = adminGateState(context);
+  const router = useRouter();
+  const t = useT();
+
+  useEffect(() => {
+    if (authStore.isSigningOut()) return;
+    if (state === "login") router.replace(`/${locale}/auth/login?next=%2Fadmin`);
+    if (state === "expired") router.replace(`/${locale}/auth/login?status=expired&next=%2Fadmin`);
+  }, [locale, router, state]);
+
+  if (state === "loading" || state === "login" || state === "expired") {
+    return <AdminLoading />;
+  }
+
+  if (state === "allowed" && context.status === "ready") {
     return (
-      <AdminIdentityProvider identity={{ email: access.me.email, name: displayName(access.me.email), role: access.me.role, permissions: access.me.permissions, mfaRecovered: access.me.mfaRecovered }}>
+      <AdminIdentityProvider identity={{ email: context.me.email, name: displayName(context.me.email), role: context.me.role, permissions: context.me.permissions, mfaRecovered: context.me.mfaRecovered }}>
         <AdminShell>{children}</AdminShell>
       </AdminIdentityProvider>
     );
   }
 
-  const t = getT(locale);
-  if (access.state === "mfa_required") {
+  if (state === "mfa") {
     // an active team member whose session has not passed the second factor yet: nothing of the administration is rendered, only the verification step
     return (
       <div className="grid min-h-dvh place-items-center bg-sand-50 p-4">
@@ -47,20 +61,22 @@ export async function AdminGate({ locale, children }: { locale: Locale; children
       </div>
     );
   }
-  const view =
-    access.state === "forbidden"
-      ? { icon: <ShieldAlert aria-hidden />, title: t("admin.guard.forbiddenTitle"), text: t("admin.guard.forbiddenText", { email: access.email }), action: <AdminSignOutButton label={t("admin.guard.forbiddenAction")} /> }
-      : access.state === "backend_unreachable"
-        ? { icon: <ServerCrash aria-hidden />, title: t("admin.guard.unreachableTitle"), text: t("admin.guard.unreachableText"), action: <ButtonLink href="/admin">{t("admin.guard.retry")}</ButtonLink> }
-        : { icon: <Settings2 aria-hidden />, title: t("admin.guard.notConfiguredTitle"), text: t("admin.guard.notConfiguredText"), action: null }; // nothing to sign in to: authentication is not configured on this deployment
+  const unavailable = state === "unavailable";
+  const email = context.status === "ready" || context.status === "suspended" ? context.me.email : "";
+  const view = unavailable
+    ? { icon: <ServerCrash aria-hidden />, title: t("admin.guard.unreachableTitle"), text: t("admin.guard.unreachableText") }
+    : { icon: <ShieldAlert aria-hidden />, title: t("admin.guard.forbiddenTitle"), text: t("admin.guard.forbiddenText", { email }) };
+
   return (
     <div className="grid min-h-dvh place-items-center bg-sand-50 p-4">
       <main id="main" className="w-full max-w-lg rounded-card border border-line bg-surface p-4">
         <EmptyState icon={view.icon} title={view.title} description={view.text}>
-          {view.action}
+          {unavailable
+            ? <Button variant="primary" onClick={() => void appContext.refresh()}>{t("admin.guard.retry")}</Button>
+            : <AdminSignOutButton label={t("admin.guard.forbiddenAction")} />}
           <ButtonLink href="/" variant="outline">{t("admin.guard.backToStore")}</ButtonLink>
         </EmptyState>
-        {access.state === "forbidden" && (
+        {!unavailable && (
           // Only a link to redeem an invitation: no administrative data. Administrators are granted at the sign-in provider (app_metadata.roles) and synchronized by the API on sign-in; nothing is provisioned from here.
           <p className="mt-4 border-t border-line pt-4 text-label font-normal text-ink-soft">{t("admin.guard.joinText")} <Link href="/account/join-team" className="font-semibold text-brand-700 underline underline-offset-2">{t("admin.guard.joinLink")}</Link></p>
         )}

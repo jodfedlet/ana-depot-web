@@ -488,17 +488,12 @@ await run("pickup-disabled", async () => {
 await run("errors", async () => {
   section("13. Error handling: network, 429, 5xx, timeout (requests faked in the browser; the app's reaction is what is tested)");
   const { page } = await newPage(browser, { serviceWorkers: "block" });
-  // The plain listing is rendered on the SERVER (its first answer is in the HTML), so a browser-side failure must not blank it...
+  // Catalog data is client-rendered. A failed public API read must show a safe translated error, not an internal code.
   await page.route("**/api/v1/products**", (r) => r.abort("failed"));
   await page.goto(`${env.WEB}/fr/products`);
-  await settle(page);
-  check("server-rendered listing stays usable when the browser cannot reach the API", (await page.locator("article").count()) > 0 && !/Connexion impossible/.test(await bodyText(page)));
-  // ...while a filtered listing is loaded by the browser, which is where the error states are exercised.
-  await page.goto(`${env.WEB}/fr/products?stock=1`);
-  // the client retries an idempotent GET a few times with backoff before giving up: wait for the final message
   await page.getByText("Connexion impossible").first().waitFor({ timeout: 20000 }).catch(() => {});
   let t = await bodyText(page);
-  check("network failure: translated message and a retry button", /Connexion impossible/.test(t) && (await page.getByRole("button", { name: "Réessayer" }).count()) > 0);
+  check("network failure: translated message and a retry button, without technical diagnostics", /Connexion impossible/.test(t) && (await page.getByRole("button", { name: "Réessayer" }).count()) > 0 && !/api_not_configured|network_error|TypeError/i.test(t));
   await page.unroute("**/api/v1/products**");
   await page.getByRole("button", { name: "Réessayer" }).first().click();
   await settle(page);

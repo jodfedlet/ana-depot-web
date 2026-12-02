@@ -24,11 +24,12 @@ const toUser = (u: SupabaseUser): AuthUser => ({
 /**
  * Client-side mirror of the Supabase session for UI (header link, account menu, forms). It starts as "loading" and
  * only becomes "signed_in" after Supabase CONFIRMS the user (`getUser()` hits the auth server); it never trusts the raw
- * cookie. Pages that must be protected do not rely on this: they check on the server.
+ * cookie. Client-side route guards use this identity for display only; Spring Boot authorizes every business request.
  */
 export function createAuthStore(getClient: () => SupabaseClient | null) {
   let state: AuthState = LOADING;
   let started = false;
+  let signingOut = false;
   const listeners = new Set<() => void>();
   const set = (next: AuthState) => {
     state = next;
@@ -65,12 +66,17 @@ export function createAuthStore(getClient: () => SupabaseClient | null) {
     },
     getSnapshot: () => state,
     getServerSnapshot: () => LOADING,
+    isSigningOut: () => signingOut,
     /** Ends the session at Supabase (this browser only) and updates the UI once that has happened. */
     async signOut(): Promise<boolean> {
       const client = getClient();
       if (!client) return false;
+      signingOut = true;
       const { error } = await client.auth.signOut({ scope: "local" });
-      if (error) return false;
+      if (error) {
+        signingOut = false;
+        return false;
+      }
       set(SIGNED_OUT);
       return true;
     },

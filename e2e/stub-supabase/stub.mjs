@@ -30,10 +30,21 @@ function session(u) {
 }
 const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer /, "");
 const who = (req) => (revokeAll ? null : users.get(tokens.get(bearer(req)) ?? ""));
-const send = (res, status, body, extra = {}) => { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", ...extra }); res.end(body === undefined ? "" : JSON.stringify(body)); };
+const send = (res, status, body, extra = {}) => {
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "Authorization, Content-Type, Accept, Idempotency-Key, X-Correlation-Id, apikey, x-client-info, x-supabase-api-version",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "access-control-expose-headers": "X-Correlation-Id, Retry-After",
+    ...extra,
+  });
+  res.end(body === undefined ? "" : JSON.stringify(body));
+};
 const err = (res, status, code, msg) => send(res, status, { code: status, error_code: code, msg });
 
 http.createServer(async (req, res) => {
+  if (req.headers["x-correlation-id"]) res.setHeader("x-correlation-id", req.headers["x-correlation-id"]);
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   if (req.method === "OPTIONS") return send(res, 204);
   let body = {};

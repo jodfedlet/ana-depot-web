@@ -1,15 +1,28 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/ui/states";
 import type { Locale } from "@/i18n/config";
-import { getVerifiedUser } from "@/lib/auth/supabase-server";
+import { useT } from "@/i18n/provider";
+import { useSession } from "@/lib/auth/use-session";
 
 /**
- * SERVER-SIDE gate for the customer account area: the request must carry a valid Supabase session (verified with the
- * auth server, not just read from the cookie). Anyone else is sent to sign in and brought back afterwards.
- * Accounts are optional — browsing, the cart, guest reservations and tracking never come through here.
+ * Client-side identity gate for the customer account area. Browsing, the cart, guest reservations and tracking remain
+ * available without an account. Individual account views also wait for the backend application context.
  */
-export async function AccountGate({ locale, children }: { locale: Locale; children: ReactNode }) {
-  const user = await getVerifiedUser();
-  if (!user) redirect(`/${locale}/auth/login?next=${encodeURIComponent("/account")}`);
+export function AccountGate({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const { status } = useSession();
+  const router = useRouter();
+  const t = useT();
+
+  useEffect(() => {
+    if (status === "signed_out") router.replace(`/${locale}/auth/login?next=%2Faccount`);
+  }, [locale, router, status]);
+
+  if (status !== "signed_in") {
+    return <div role="status" aria-label={t("common.loading")}><Skeleton className="h-8 w-56" /><Skeleton className="mt-4 h-40 w-full" /></div>;
+  }
   return <>{children}</>;
 }

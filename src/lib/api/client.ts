@@ -1,14 +1,11 @@
-import { browserApiBaseUrl, serverApiBaseUrl } from "./base-url";
+import { browserApiBaseUrl } from "./base-url";
 import { type ApiClientOptions, createApiClient } from "./http";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 
-/**
- * Ready-made API clients. Which calls are made from where (see docs/authentication.md):
- *  - BROWSER: `browserApiClient()` — calls the same-origin `/api/v1/**` proxy and forwards the current Supabase access token.
- *  - SERVER: `serverApiClient(token)` — uses runtime `API_BASE_URL` with a token the caller already verified.
- */
+/** Browser-only API clients. Business API requests are made directly to Spring Boot from the browser. */
 export function browserApiClient(options: Partial<ApiClientOptions> = {}) {
   const baseUrl = browserApiBaseUrl();
+  if (!baseUrl) return null;
   return createApiClient({
     baseUrl,
     getAccessToken: async () => {
@@ -27,11 +24,6 @@ export function browserApiClient(options: Partial<ApiClientOptions> = {}) {
  */
 export function anonymousApiClient(options: Partial<ApiClientOptions> = {}) {
   const baseUrl = browserApiBaseUrl();
-  return createApiClient({ baseUrl, ...options });
-}
-
-export function serverApiClient(accessToken: string | null, options: Partial<ApiClientOptions> = {}) {
-  const baseUrl = serverApiBaseUrl();
   if (!baseUrl) return null;
-  return createApiClient({ baseUrl, getAccessToken: async () => accessToken, ...options });
+  return createApiClient({ baseUrl, ...options });
 }

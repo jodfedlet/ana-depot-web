@@ -17,13 +17,12 @@ const client = (fetchImpl: () => Promise<Response>, extra: Record<string, unknow
 const events = () => records.map((r) => r.event);
 
 describe("API client logging", () => {
-  it("logs started and completed with method, route, status, duration and the correlation id", async () => {
+  it("logs the browser request lifecycle with method, route, status, duration and the correlation id", async () => {
     logs();
     await client(async () => json(200, [], { "x-correlation-id": "srv-echo-0001" })).get("/api/v1/admin/reservations", { q: "marie 509370", page: 0 });
-    expect(events()).toEqual(["api.request.start", "api.server.request.completed", "api.request.ok"]);
+    expect(events()).toEqual(["api.request.start", "api.request.ok"]);
     expect(records[0]).toMatchObject({ level: "debug", scope: "api", fields: { method: "GET", path: "/api/v1/admin/reservations", op: "admin.reservations", cid: "corr-fixed-0001", attempt: 1, queryKeys: ["q", "page"] } });
     expect(records[1].fields).toMatchObject({ status: 200, cid: "srv-echo-0001" });
-    expect(records[1].fields.upstreamUrl).toBe("http://api/api/v1/admin/reservations");
     expect(typeof records[1].fields.durationMs).toBe("number");
   });
   it("never logs the token, the query VALUES, request bodies or identifiers", async () => {
@@ -35,16 +34,11 @@ describe("API client logging", () => {
     expect(text).not.toMatch(/super-secret-token|Bearer|Marie|Joseph|50937001234|ANA-7K2P9Q/);
     expect(text).toContain("/api/v1/admin/reservations/:id");
   });
-  it("logs server-side upstream completions in production but keeps failures explicit", async () => {
+  it("keeps successful production browser requests quiet but logs failures", async () => {
     records = [];
     restore = configureLogging({ debug: false, sink: (r) => records.push(r) });
     await client(async () => json(200, [])).get("/x");
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({
-      level: "info",
-      event: "api.server.request.completed",
-      fields: { method: "GET", path: "/x", upstreamUrl: "http://api/x", status: 200, cid: "corr-fixed-0001" },
-    });
+    expect(records).toHaveLength(0);
     await fail(client(async () => json(500, { code: "internal_error" })).get("/x", undefined, undefined));
     expect(records.map((r) => r.event)).toContain("api.request.server_error");
   });

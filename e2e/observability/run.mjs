@@ -2,7 +2,7 @@
  * OBSERVABILITY browser suite (Chromium): the administration Dashboard and Reservations against the REAL Spring Boot API, with the failures a developer has to be able to diagnose.
  *
  *   1. Dashboard loads real API data            2. Reservations loads real API data (paging, total from the API)
- *   3. API requests are easy to identify         (same-origin `/api/v1/**`, correlation id, `_op` label in `next dev`)
+ *   3. API requests are easy to identify         (direct backend origin, correlation id, `_op` label in `next dev`)
  *   4. A failed API request is diagnosable       (safe translated message + reference in the page, structured line in the console with the same reference)
  *   5. Retry really sends a new request and the page recovers (and a failed WRITE-style call is never repeated by the client)
  *   6. No Next.js development indicator remains  (run against `next dev`; reports N/A against a production build)
@@ -13,7 +13,7 @@
  *   SUPABASE_URL, SUPABASE_PUBLIC_KEY    the Auth project the web app was built with (the suite only SIGNS IN with the staff account; it creates nothing there)
  *   STAFF_EMAIL, STAFF_PASSWORD          a staff account (app_metadata.roles = ["admin"]) of that project
  *   E2E_MODE=dev|prod                    dev (default): `next dev`, expects the `_op` labels and the absence of the dev indicator; prod: `next start`
- *   E2E_API_LOG=<file>                   optional: the API's log file, to prove the page's correlation id reaches the API log
+ *   E2E_API_LOG=<file>                   optional: the API's log file, to prove the browser's /me correlation id reaches the API log
  *   SHOTS_DIR                            screenshots (default e2e/observability/screenshots)
  * Run: npm run e2e:observability
  */
@@ -26,6 +26,7 @@ if (need.length) { console.error(`Set ${need.join(", ")} (see the header of e2e/
 const loopback = (u) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/.test(u);
 if (!loopback(process.env.WEB_URL) || !loopback(process.env.API_URL)) { console.error("Refused: WEB_URL and API_URL must be loopback addresses (this suite writes seed data)."); process.exit(2); }
 const WEB = process.env.WEB_URL.replace(/\/$/, ""), API = process.env.API_URL.replace(/\/$/, ""), SB = process.env.SUPABASE_URL.replace(/\/$/, "");
+const WEB_ORIGIN = new URL(WEB).origin, API_ORIGIN = new URL(API).origin;
 const MODE = process.env.E2E_MODE ?? "dev";
 const SHOTS = process.env.SHOTS_DIR ?? "e2e/observability/screenshots";
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -83,13 +84,13 @@ function chromiumPath() { if (process.env.CHROMIUM_PATH) return process.env.CHRO
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: process.env.E2E_HEADED !== "1" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
-const apiCalls = [];      // same-origin proxy requests: { method, url, headers, status, cid, t }
+const apiCalls = [];      // browser requests to API paths at the backend or storefront origin
 const rscCalls = [];
 const consoleLines = [];
 const pageErrors = [];
 page.on("request", (r) => {
   const u = new URL(r.url());
-  if (r.url().startsWith(WEB) && u.pathname.startsWith("/api/v1/")) apiCalls.push({ method: r.method(), url: r.url(), path: u.pathname, query: u.search, headers: r.headers(), t: Date.now(), status: null, cid: null });
+  if ((u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) apiCalls.push({ method: r.method(), url: r.url(), origin: u.origin, path: u.pathname, query: u.search, headers: r.headers(), t: Date.now(), status: null, cid: null });
   if (u.searchParams.has("_rsc")) rscCalls.push({ path: u.pathname, t: Date.now() });
 });
 page.on("response", (r) => { const c = apiCalls.findLast((x) => x.url === r.url() && x.status === null); if (c) { c.status = r.status(); c.cid = r.headers()["x-correlation-id"] ?? null; } });
@@ -133,12 +134,15 @@ await shot("2-reservations");
 check("the table shows the first page of the API list (20 rows)", rows === Math.min(20, total), `rows=${rows} total=${total}`);
 check("the total comes from the API response (totalItems)", resText.includes(`${reference.body.totalItems} commande`), resText.match(/\d+ commandes?/)?.[0]);
 check("a reference from the API list is on screen", !!reference.body.items[0] && resText.includes(reference.body.items[0].reference), reference.body.items[0]?.reference);
-const listCall = apiCalls.slice(resStart).find((c) => c.path === "/api/v1/admin/reservations" && /size=20/.test(c.query));
+const listCall = apiCalls.slice(resStart).find((c) => c.method === "GET" && c.path === "/api/v1/admin/reservations" && /size=20/.test(c.query));
 check("GET /api/v1/admin/reservations answered 200 with a page and a size", listCall?.status === 200 && /page=0/.test(listCall.query) && /size=20/.test(listCall.query), listCall?.query);
 
 // ------------------------------------------------------------------------------------------------ 3. identification
 section("3. Network requests are easy to identify");
-const browserCalls = apiCalls.filter((c) => c.path.startsWith("/api/v1/admin/"));
+const browserCalls = apiCalls.filter((c) => c.method !== "OPTIONS" && c.path.startsWith("/api/v1/admin/"));
+check("browser API requests go directly to the backend origin, not the storefront", apiCalls.length > 0 && apiCalls.every((c) => c.origin === API_ORIGIN), [...new Set(apiCalls.map((c) => c.origin))].join(", "));
+const browserMe = apiCalls.find((c) => c.method === "GET" && c.path === "/api/v1/me");
+check("the browser GET /api/v1/me Request URL uses the configured backend origin", !!browserMe && browserMe.url.startsWith(`${API}/api/v1/me`), browserMe?.url);
 check("every browser API request carries X-Correlation-Id", browserCalls.length > 0 && browserCalls.every((c) => /^[A-Za-z0-9_-]{8,64}$/.test(c.headers["x-correlation-id"] ?? "")), `${browserCalls.length} calls`);
 check("every response echoes the same id (it is what the API logged)", browserCalls.filter((c) => c.status).every((c) => c.cid === c.headers["x-correlation-id"]), "");
 check("no browser API request carries the token in its URL", browserCalls.every((c) => !/token|access_token|jwt/i.test(c.url)), "");
@@ -150,14 +154,15 @@ if (MODE === "dev") {
 } else {
   check("(production build) URLs carry no debug label", browserCalls.every((c) => !new URLSearchParams(c.query).has("_op")), "");
 }
-// the page request's id reaches the API: Server Components send it on `GET /api/v1/me`
+// Page diagnostics have their own ID; business API requests have a per-operation ID visible in Network.
 const doc = await ctx.request.get(`${WEB}/fr/admin/dashboard`, { headers: { "x-correlation-id": "e2e-page-corr-0001" } });
-check("the page response echoes the correlation id (proxy)", doc.headers()["x-correlation-id"] === "e2e-page-corr-0001", doc.headers()["x-correlation-id"]);
+check("the page response echoes the correlation id", doc.headers()["x-correlation-id"] === "e2e-page-corr-0001", doc.headers()["x-correlation-id"]);
 const hostile = await ctx.request.get(`${WEB}/fr/products`, { headers: { "x-correlation-id": "bad id\twith spaces" } });
 check("a malformed inbound id is replaced, not echoed", /^[A-Za-z0-9_-]{8,64}$/.test(hostile.headers()["x-correlation-id"] ?? ""), hostile.headers()["x-correlation-id"]);
 if (process.env.E2E_API_LOG) {
-  const logged = await until(() => fs.readFileSync(process.env.E2E_API_LOG, "utf8").split("\n").some((l) => l.includes("correlationId=e2e-page-corr-0001") && l.includes("path=/api/v1/me")), 5000);
-  check("the page's correlation id is in the API log on the server-side GET /api/v1/me", !!logged, "");
+  const meId = browserMe?.headers["x-correlation-id"];
+  const logged = meId && await until(() => fs.readFileSync(process.env.E2E_API_LOG, "utf8").split("\n").some((l) => l.includes(`correlationId=${meId}`) && l.includes("path=/api/v1/me")), 5000);
+  check("the browser GET /api/v1/me correlation id is in the API log", !!logged, meId ?? "GET /me not observed");
 }
 
 // ------------------------------------------------------------------------------------------------ 4+5. failure + retry
@@ -165,15 +170,17 @@ section("4. A failed API request is diagnosable   5. Retry sends a new request a
 let mode = "server_error";
 let intercepted = 0;
 const SERVER_CID = "e2e-failing-cid-0001";
-await page.route(`${WEB}/api/v1/admin/reservations*`, async (route) => {
+await page.route(`${API}/api/v1/admin/reservations*`, async (route) => {
+  if (route.request().method() === "OPTIONS") return route.continue();
   if (new URL(route.request().url()).pathname !== "/api/v1/admin/reservations") return route.continue();
   const isList = /size=20/.test(new URL(route.request().url()).search);   // the page's list call (the shell's counter call is `size=5`)
   if (isList) intercepted++;
   if (!isList && mode !== "network") return route.continue();
-  if (mode === "unavailable") return route.fulfill({ status: 503, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID }, body: JSON.stringify({ status: 503, code: "storage_unavailable", correlationId: SERVER_CID }) });
-  if (mode === "server_error") return route.fulfill({ status: 500, contentType: "application/problem+json", headers: { "x-correlation-id": SERVER_CID }, body: JSON.stringify({ status: 500, code: "internal_error", detail: "Something went wrong.", correlationId: SERVER_CID }) });
+  const corsHeaders = { "access-control-allow-origin": WEB_ORIGIN, "access-control-expose-headers": "X-Correlation-Id, Retry-After", "x-correlation-id": SERVER_CID };
+  if (mode === "unavailable") return route.fulfill({ status: 503, contentType: "application/problem+json", headers: corsHeaders, body: JSON.stringify({ status: 503, code: "storage_unavailable", correlationId: SERVER_CID }) });
+  if (mode === "server_error") return route.fulfill({ status: 500, contentType: "application/problem+json", headers: corsHeaders, body: JSON.stringify({ status: 500, code: "internal_error", detail: "Something went wrong.", correlationId: SERVER_CID }) });
   if (mode === "network") return route.abort("connectionrefused");
-  if (mode === "forbidden") return route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify({ status: 403, code: "forbidden" }) });
+  if (mode === "forbidden") return route.fulfill({ status: 403, contentType: "application/problem+json", headers: corsHeaders, body: JSON.stringify({ status: 403, code: "forbidden" }) });
   return route.continue();
 });
 const failStart = consoleLines.length;
@@ -227,7 +234,7 @@ await shot("5b-forbidden");
 check("a permission failure is told apart (403 -> access denied, no data, no retry loop)", !!forbidden && (await page.locator("main table tbody tr").count()) === 0, "");
 check("it was logged as api.auth.forbidden", consoleLines.some((l) => l.text.includes("api.auth.forbidden")), "");
 mode = "ok";
-await page.unroute(`${WEB}/api/v1/admin/reservations*`);
+await page.unroute(`${API}/api/v1/admin/reservations*`);
 
 // ------------------------------------------------------------------------------------------------ 6. dev indicator
 section("6. No Next.js development indicator");
@@ -249,7 +256,7 @@ check("the Ana Dépôt interface itself is intact (header, navigation, title)", 
 section("7. No excessive or duplicate requests");
 const fresh = await ctx.newPage();
 const freshApi = [], freshRsc = [];
-fresh.on("request", (r) => { const u = new URL(r.url()); if (r.url().startsWith(WEB) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
+fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
 await fresh.goto(`${WEB}/fr/admin/dashboard`);
 await sleep(7000);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());

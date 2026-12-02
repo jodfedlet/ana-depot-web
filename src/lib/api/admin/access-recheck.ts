@@ -2,10 +2,9 @@ import type { MeDto } from "../dto";
 import { ApiError } from "../http";
 
 /**
- * When the API refuses an administration call (401/403) the person's access may have changed since the page was opened: their administrator role was removed in the sign-in
- * provider's dashboard, they were suspended, or their role changed. The server-side gate (`features/admin/admin-gate.tsx`) only runs when a page is first requested, so the open page
- * asks the API who this person is NOW and acts on the answer: leave (the gate then shows the sign-in or access-denied state), reload (permissions changed: the menu must follow),
- * or stay (the refusal was about one action). Hiding the menu is never the protection: the API refused the call that triggered this.
+ * When the API refuses an administration call (401/403), the person's access may have changed since the page was opened: their administrator role was removed in the sign-in
+ * provider's dashboard, they were suspended, or their role changed. The open page asks the API who they are NOW and acts on the answer: leave, reload when permissions changed, or stay
+ * when the refusal was about one action. Hiding the menu is never the protection: the API refused the call that triggered this.
  */
 export type Verdict = "leave" | "reload" | "stay";
 export type WhoAmI = { kind: "me"; me: MeDto } | { kind: "unauthenticated" } | { kind: "unreachable" };
@@ -31,7 +30,7 @@ const RELOAD_MIN_GAP_MS = 30_000;
 let known: KnownAccess | null = null;
 let inFlight: Promise<void> | null = null;
 
-/** The identity the page was rendered with (set by the provider; display data from the server-side gate). */
+/** The identity last returned by the browser's authenticated backend context request. */
 export function rememberAccess(access: KnownAccess) {
   known = access;
 }
@@ -50,7 +49,7 @@ async function whoAmI(): Promise<WhoAmI> {
   }
 }
 
-/** Called when an administration call was refused. One check at a time; a page is reloaded at most once per 30 seconds, so a permission the screen still asks for can never loop. */
+/** Called when an administration call was refused. One check at a time; a page reload is limited to once per 30 seconds, so a permission the screen still asks for cannot loop. */
 export function recheckAccess(): Promise<void> {
   if (typeof window === "undefined" || !known) return Promise.resolve();
   if (inFlight) return inFlight;
@@ -58,7 +57,7 @@ export function recheckAccess(): Promise<void> {
   inFlight = (async () => {
     const verdict = verdictAfterRefusal(await whoAmI(), snapshot);
     if (verdict === "leave") {
-      // A FULL page load on purpose: client-side navigation does not re-run the server-side gate (layouts persist), and the gate is what decides between sign-in, access-denied and the dashboard.
+      // A full page load resets the shared client auth context and lets the display gate choose the next state.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(`/${localeOfPath()}/admin`);
     } else if (verdict === "reload") {

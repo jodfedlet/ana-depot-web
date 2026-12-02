@@ -9,7 +9,7 @@ import { ht } from "@/i18n/messages/ht";
 const read = (p: string) => readFileSync(path.resolve(import.meta.dirname, "../..", p), "utf8");
 
 describe("the way into the administration is discoverable and stays safe", () => {
-  it("the storefront footer links to /admin for everybody (the URL is not the protection: the server gate is)", () => {
+  it("the storefront footer links to /admin for everybody (the API is the authorization boundary)", () => {
     const footer = read("components/layout/footer.tsx");
     expect(footer).toMatch(/<Link href="\/admin"[^>]*>\{t\("footer\.administration"\)\}/);
     expect(footer).not.toContain("next/link");

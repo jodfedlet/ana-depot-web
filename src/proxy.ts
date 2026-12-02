@@ -8,15 +8,14 @@ import { CORRELATION_HEADER, correlationIdFrom } from "./lib/observability/corre
  * Jobs (none of them authorization):
  * 1. Locale routing. Every page lives under /fr or /ht. A request without a locale prefix is redirected using, in
  *    order: the saved language cookie, the browser's Accept-Language (as a suggestion), then the default language.
- * 2. Session freshness. For visitors who have a Supabase auth cookie, verify/refresh the session so Server Components
- *    and the browser see a valid token. Access to /admin and /account is decided by those pages on the server, and
- *    the backend authorizes every API call.
+ * 2. Session freshness. For visitors who have a Supabase auth cookie, verify/refresh it before the browser continues.
+ *    Client-side route gates control protected UI; Spring Boot authorizes every API call.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasLocale = locales.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
   if (hasLocale) {
-    // One id per page request, handed to Server Components (their calls to the API carry it) and echoed to the browser, so a failing page can be traced to its API log lines.
+    // One id per page request is returned for page diagnostics. Each browser API operation has its own id, also echoed in API logs.
     const correlationId = correlationIdFrom(request.headers.get(CORRELATION_HEADER));
     request.headers.set(CORRELATION_HEADER, correlationId);
     const response = await refreshAuthSession(request);
@@ -38,6 +37,7 @@ function applyEmbedFraming(response: NextResponse) {
   const ancestors = embedFrameAncestors(process.env.EMBED_ALLOWED_ORIGINS);
   const csp = buildCsp({
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    apiUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: process.env.NEXT_PUBLIC_ASSET_ORIGINS,
     development: process.env.NODE_ENV === "development",
     httpsOnly: /^(1|true|yes)$/i.test(process.env.SECURITY_HTTPS_ONLY?.trim() ?? ""),

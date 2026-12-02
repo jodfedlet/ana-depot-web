@@ -5,7 +5,6 @@
  * The single most important property: a response is only ever cached when this file says so, and it says so ONLY for
  *   - hashed build assets,
  *   - public storefront pages (an ALLOW-list of paths, everything else is treated as private),
- *   - the PUBLIC catalog read endpoints of the same-origin API proxy (an ALLOW-list, GET, no Authorization header),
  *   - images.
  * Staff pages (/admin), account, auth, reservation creation/tracking, every request carrying credentials, Supabase traffic and every non-GET
  * request are never cached and never served from a cache.
@@ -22,19 +21,14 @@
   /** Public pages that may be kept for offline reading (after the locale): home, catalog, product, cart, search, info pages. The bare `/` (the manifest's start_url, redirected to a language by the proxy) is allowed so an installed app can open offline; the redirect itself is never stored, `fallbackKeys` answers from the saved language home. */
   var PUBLIC_PAGE = /^(\/|\/(fr|ht)(\/(products(\/[^/]+)?|cart|search|info\/[^/]+))?\/?)$/;
 
-  /** The public, anonymous catalog endpoints of the same-origin API proxy. `/api/v1/admin/**`, `/me/**` and `/reservations/**` can never match. */
-  var PUBLIC_API = /^\/api\/v1\/(products|products\/search|products\/[^/]+|categories|categories\/[^/]+|store\/pickup)\/?$/;
-
   /** The offline notice and its two helper files: precached at install, always answered from the cache. */
   var SHELL_FILES = ["/offline.html", "/offline.css", "/offline.js"];
 
   /** Kinds of cache. Every cache is named `ana-<version>-<kind>`; `PRIVATE_KINDS` are emptied when a session ends. */
-  var KINDS = ["shell", "static", "pages", "api", "images"];
-  var PRIVATE_KINDS = ["pages", "api"];
+  var KINDS = ["shell", "static", "pages", "images"];
+  var PRIVATE_KINDS = ["pages"];
   var PREFIX = "ana-";
-  var MAX_ENTRIES = { shell: 20, static: 250, pages: 40, api: 60, images: 40 };
-  /** Public catalog data older than this is never served offline (stock and prices must not look current for days). */
-  var API_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+  var MAX_ENTRIES = { shell: 20, static: 250, pages: 40, images: 40 };
   var NETWORK_TIMEOUT_MS = 4000;
 
   function cacheName(version, kind) { return PREFIX + version + "-" + kind; }
@@ -67,7 +61,6 @@
    *           "page"     -> public storefront page: network-first with timeout, cached copy offline
    *           "shell"    -> the offline notice files: cache-first
    *           "private-page" -> navigation that must always hit the network; offline it gets the offline notice, never a cached copy
-   *           "api"      -> public catalog JSON: network-first with timeout, cached copy (max 24h) only when the network fails
    *           "image"    -> image: stale-while-revalidate
    */
   function classify(r) {
@@ -82,7 +75,7 @@
         var allowed = r.assetOrigins && r.assetOrigins.length ? r.assetOrigins.indexOf(u.origin) !== -1 : true;
         return allowed ? "image" : "bypass";
       }
-      return "bypass"; // Supabase auth, anything else cross-origin
+      return "bypass"; // Spring Boot API, Supabase auth, and anything else cross-origin
     }
 
     var p = u.pathname;
@@ -91,7 +84,7 @@
     if (p.indexOf("/_next/static/") === 0) return "static";
     if (p.indexOf("/_next/image") === 0) return "image";
     if (p.indexOf("/_next/") === 0) return "bypass";
-    if (p.indexOf("/api/v1/") === 0) return PUBLIC_API.test(p) ? "api" : "bypass";
+    if (p.indexOf("/api/v1/") === 0) return "bypass";
     if (p.indexOf("/api/") === 0) return "bypass";
     if (r.mode === "navigate") {
       if (isPrivatePath(p)) return "private-page";
@@ -118,16 +111,12 @@
     if (r.type === "opaque" || r.type === "error") return false;
     if (r.status !== 200) return false;
     if (r.kind === "page") return !r.redirected;
-    if (r.kind === "api") return true;
     if (r.kind === "shell") return true;
     if (r.kind === "static") return !/no-store/i.test(r.cacheControl || "");
     return false;
   }
 
-  /** True when a stored catalog entry is too old to show. `storedAt` = ms epoch recorded when it was cached. */
-  function isTooOld(storedAt, now) { return typeof storedAt !== "number" || !isFinite(storedAt) || now - storedAt > API_MAX_AGE_MS; }
-
-  /** Cache key for a page or API request: the URL without its fragment (the query is part of the key: filters change the page). */
+  /** Cache key for a page request: the URL without its fragment. */
   function keyOf(url) { var u = new URL(url); u.hash = ""; return u.toString(); }
 
   /**
@@ -159,9 +148,9 @@
   function purgeNames(version) { return PRIVATE_KINDS.map(function (k) { return cacheName(version, k); }); }
 
   var api = {
-    SHELL_FILES: SHELL_FILES, LOCALES: LOCALES, KINDS: KINDS, PRIVATE_KINDS: PRIVATE_KINDS, MAX_ENTRIES: MAX_ENTRIES, API_MAX_AGE_MS: API_MAX_AGE_MS, NETWORK_TIMEOUT_MS: NETWORK_TIMEOUT_MS,
+    SHELL_FILES: SHELL_FILES, LOCALES: LOCALES, KINDS: KINDS, PRIVATE_KINDS: PRIVATE_KINDS, MAX_ENTRIES: MAX_ENTRIES, NETWORK_TIMEOUT_MS: NETWORK_TIMEOUT_MS,
     cacheName: cacheName, isObsoleteCache: isObsoleteCache, localeOf: localeOf, isPrivatePath: isPrivatePath, isPublicPage: isPublicPage,
-    classify: classify, isCacheable: isCacheable, isTooOld: isTooOld, keyOf: keyOf, fallbackKeys: fallbackKeys, extractStaticUrls: extractStaticUrls, purgeNames: purgeNames,
+    classify: classify, isCacheable: isCacheable, keyOf: keyOf, fallbackKeys: fallbackKeys, extractStaticUrls: extractStaticUrls, purgeNames: purgeNames,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AnaPolicy = api;

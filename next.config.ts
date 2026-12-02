@@ -1,5 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { parseApiOrigin } from "./src/lib/api/origin";
 import { validateSupabaseConfig } from "./src/lib/auth/config";
 import { securityHeaders, securityWarnings } from "./src/lib/security/headers";
 import { seoWarnings } from "./src/lib/seo/site";
@@ -47,9 +49,9 @@ const nextConfig: NextConfig = {
       { source: `/:locale(fr|ht)${from}`, destination: `/:locale${to}`, permanent: false },
     ]);
   },
-  // `cacheComponents` and `partialPrefetching` are deliberately NOT enabled: OpenNext lists Cache Components as not fully supported on Cloudflare Workers, and on Workers they broke the
-  // storefront (static pages whose cache entry expired answered 500 "Worker's code had hung"; the home page hydrated with React error #419). Caching is the classic App Router model
-  // (ISR + the data cache, see src/lib/api/server-catalog.ts). Details and evidence: docs/cloudflare-deployment.md, section 6. `scripts/check-no-cache-components.mjs` guards it at build time.
+  // `cacheComponents` and `partialPrefetching` are deliberately NOT enabled: OpenNext lists Cache Components as not fully supported on Cloudflare Workers, and they previously broke
+  // storefront navigation (expired static entries answered 500 "Worker's code had hung"; the home page hydrated with React error #419). The frontend no longer caches server-fetched
+  // catalog data. Details and evidence: docs/cloudflare-deployment.md, section 6. `scripts/check-no-cache-components.mjs` guards this at build time.
   turbopack: {
     // Pin the workspace root (a stray lockfile exists higher in the home directory).
     root: path.resolve(import.meta.dirname),
@@ -62,4 +64,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const publicApi = parseApiOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
+    if (!publicApi) {
+      throw new Error("Refusing to build: NEXT_PUBLIC_API_BASE_URL must be an HTTP(S) API origin with no path, query, fragment, or credentials.");
+    }
+    const site = parseApiOrigin(process.env.NEXT_PUBLIC_SITE_URL);
+    if (site?.startsWith("https://") && !publicApi.startsWith("https://")) {
+      throw new Error("Refusing to build: HTTPS storefront builds require an HTTPS NEXT_PUBLIC_API_BASE_URL.");
+    }
+  }
+  return nextConfig;
+}

@@ -1,5 +1,5 @@
 /**
- * OAUTH / PKCE browser suite against a LOCAL Supabase stack (real GoTrue, real e-mails in Mailpit). No Spring API needed (the app's `/api/v1/me*` calls go to the stub).
+ * OAUTH / PKCE browser suite against a LOCAL Supabase stack (real GoTrue, real e-mails in Mailpit). No Spring API needed (the browser's `/api/v1/me*` calls go to the stub).
  * It is NOT a test of Google and NOT of a hosted project. What it proves, with no mocked endpoint:
  *   - the Google button follows the project's REAL settings (GET /auth/v1/settings, read by the app at run time, no rebuild): shown (fr and ht, next to the unchanged e-mail form) when
  *     the local project has Google enabled, hidden when it does not. A default local stack has Google DISABLED: then sections A/B below cannot click a button that is correctly not shown;
@@ -12,8 +12,8 @@
  * The Google consent screen and Google -> Supabase hand-back cannot be tested here (they need a Google OAuth client and an enabled provider).
  *
  * Build the app and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
- *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> npm run build
- *   API_BASE_URL=http://127.0.0.1:8086 npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
+ *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
+ *   npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL. Usage: npm run e2e:oauth
  */
 import fs from "node:fs";

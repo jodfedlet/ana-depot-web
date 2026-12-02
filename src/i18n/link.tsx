@@ -7,10 +7,9 @@ import { localizeHref } from "./navigation";
 import { useLocale } from "./provider";
 
 /**
- * Routes that belong to ONE person (administration, account, sign-in flows, reservation tracking, payment return): their pages are dynamic and, for the administration,
- * sit behind the server-side access check. Prefetching every such link as soon as it scrolls into view costs a proxy run and a server render per link per page (measured: ~60 `_rsc`
- * requests on one storefront page, ~30 on the administration dashboard) for pages most visitors never open. They are prefetched on INTENT instead: hovering, focusing or touching the link.
- * Catalog and static pages keep Next's default viewport prefetch (they are cheap and cached).
+ * Routes that belong to one person (administration, account, sign-in flows, reservation tracking, payment return) are dynamic and often never opened by visitors. Prefetching every
+ * such link on viewport entry creates an RSC request and render per link (previously measured at ~60 `_rsc` requests on one storefront page and ~30 on the administration dashboard).
+ * They are prefetched on intent instead: hovering, focusing or touching the link. Catalog and static pages keep Next's default viewport prefetch.
  */
 const INTENT_ONLY = /^\/(admin|account|auth|reservations|payment)(\/|\?|#|$)/;
 export const prefetchesOnIntentOnly = (href: string): boolean => INTENT_ONLY.test(href);

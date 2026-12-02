@@ -1,37 +1,24 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useLocale } from "@/i18n/provider";
 import type { CatalogQuery, CatalogResult, Category, FacetGroup, Product } from "../catalog-types";
 import { DEFAULT_PAGE_SIZE } from "../catalog-query";
 import type { CategoryDto, PageDto, ProductDto } from "./dto";
 import { ApiError } from "./http";
+import { cachedCategories, getCatalogRevision, subscribeCatalogInvalidation } from "./catalog-cache";
 import { pickText, toCategory, toProduct } from "./map-catalog";
 import { getCategory, getProduct, listCategories, searchProducts, toApiQuery } from "./public";
 import { type Resource, useApiResource } from "./use-resource";
 
-/** Categories change rarely and every page needs them (navigation, filters, card labels): share one answer for a short while. */
-const CATEGORY_TTL_MS = 60_000;
-let categoryCache: { at: number; promise: Promise<CategoryDto[]> } | null = null;
-function cachedCategories(): Promise<CategoryDto[]> {
-  const now = Date.now();
-  if (!categoryCache || now - categoryCache.at > CATEGORY_TTL_MS) {
-    const promise = listCategories();
-    categoryCache = { at: now, promise };
-    promise.catch(() => { if (categoryCache?.promise === promise) categoryCache = null; }); // a failure is never cached
-  }
-  return categoryCache.promise;
+function useCatalogRevision() {
+  return useSyncExternalStore(subscribeCatalogInvalidation, getCatalogRevision, () => 0);
 }
-/** Test hook: forget the shared category answer. */
-export const resetCategoryCache = () => { categoryCache = null; };
 
-/** Answers a server-rendered page already fetched (see `lib/api/server-catalog.ts`): the hooks start from them instead of loading again. */
-export interface CatalogInitial { categories?: CategoryDto[]; page?: PageDto<ProductDto>; category?: CategoryDto }
-export interface ProductInitial { product: ProductDto; category?: CategoryDto; related?: PageDto<ProductDto> }
-
-export function useCategories(initial?: CategoryDto[]): { categories: Category[]; dtos: CategoryDto[]; loading: boolean; error: unknown; reload: () => void } {
+export function useCategories(): { categories: Category[]; dtos: CategoryDto[]; loading: boolean; error: unknown; reload: () => void } {
   const locale = useLocale();
-  const { data, loading, error, reload } = useApiResource("categories", () => cachedCategories(), initial);
+  const revision = useCatalogRevision();
+  const { data, loading, error, reload } = useApiResource(`categories:${revision}`, () => cachedCategories(listCategories));
   const dtos = useMemo(() => [...(data ?? [])].sort((a, b) => a.displayOrder - b.displayOrder), [data]);
   const categories = useMemo(() => dtos.map((d) => toCategory(d, locale)), [dtos, locale]);
   return { categories, dtos, loading, error, reload };
@@ -56,13 +43,14 @@ function facetsOf(category: CategoryDto | undefined, locale: "fr" | "ht"): Facet
     .map((a) => ({ key: a.key, name: pickText(a.label, locale), values: [...a.options].sort((x, y) => x.displayOrder - y.displayOrder).map((o) => ({ id: o.code, label: pickText(o.label, locale) || o.code })) }));
 }
 
-export function useCatalogPage(query: CatalogQuery, initial?: CatalogInitial): CatalogPageState {
+export function useCatalogPage(query: CatalogQuery): CatalogPageState {
   const locale = useLocale();
-  const { dtos } = useCategories(initial?.categories);
+  const revision = useCatalogRevision();
+  const { dtos } = useCategories();
   const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-  const key = JSON.stringify(toApiQuery(query, pageSize));
-  const page = useApiResource<PageDto<ProductDto>>(key, (signal) => searchProducts(query, pageSize, { signal }), initial?.page);
-  const category = useApiResource<CategoryDto>(query.category ? `category:${query.category}` : null, (signal) => getCategory(query.category as string, { signal }), initial?.category);
+  const key = `${JSON.stringify(toApiQuery(query, pageSize))}:catalog:${revision}`;
+  const page = useApiResource<PageDto<ProductDto>>(key, (signal) => searchProducts(query, pageSize, { signal }));
+  const category = useApiResource<CategoryDto>(query.category ? `category:${query.category}:catalog:${revision}` : null, (signal) => getCategory(query.category as string, { signal }));
 
   const names = useMemo(() => new Map(dtos.map((c) => [c.slug, pickText(c.name, locale)])), [dtos, locale]);
   const result = useMemo<CatalogResult | undefined>(() => {
@@ -99,12 +87,13 @@ export interface ProductPageState {
 }
 
 /** One published product by slug (or id) with its category (for variant and specification names) and a few neighbours. */
-export function useProductPage(slug: string, initial?: ProductInitial): ProductPageState {
+export function useProductPage(slug: string): ProductPageState {
   const locale = useLocale();
-  const productRes: Resource<ProductDto> = useApiResource(`product:${slug}`, (signal) => getProduct(slug, { signal }), initial?.product);
+  const revision = useCatalogRevision();
+  const productRes: Resource<ProductDto> = useApiResource(`product:${slug}:catalog:${revision}`, (signal) => getProduct(slug, { signal }));
   const categorySlug = productRes.data?.categorySlug;
-  const categoryRes = useApiResource<CategoryDto>(categorySlug ? `category:${categorySlug}` : null, (signal) => getCategory(categorySlug as string, { signal }), initial?.category);
-  const relatedRes = useApiResource<PageDto<ProductDto>>(categorySlug ? `related:${categorySlug}` : null, (signal) => searchProducts({ category: categorySlug }, 5, { signal }), initial?.related);
+  const categoryRes = useApiResource<CategoryDto>(categorySlug ? `category:${categorySlug}:catalog:${revision}` : null, (signal) => getCategory(categorySlug as string, { signal }));
+  const relatedRes = useApiResource<PageDto<ProductDto>>(categorySlug ? `related:${categorySlug}:catalog:${revision}` : null, (signal) => searchProducts({ category: categorySlug }, 5, { signal }));
 
   const notFound = productRes.error instanceof ApiError && productRes.error.problem.status === 404;
   const dto = productRes.data;

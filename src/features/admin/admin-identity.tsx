@@ -1,13 +1,12 @@
 "use client";
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { useLocale } from "@/i18n/provider";
 import { authStore } from "@/lib/auth/auth-store";
 import type { Permission } from "@/lib/auth/authorization";
 import { rememberAccess } from "@/lib/api/admin/access-recheck";
 
-/** Who is using the administration. Display only: it comes from the server-side access check, never from the browser. */
+/** Who is using the administration. Display only: it comes from the authenticated browser's backend application context. */
 export interface AdminIdentity {
   email: string;
   name: string;
@@ -27,7 +26,6 @@ export function AdminIdentityProvider({ identity, children }: { identity: AdminI
 
 export function useAdminSession() {
   const identity = useContext(Ctx);
-  const router = useRouter();
   const locale = useLocale();
   const permissions = identity?.permissions ?? [];
   return {
@@ -40,8 +38,9 @@ export function useAdminSession() {
     /** Ends the Supabase session, then returns to the sign-in page. */
     signOut: async () => {
       await authStore.signOut();
-      router.push(`/${locale}/auth/login?status=signed_out`);
-      router.refresh();
+      // Unmount the client gate before its signed-out redirect can race this explicit destination.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/${locale}/auth/login?status=signed_out`);
     },
   };
 }

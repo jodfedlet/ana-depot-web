@@ -1,6 +1,6 @@
 /**
  * Browser suite for the administration entry point (/admin) against the STUB stack (NOT real Supabase, NOT the real API): see ./run.mjs for how to build and start it.
- * It checks what the web app decides on its own: redirects, the server-side gate and where an administrator lands. What the BACKEND refuses
+ * It checks what the web app decides on its own: redirects, the client-side display gate and where an administrator lands. What the BACKEND refuses
  * (every /api/v1/admin/** endpoint x role x anonymous) is proven by the API's AdminAccessMatrixIntegrationTest, not here.
  *
  *   WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
@@ -12,7 +12,7 @@ import { chromium } from "playwright-core";
 import { assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
 assertLocalWeb();
 const WEB = process.env.WEB_URL;
-const STUB = process.env.STUB_URL ?? "http://127.0.0.1:54399";
+const STUB = (process.env.STUB_URL ?? "http://127.0.0.1:54399").replace(/\/$/, "");
 const results = [];
 const check = (name, ok, extra = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ADMIN-ENTRY: ${name}${extra ? `  [${String(extra).slice(0, 160)}]` : ""}`); };
 const base = `${os.homedir()}/.cache/ms-playwright`;
@@ -46,7 +46,7 @@ await ctl("/__reset");
 // 1. Direct navigation, nobody signed in
 for (const path of ["/admin", "/fr/admin", "/fr/admin/dashboard", "/ht/admin/dashboard", "/fr/admin/products", "/fr/admin/team"]) {
   const { ctx, page } = await open(path);
-  await page.waitForURL(/\/auth\/login/, { timeout: 10000 }).catch(() => {});   // the server redirect is applied once the streamed page hydrates
+  await page.waitForURL(/\/auth\/login/, { timeout: 10000 }).catch(() => {});   // the client display gate redirects after hydration
   const url = new URL(page.url());
   check(`signed out: ${path} -> the sign-in page, remembering /admin`, /^\/(fr|ht)\/auth\/login$/.test(url.pathname) && url.searchParams.get("next") === "/admin", page.url());
   check(`signed out: ${path} shows no administration content`, !/Tableau de bord|Inventaire|Tablo bò/.test(await text(page)));
@@ -71,9 +71,27 @@ for (const loc of ["fr", "ht"]) {
 // 3. A team member lands on the dashboard
 for (const loc of ["fr", "ht"]) {
   const { ctx, page } = await open(`/${loc}/admin`);
+  const meCalls = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/me") meCalls.push({ request, url: url.href, origin: url.origin, status: null, responseCorrelationId: null });
+  });
+  page.on("response", (response) => {
+    const call = meCalls.find((candidate) => candidate.request === response.request());
+    if (call) {
+      call.status = response.status();
+      call.responseCorrelationId = response.headers()["x-correlation-id"] ?? null;
+    }
+  });
   await signIn(page, "staff@example.com", "secret-pass");
   await page.waitForURL(new RegExp(`/${loc}/admin/dashboard$`), { timeout: 20000 }).catch(() => {});
   check(`[${loc}] staff signing in through /admin lands on /${loc}/admin/dashboard`, new RegExp(`/${loc}/admin/dashboard$`).test(page.url()), page.url());
+  if (loc === "fr") {
+    const me = meCalls.find((call) => call.request.method() === "GET");
+    const correlationId = me?.request.headers()["x-correlation-id"];
+    check("GET /api/v1/me is a browser request to the configured backend origin, not a Next.js route", !!me && me.url === `${STUB}/api/v1/me` && me.origin === new URL(STUB).origin, me?.url);
+    check("the browser /me response is inspectable and echoes its correlation id", me?.status === 200 && /^[A-Za-z0-9_-]{8,64}$/.test(correlationId ?? "") && me?.responseCorrelationId === correlationId, `${me?.status} ${me?.responseCorrelationId ?? ""}`);
+  }
   const body = await text(page);
   check(`[${loc}] the administration shell is shown (no denial)`, !body.includes(T[loc].denied) && (await page.locator("aside, header").count()) > 0);
   await page.goto(`${WEB}/${loc}/admin`); await page.waitForURL(new RegExp(`/${loc}/admin/dashboard$`), { timeout: 15000 }).catch(() => {});

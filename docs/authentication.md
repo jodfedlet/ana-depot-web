@@ -6,8 +6,8 @@ session, `admin@…` meant "staff", `wrong-password` showed an error) has been *
 | | Status |
 |---|---|
 | Customer sign-up, e-mail verification, sign-in, sign-out, password recovery/reset, session persistence/refresh | **Real** (Supabase Auth through `@supabase/supabase-js` + `@supabase/ssr`; UI = the Supabase UI "password-based auth" block, see below) |
-| Protected customer account pages (`/account/**`) | **Real** (server-side session check) |
-| Staff sign-in and admin protection (`/admin/**`) | **Real** (Supabase session **and** backend `staff: true`, checked on the server) |
+| Protected customer account pages (`/account/**`) | **Real** (client-side Supabase session and backend application-context checks) |
+| Staff sign-in and admin display gate (`/admin/**`) | **Real** (client-side Supabase session and backend `staff: true`; Spring Boot authorizes every API operation) |
 | Backend JWT validation, `GET /api/v1/me`, staff provisioning | Implemented in `../ana-depot-api` — see `../ana-depot-api/docs/auth.md` |
 | Admin **data** (products, stock, reservations, payments, customers, reports, pickup settings) | **Real**: `/api/v1/admin/**` (see `admin-integration.md`) |
 | Linking account ↔ reservations | **Real**: reservations made while signed in are linked by the API to the account; `/account` reads `/me/profile` and `/me/reservations` (see `storefront-integration.md`) |
@@ -58,7 +58,7 @@ Do not re-run `npx shadcn add` for these four (it rewrites `globals.css`); updat
 | `lib/auth/supabase-browser.ts`, `supabase-server.ts`, `proxy.ts` | `supabase-client-nextjs` and the block's `middleware.ts` | the app's own `@supabase/ssr` clients (same library); the block's files were **not** copied |
 
 **There is no authentication abstraction layer.** The forms call `supabase.auth.signInWithPassword`, `signUp`, `resend`, `resetPasswordForEmail`, `updateUser` and `signInWithOAuth` directly, as the registry source does. The only application code around them
-is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the localization of error text, nothing else), the session store (`lib/auth/auth-store.ts`, `use-session.ts`: client-side mirror of the Supabase session) and the server gate. There is no custom validation: the block's own
+is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the localization of error text, nothing else), the session store (`lib/auth/auth-store.ts`, `use-session.ts`: client-side mirror of the Supabase session) and client-side route gates. There is no custom validation: the block's own
 "passwords do not match" check, native browser validation (`required`, `type=email`) and Supabase's `weak_password` answer replace it (the earlier `lib/api/auth.ts`, hand-written `safe-next.ts`, field error component, `PasswordField` and password-strength helper were deleted).
 
 ### Gaps in the official library, and localization
@@ -110,7 +110,7 @@ is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the l
 Registering an account never makes anyone staff. An authenticated customer opening `/admin` gets "access denied".
 
 ## Application context (after sign-in)
-Supabase proves identity. The API is the source of the profile, the preferences, the account status and what the interface may offer. After the session exists, the browser calls same-origin `GET /api/v1/me` with `Authorization: Bearer <access token>` through the Next.js proxy (`src/lib/auth/app-context.ts`, one shared in-flight load per user, reused until the user changes, the answer is unusable, or it is older than five minutes). The answer is kept in that store. Protected account screens render nothing of their data until it has loaded: a suspended account sees the suspension notice and a sign-out (no `/me/profile` call), an expired token sees a sign-in link, an API failure sees a retry. A failed context request never shows the account as open.
+Supabase proves identity. The API is the source of the profile, the preferences, the account status and what the interface may offer. After the session exists, the browser calls the configured backend origin directly at `GET /api/v1/me` with `Authorization: Bearer <access token>` (`src/lib/auth/app-context.ts`, one shared in-flight load per user, reused until the user changes, the answer is unusable, or it is older than five minutes). The answer is kept in that store. Protected account screens render nothing of their data until it has loaded: a suspended account sees the suspension notice and a sign-out (no `/me/profile` call), an expired token sees a sign-in link, an API failure sees a retry. A failed context request never shows the account as open.
 
 `capabilities` decides which actions to offer (`RESERVE`, `OWN_RESERVATIONS`, `EDIT_PROFILE`, `EDIT_PREFERENCES`, `ADMINISTRATION`, `COMPLETE_STAFF_MFA`). Hiding a link is not authorization: `/admin` and every `/api/v1/**` write are checked again on the server. The header shows `profile.displayName` and `profile.avatarUrl` from that answer (the avatar only when the API returned an `https` URL). Preferred currency is `PUT /api/v1/me/preferences` and only reorders which of the product's own prices is shown first; prices are never converted. A guest makes no `/me` request and keeps the existing default currency.
 
@@ -123,14 +123,14 @@ Copy `.env.example` to `.env.local`:
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Project URL (`https://<ref>.supabase.co`, or `http://127.0.0.1:54321` for the local CLI) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` **or** `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | The project's **public** key. Use whichever name your project uses; the publishable one wins if both are set |
-| `API_BASE_URL` | server runtime | Single Spring Boot API origin used by the same-origin proxy and Server Components. It is not inlined into the browser bundle. |
+| `NEXT_PUBLIC_API_BASE_URL` | build time, public | The one Spring Boot API origin used by all browser business requests. It is inlined into the browser bundle and must not contain credentials or a path. |
 | `AUTH_SETTINGS_TTL_SECONDS` | server only (optional) | How long the server remembers which sign-in methods the Supabase project offers (default 60; `0` = ask on every request) |
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | build time (optional) | Allow-list and order of the OAuth providers shown (comma-separated, e.g. `google,apple,facebook`); empty = every provider Supabase reports as enabled. See "Which methods are offered" |
 
 **`NEXT_PUBLIC_*` variables are inlined at BUILD time**: changing them requires a rebuild (`npm run build`), not just a restart.
 
-Which calls are made from where: **browser -> Supabase Auth** (sign-in/up, recovery, refresh) and **browser -> API** through `browserApiClient()`
-(bearer token read from the current Supabase session on every call; never logged), including `GET /api/v1/me` for the application context. **Server (Next) -> API**: `GET /api/v1/me` for the admin gate and the account gate.
+Which calls are made from where: **browser -> Supabase Auth** (sign-in/up, recovery, refresh) and **browser -> Spring Boot API** through `browserApiClient()`
+(bearer token read from the current Supabase session on every call; never logged), including `GET /api/v1/me` for the application context. The Next.js server makes no Spring Boot business API calls. The Supabase callback route remains server-side to exchange the OAuth/verification code for the session.
 `NEXT_PUBLIC_*` values are inlined at **build** time: change them and rebuild.
 
 The **service-role key is not used by this app** and must never be added to the web project or exposed to the browser. Never commit real values

@@ -75,12 +75,12 @@ bash "${HERE}/restart-api.sh"
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/actuator/health/readiness")" = 200 ] && break; sleep 2; done
 curl -fs "http://127.0.0.1:${API_PORT}/actuator/health/readiness" >/dev/null || { echo "the API did not become ready; see ${STATE}/api.log"; exit 1; }
 
-echo "== web (production build) on :${WEB_PORT}, using the local API proxy"
+echo "== web (production build) on :${WEB_PORT}, using the local API origin"
 ( cd "${WEB_DIR}" \
-  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" API_BASE_URL="http://127.0.0.1:${API_PORT}" \
+  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:${API_PORT}" \
      NEXT_PUBLIC_TERMS_VERSION="verification-2026-11-17" NEXT_PUBLIC_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" \
      npm run build > "${STATE}/web-build.log" 2>&1 \
-  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" API_BASE_URL="http://127.0.0.1:${API_PORT}" \
+  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:${API_PORT}" \
      nohup npx next start -p "${WEB_PORT}" -H 127.0.0.1 > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
 for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_PORT}/fr")" = 200 ] && break; sleep 2; done
 curl -fs -o /dev/null "http://127.0.0.1:${WEB_PORT}/fr" || { echo "the web app did not start; see ${STATE}/web.log and web-build.log"; exit 1; }

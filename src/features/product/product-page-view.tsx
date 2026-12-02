@@ -7,14 +7,14 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ProductGrid } from "@/features/catalog/product-card";
 import { useT } from "@/i18n/provider";
-import { type ProductInitial, useProductPage } from "@/lib/api/catalog-hooks";
+import { useProductPage } from "@/lib/api/catalog-hooks";
 import { ProductDetails } from "./product-details";
 import { ProductExperience } from "./product-experience";
 
 /** Product page body. The product, its prices, its variants and its availability are what the API returns for this slug right now. */
-export function ProductPageView({ slug, initial }: { slug: string; initial?: ProductInitial }) {
+export function ProductPageView({ slug }: { slug: string }) {
   const t = useT();
-  const { product, related, notFound, loading, error, reload } = useProductPage(slug, initial);
+  const { product, related, notFound, loading, error, reload } = useProductPage(slug);
 
   if (notFound || product === null) {
     return (

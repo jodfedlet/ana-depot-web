@@ -159,7 +159,7 @@ await run("B. interface, signed-in customer", async () => {
   const contextAt = loaded.lastIndexOf("GET /api/v1/me");
   check("the account pages loaded their own data only after the context said ACTIVE", contextAt >= 0 && loaded.indexOf("GET /api/v1/me/profile", contextAt) > contextAt, loaded.filter((c) => c.includes("/me")).join(" | "));
   const accountNav = page.locator("nav[aria-label='Sections du compte']");
-  check("a customer is not offered the administration link in the account menu (the footer link stays: the server gate is the protection)", (await accountNav.locator("a[href$='/admin']").count()) === 0 && (await page.locator("footer a[href$='/admin']").count()) === 1);
+  check("a customer is not offered the administration link in the account menu (the API remains the authorization boundary)", (await accountNav.locator("a[href$='/admin']").count()) === 0 && (await page.locator("footer a[href$='/admin']").count()) === 1);
   // profile -> name changes -> header follows without a reload
   await page.getByRole("link", { name: /^profil$/i }).first().click(); await settle(page);
   await page.locator("input[autocomplete=given-name]").fill("Marie");

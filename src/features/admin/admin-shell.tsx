@@ -41,7 +41,7 @@ export function useUnsavedChanges(dirty: boolean) {
   useEffect(() => () => setDirty(false), [setDirty]);
 }
 
-// ---------- loading (shown while the server checks access) ----------
+// ---------- loading (shown while the client confirms the Supabase session and backend context) ----------
 export function AdminLoading() {
   const t = useT();
   return <div className="p-8" role="status" aria-label={t("admin.guard.loading")}><Skeleton className="h-8 w-56" /><Skeleton className="mt-4 h-40 w-full" /></div>;

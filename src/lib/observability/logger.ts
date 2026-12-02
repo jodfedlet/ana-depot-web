@@ -1,5 +1,5 @@
 /**
- * Lightweight structured logging for the web app (browser AND server). One line per event, searchable by `event` and `cid` (the correlation id that also
+ * Lightweight structured logging for the web app (browser and server diagnostics). One line per event, searchable by `event` and `cid` (the correlation id that also
  * appears in the API's own log line and in the `X-Correlation-Id` response header).
  *
  *  - Browser: `console.<level>("[ana:api] api.request.ok GET /api/v1/admin/reservations 200 124ms cid=…", {fields})` — filter DevTools Console by `[ana:api]` or by a cid.
@@ -7,7 +7,6 @@
  *
  * Levels: `warn`/`error` are always on (failures, timeouts, auth refusals, unexpected responses). Browser request lifecycle and other `debug`/`info` are ON in development,
  * and in production only when asked for: `NEXT_PUBLIC_API_DEBUG=true` at build time, `ANA_DEBUG=1` on the server, or `localStorage.setItem("ana.debug", "1")` in the browser.
- * Server-side API completions are always logged at info level with upstream URL and correlation id.
  * (reload to apply) — so a customer's browser console stays quiet and a developer can still switch the detail on for a live session.
  *
  * Privacy: fields are an allow-list of primitives; keys that look sensitive are dropped and values are trimmed. Callers must still never pass tokens, cookies, request or response
@@ -69,8 +68,7 @@ function summary(r: LogRecord): string {
 }
 
 export function log(level: LogLevel, scope: string, event: string, fields: LogFields = {}): void {
-  const serverApiEvent = !isBrowser() && ((scope === "api" && event.startsWith("api.server.")) || (scope === "web" && event.startsWith("server.api.")));
-  if (RANK[level] < RANK.warn && !isDebugLogging() && !serverApiEvent) return;
+  if (RANK[level] < RANK.warn && !isDebugLogging()) return;
   const record: LogRecord = { ts: new Date().toISOString(), level, scope, event, fields: clean(fields) };
   try {
     if (config.sink) return config.sink(record);

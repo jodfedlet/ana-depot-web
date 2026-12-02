@@ -1,6 +1,6 @@
 /**
  * The OWNER'S build-time provider list (NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS) against the STUB stack (NOT real Supabase). Build the app with the list, e.g.
- *   NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS="github, nope ,Google" NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 npm run build
+ *   NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS="github, nope ,Google" NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
  * start the stub and `AUTH_SETTINGS_TTL_SECONDS=0 next start -p 3100 -H 127.0.0.1`, then
  *   ENV_LIST="github, nope ,Google" WEB_URL=http://127.0.0.1:3100 npm run e2e:oauth-list
  * It proves: the list is the allow-list AND the order, unsupported ids (nope) are ignored, a listed provider that Supabase has not enabled is not offered (no dead-end button),

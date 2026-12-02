@@ -30,7 +30,7 @@ import { useSession } from "@/lib/auth/use-session";
 import { focusFirstInvalid, isBlank, isValidPhone } from "@/lib/validation";
 
 /**
- * Client-side companion of the server gate in the account layout. The page body is rendered ONLY when Supabase has confirmed the user AND the backend's application context
+ * Client-side account gate. The page body is rendered ONLY when Supabase has confirmed the user AND the backend's application context
  * (`GET /api/v1/me`) has said the account is active: until then nothing protected is shown and no account request is made (the hooks live in the body, which is not mounted).
  * A suspended account, an unreadable answer and an API that cannot be reached each get their own explanation; none of them grants anything.
  */
