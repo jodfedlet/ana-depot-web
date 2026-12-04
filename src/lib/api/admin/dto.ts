@@ -144,7 +144,8 @@ export interface PickupSettingsDto {
 }
 
 // ---- uploads ----
-export interface UploadTicket { uploadId: string; productId: string; contentType: string; maxBytes: number; upload: { url: string; method: string; headers: Record<string, string>; expiresAt: string } }
+/** `upload` is null when the request repeats one whose upload has already been completed. */
+export interface UploadTicket { uploadId: string; productId: string; contentType: string; maxBytes: number; upload: { url: string; method: string; headers: Record<string, string>; expiresAt: string } | null }
 
 /** The caller's own recovery codes. `codes` exist only in the answer to a generation: shown once, never stored. */
 export interface RecoveryCodesIssuedDto { codes: string[]; generatedAt: string; remaining: number }

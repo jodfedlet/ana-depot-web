@@ -15,7 +15,7 @@ business record in the browser. Backend rules are never re-implemented: the UI r
 | `client.ts`, `endpoints.ts` | One typed function per staff endpoint |
 | `hooks.ts`, `reservation-hooks.ts` | `useAdminResource` (abort-safe, keeps previous data while reloading), `useAction` (a single in-flight write) |
 | `signals.ts` | `announceAdminChange()` refreshes sidebar counters and the notification bell |
-| `upload.ts` | Image upload: ticket → direct PUT (progress) to the presigned URL → complete |
+| `upload.ts` | Image upload (JPEG/PNG): ticket → direct PUT (progress) into private storage with the presigned URL → complete (the API publishes a re-encoded copy) |
 | `../idempotency.ts` | `attemptKey(scope, payload)` / `endAttempt(scope)` |
 
 ## Writes

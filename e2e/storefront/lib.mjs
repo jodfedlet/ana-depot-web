@@ -86,6 +86,9 @@ function chromiumPath() {
 /** Chromium is HEADLESS by default (CI). E2E_HEADED=1 opens a visible window so you can watch; E2E_SLOWMO=<ms> pauses between actions (for example 400). */
 export const launch = () => chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox", ...(process.env.E2E_HEADED === "1" ? ["--start-maximized"] : [])], headless: process.env.E2E_HEADED !== "1", slowMo: Number(process.env.E2E_SLOWMO ?? 0) || 0 });
 
+/** The full browser in its current headless mode: unlike the default headless shell it carries the built-in PDF viewer, so a PDF preview really renders. */
+export const launchWithPdfViewer = () => chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox", "--headless=new"], ignoreDefaultArgs: ["--headless=old", "--headless"], headless: true });
+
 export const pageErrors = [];
 /** Browser diagnostics for the audit: console errors/warnings, failed requests and HTTP >= 400 answers, with secrets removed (no query values, no tokens). */
 const browserLog = [];

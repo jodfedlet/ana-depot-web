@@ -187,7 +187,7 @@ export const adminLive: typeof frAdminLive = {
     addVariant: "Ajoute yon varyant",
     generateMissing: { one: "Jenere konbinezon ki manke a ({count})", other: "Jenere konbinezon ki manke yo ({count})" },
     variantSavedHint: "Nou pa efase yon varyant ki anrejistre: dezaktive l. Si li gen stòk oswa kòmand, sèvè a refize retire l.",
-    imagesNote: "Fòma JPEG, PNG oswa WebP. Imaj yo ale dirèkteman nan depo a (okenn idantifyan pa pase nan navigatè a).",
+    imagesNote: "Fòma JPEG oswa PNG. Imaj yo ale dirèkteman nan depo a (okenn idantifyan pa pase nan navigatè a).",
     uploading: "Ap voye… {pct} %",
     deleteImageTitle: "Efase imaj sa a?",
     deleteImageConfirm: "Efase",

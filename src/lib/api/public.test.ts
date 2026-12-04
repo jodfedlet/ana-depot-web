@@ -4,7 +4,7 @@ const session = vi.hoisted(() => ({ token: null as string | null }));
 vi.mock("@/lib/auth/supabase-browser", () => ({ getBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: session.token ? { access_token: session.token } : null } }) } }) }));
 
 import { ApiError } from "./http";
-import { backendSort, getPickup, getProduct, listMyReservations, lookupReservation, saveProfile, searchProducts, submitReservation, toApiQuery } from "./public";
+import { backendSort, getCategory, getPickup, getProduct, listMyReservations, lookupReservation, saveProfile, searchProducts, submitReservation, toApiQuery } from "./public";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -44,6 +44,14 @@ describe("storefront calls (MOCKED fetch: proves wiring, not the real backend)",
     await getProduct("matelas-confort");
     await getPickup();
     for (const i of [0, 1, 2]) expect(call(i).init.headers).not.toHaveProperty("Authorization");
+  });
+
+  it("a slug taken from the URL stays ONE path segment: it cannot walk to another endpoint", async () => {
+    await getProduct("a/../../admin/products");
+    await getCategory("x?y#z");
+    expect(call(0).url.pathname).toBe("/api/v1/products/a%2F..%2F..%2Fadmin%2Fproducts");
+    expect(call(1).url.pathname).toBe("/api/v1/categories/x%3Fy%23z");
+    expect(call(1).url.search).toBe("");
   });
 
   it("search with a text query uses the full-text endpoint; browsing uses the listing", async () => {

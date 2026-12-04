@@ -35,6 +35,17 @@ describe("product image upload (MOCKED API and object store)", () => {
     await expect(uploadProductImage("p1", file("image/png", 0), undefined, vi.fn())).rejects.toMatchObject({ problem: { code: "upload_missing" } });
     expect(calls.ticket).not.toHaveBeenCalled();
   });
+  it("refuses WebP, which the API cannot verify", async () => {
+    await expect(uploadProductImage("p1", file("image/webp"), undefined, vi.fn())).rejects.toMatchObject({ problem: { code: "upload_type_not_allowed" } });
+    expect(calls.ticket).not.toHaveBeenCalled();
+  });
+  it("a repeat of an already completed upload sends nothing again and only completes", async () => {
+    calls.ticket.mockResolvedValue({ ...ticket, upload: null });
+    calls.complete.mockResolvedValue({ id: "i1", url: "https://img/x.jpg", alt: {}, position: 0 });
+    const put = vi.fn(async () => undefined);
+    expect((await uploadProductImage("p1", file(), undefined, put)).id).toBe("i1");
+    expect(put).not.toHaveBeenCalled();
+  });
   it("a failed direct upload never calls complete (the product keeps its images)", async () => {
     calls.ticket.mockResolvedValue(ticket);
     const put = vi.fn(async () => { throw new ApiError({ status: 403, code: "upload_put_failed" }); });

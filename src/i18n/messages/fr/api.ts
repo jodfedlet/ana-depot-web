@@ -95,7 +95,7 @@ export const api = {
     category_inactive: "La catégorie de destination est inactive.",
     product_not_in_category: "Un des produits n'appartient pas à la catégorie d'origine.",
     order_incomplete: "L'ordre doit contenir chaque élément exactement une fois.",
-    upload_type_not_allowed: "Ce type de fichier n'est pas accepté (JPEG, PNG ou WebP).",
+    upload_type_not_allowed: "Ce type de fichier n'est pas accepté (JPEG ou PNG).",
     upload_too_large: "Cette image est trop lourde.",
     upload_missing: "Le fichier n'a pas été reçu par le stockage. Réessayez.",
     upload_type_mismatch: "Le fichier envoyé n'est pas du type annoncé.",

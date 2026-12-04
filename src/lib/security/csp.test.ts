@@ -36,7 +36,9 @@ describe("buildCsp", () => {
     expect(directive(csp, "img-src")).toBe("img-src 'self' data: blob: https://img.example.com https://cdn.example.com");
   });
   it("closes the dangerous directives", () => {
-    for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", "frame-src 'none'", "worker-src 'self'", "manifest-src 'self'", "default-src 'self'"]) expect(csp).toContain(d);
+    expect(directive(csp, "frame-src")).toBe("frame-src blob:"); // the PDF receipt preview only: no origin, no 'self', no data:
+    for (const other of csp.split("; ").filter((d) => !/^(frame-src|img-src) /.test(d))) expect(other).not.toContain("blob:");
+    for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", "worker-src 'self'", "manifest-src 'self'", "default-src 'self'"]) expect(csp).toContain(d);
   });
   it("never has a wildcard source or eval in production", () => {
     expect(csp).not.toMatch(/(^|[\s;])\*([\s;]|$)/);
@@ -100,7 +102,31 @@ describe("securityHeaders", () => {
     expect(PRIVATE_PAGE_SOURCES.join(" ")).toMatch(/admin.*account.*auth.*reservations.*payment/);
   });
   it("warns in production when no asset origin is configured", () => {
-    expect(securityWarnings({ NODE_ENV: "production" })).toHaveLength(1);
-    expect(securityWarnings({ NODE_ENV: "production", NEXT_PUBLIC_ASSET_ORIGINS: "https://i.test" })).toHaveLength(0);
+    const configured = { NODE_ENV: "production", NEXT_PUBLIC_UPLOAD_ORIGINS: "https://u.test" }; // the upload origin has its own warning (below)
+    expect(securityWarnings(configured)).toHaveLength(1);
+    expect(securityWarnings({ ...configured, NEXT_PUBLIC_ASSET_ORIGINS: "https://i.test" })).toHaveLength(0);
+  });
+});
+
+describe("upload origins (NEXT_PUBLIC_UPLOAD_ORIGINS)", () => {
+  const upload = "https://0123abc.r2.cloudflarestorage.com";
+  const csp = buildCsp({ ...base, uploadOrigins: `${upload}, ${upload}/` });
+  it("are added to connect-src only, exactly", () => {
+    expect(directive(csp, "connect-src")).toBe(`connect-src 'self' https://abc.supabase.co https://img.example.com https://cdn.example.com ${upload}`);
+    for (const other of csp.split("; ").filter((d) => !d.startsWith("connect-src "))) expect(other).not.toContain("r2.cloudflarestorage.com");
+  });
+  it("allow nothing from R2 unless configured", () => {
+    expect(buildCsp(base)).not.toContain("r2.cloudflarestorage.com");
+  });
+  it("refuse wildcards, paths and anything that is not an exact origin", () => {
+    for (const bad of ["https://*.r2.cloudflarestorage.com", "*", "https://x.test/bucket", "x.r2.cloudflarestorage.com", "https://x.test; script-src *"]) {
+      expect(() => buildCsp({ ...base, uploadOrigins: bad }), bad).toThrow(/NEXT_PUBLIC_UPLOAD_ORIGINS/);
+    }
+  });
+  it("reach the deployed headers, and a production build without them is warned about", () => {
+    const rules = securityHeaders({ NEXT_PUBLIC_UPLOAD_ORIGINS: upload }, false);
+    expect(JSON.stringify(rules)).toContain(upload);
+    expect(securityWarnings({ NODE_ENV: "production" }).join(" ")).toContain("NEXT_PUBLIC_UPLOAD_ORIGINS");
+    expect(securityWarnings({ NODE_ENV: "production", NEXT_PUBLIC_UPLOAD_ORIGINS: upload }).join(" ")).not.toContain("NEXT_PUBLIC_UPLOAD_ORIGINS");
   });
 });

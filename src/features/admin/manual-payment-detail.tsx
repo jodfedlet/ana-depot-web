@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AdminErrorState } from "@/components/ui/admin-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { formatHaitianPhone } from "@/lib/payments/haitian-phone";
 import { rejectionReasonError } from "@/lib/payments/manual";
 import { useRouteParam } from "@/lib/routing/use-route-param";
 import { useMoneyText } from "./common";
+import { useReceiptPreview } from "@/lib/payments/use-receipt-preview";
 
 export function ManualPaymentReview() {
   const id = useRouteParam();
@@ -59,7 +60,7 @@ function Review({ payment, reload }: { payment: ManualPaymentDetail; reload: () 
             {payment.verifiedAmount && <p className="text-label">{t("admin.manualPay.verified", { amount: money(payment.verifiedAmount, payment.verifiedCurrency ?? payment.currency), name: payment.decidedByName ?? "—", date: payment.decidedAt ? fmt.dateTime(payment.decidedAt) : "—" })}</p>}
             {payment.sameFileOnOtherPayments > 0 && <Alert tone="warning">{t("admin.manualPay.sameFile", { count: payment.sameFileOnOtherPayments })}</Alert>}
           </section>
-          <ReceiptPreview id={payment.id} receiptId={payment.currentReceiptId} contentType={payment.receipts.find((r) => r.current)?.contentType} />
+          <ReceiptPreview key={payment.currentReceiptId ?? "none"} id={payment.id} receiptId={payment.currentReceiptId} />
           {open && <Decision id={payment.id} amount={payment.amount} currency={payment.currency} status={payment.status} onDone={reload} />}
         </div>
         <section className="rounded-card border border-line bg-surface p-5">
@@ -83,31 +84,17 @@ function Item({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-caption text-ink-muted">{label}</dt><dd className="text-label font-semibold break-all" translate="no">{value}</dd></div>;
 }
 
-function ReceiptPreview({ id, receiptId, contentType }: { id: string; receiptId: string | null; contentType?: string }) {
+function ReceiptPreview({ id, receiptId }: { id: string; receiptId: string | null }) {
   const t = useT();
-  const [url, setUrl] = useState<string | null>(null);
-  const [type, setType] = useState(contentType ?? "");
-  const [error, setError] = useState(false);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const { preview, loading, failed, open } = useReceiptPreview();
   if (!receiptId) return <Alert tone="warning">{t("admin.manualPay.noReceipt")}</Alert>;
-  const open = async () => {
-    setError(false);
-    try {
-      const body = await openManualReceipt(id, receiptId);
-      setType(body.contentType);
-      const blob = new Blob([body.bytes], { type: body.contentType });
-      setUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob); });
-    } catch {
-      setError(true);
-    }
-  };
   return (
     <section className="space-y-3 rounded-card border border-line bg-surface p-5">
       <h2 className="text-h3">{t("admin.manualPay.receiptTitle")}</h2>
-      <Button type="button" variant="outline" onClick={() => void open()}>{t("admin.manualPay.openReceipt")}</Button>
-      {error && <p role="alert" className="text-caption text-danger-fg">{t("admin.manualPay.receiptError")}</p>}
-      {url && type.startsWith("image/") && <img src={url} alt={t("admin.manualPay.receiptTitle")} className="max-h-[32rem] w-full rounded-card border border-line object-contain" />}
-      {url && type === "application/pdf" && <iframe title={t("admin.manualPay.receiptTitle")} src={url} className="h-[32rem] w-full rounded-card border border-line" />}
+      <Button type="button" variant="outline" loading={loading} onClick={() => open((signal) => openManualReceipt(id, receiptId, { signal }))}>{t("admin.manualPay.openReceipt")}</Button>
+      {failed && <p role="alert" className="text-caption text-danger-fg">{t("admin.manualPay.receiptError")}</p>}
+      {preview?.kind === "image" && <img src={preview.url} alt={t("admin.manualPay.receiptTitle")} className="max-h-[32rem] w-full rounded-card border border-line object-contain" />}
+      {preview?.kind === "pdf" && <iframe title={t("admin.manualPay.receiptTitle")} src={preview.url} className="h-[32rem] w-full rounded-card border border-line" />}
     </section>
   );
 }

@@ -29,6 +29,7 @@ Set these in Pages **Settings → Environment variables**, for Production and Pr
 | `NEXT_PUBLIC_SITE_URL` | Production | Public storefront origin: canonical URLs, hreflang, Open Graph, sitemap, robots. When set, **the build reads the public catalog from the API** for the sitemap and fails if it cannot. |
 | `SITEMAP_ALLOW_PARTIAL` | No | `true` builds even when the catalog cannot be read (sitemap without products and categories). |
 | `NEXT_PUBLIC_ASSET_ORIGINS` | If serving remote images | Comma-separated public image origins (R2/CDN) for the CSP and the service worker. Without it the CSP allows `https:` images and the service worker's image fetches are refused by `connect-src`. |
+| `NEXT_PUBLIC_UPLOAD_ORIGINS` | If uploads are used | Comma-separated **exact** origins of the storage upload endpoint (R2: `https://<account-id>.r2.cloudflarestorage.com`), added to CSP `connect-src` only. No wildcard, no path (the build fails). Without it the browser blocks product image uploads, receipt uploads and receipt previews. The R2 CORS rule on the private buckets must allow the storefront origin. |
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | No | Provider allow-list and order; empty means every provider enabled in Supabase. |
 | `NEXT_PUBLIC_API_DEBUG` | No | Browser diagnostic logging; unset/false in production. |
 | `PWA_VERSION` | No | Service-worker cache version; a new value per build by default. |
@@ -71,7 +72,7 @@ Comma-separated exact origins, no wildcard; empty means no browser origin is all
 Two consequences of calling the API directly, to check on the API side:
 
 - Rate limits are now keyed on each visitor's address instead of the web server's. If the API runs behind a proxy, confirm it trusts the right client-IP header.
-- Product-image and receipt uploads go straight to storage with a presigned URL, as before: the bucket's CORS rules must allow the storefront origin.
+- Product-image and receipt uploads go straight to private storage with a presigned URL, and receipts are read back through short-lived links: the private buckets' CORS rules must allow the exact storefront origin, and `NEXT_PUBLIC_UPLOAD_ORIGINS` must name the storage endpoint origin.
 
 ## Supabase
 
@@ -95,9 +96,9 @@ The storefront shows catalog changes at once (the browser asks the API). Only `s
 
 ```bash
 # the output, against the values it is meant for (fails on any local or plain-http value)
-EXPECT_API=https://<api> EXPECT_SITE=https://<site> EXPECT_SUPABASE=https://<ref>.supabase.co EXPECT_ASSETS=https://<images> npm run verify:deployment
+EXPECT_API=https://<api> EXPECT_SITE=https://<site> EXPECT_SUPABASE=https://<ref>.supabase.co EXPECT_ASSETS=https://<images> EXPECT_UPLOAD=https://<account-id>.r2.cloudflarestorage.com npm run verify:deployment
 # plus the real API and Supabase (read only): readiness, CORS, anonymous refusal, image origins, sign-in settings
-EXPECT_API=… EXPECT_SITE=… EXPECT_SUPABASE=… EXPECT_ASSETS=… SUPABASE_KEY=<publishable key> npm run verify:deployment -- --live
+EXPECT_API=… EXPECT_SITE=… EXPECT_SUPABASE=… EXPECT_ASSETS=… EXPECT_UPLOAD=… EXPECT_UPLOAD_BUCKETS=<uploads>,<receipts> SUPABASE_KEY=<publishable key> npm run verify:deployment -- --live
 # the deployed (or previewed) site: nested routes, redirects, 404, headers, caching
 EXPECT_API=https://<api> npm run verify:deployment -- --site https://<deployment>
 ```

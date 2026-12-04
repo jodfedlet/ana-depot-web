@@ -128,6 +128,18 @@ await run("not found", async () => {
   }
 });
 
+// 3b. An API failure is not "not found": nothing is declared missing or removed from search results because the API is down
+await run("api failure", async () => {
+  const { context, page } = await open("/fr");
+  await context.route(`${API}/api/v1/products/**`, (r) => (r.request().method() === "OPTIONS" ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill({ status: 503, json: { code: "storage_unavailable" }, headers: CORS })));
+  await page.goto(`${WEB}/fr/products/alpha`);
+  await page.getByRole("button", { name: /Réessayer/ }).first().waitFor({ timeout: 20000 }).catch(() => {}); // the client retries a failed read before it gives up
+  const text = await page.locator("body").innerText();
+  const noindex = await page.locator('meta[name="robots"]').evaluateAll((n) => n.some((m) => m.content.includes("noindex")));
+  check("a failing API shows a retryable error, not \"not found\", and does not ask search engines to drop the page", !text.includes("Page introuvable") && /Réessayer/.test(text) && !noindex, `${noindex} ${text.replace(/\s+/g, " ").slice(0, 160)}`);
+  await context.close();
+});
+
 // 4. URLs without a language, and the removed authentication URLs
 await run("redirects", async () => {
   const cases = [
@@ -162,7 +174,7 @@ await run("headers", async () => {
   const head = async (p) => (await fetch(`${WEB}${p}`, { redirect: "manual" })).headers;
   for (const p of ["/fr", "/fr/products/alpha", "/ht/admin", "/fr/nothing-here", "/products"]) {
     const h = await head(p);
-    check(`${p}: policy, unframeable, nosniff`, /frame-ancestors 'none'/.test(h.get("content-security-policy") ?? "") && h.get("x-frame-options") === "DENY" && h.get("x-content-type-options") === "nosniff");
+    check(`${p}: policy, unframeable, nosniff`, /frame-ancestors 'none'/.test(h.get("content-security-policy") ?? "") && /(^|; )frame-src blob:(;|$)/.test(h.get("content-security-policy") ?? "") && h.get("x-frame-options") === "DENY" && h.get("x-content-type-options") === "nosniff");
     check(`${p}: the policy allows the API origin`, (h.get("content-security-policy") ?? "").includes(new URL(API).origin));
   }
   const embed = await head("/fr/embed/catalog");

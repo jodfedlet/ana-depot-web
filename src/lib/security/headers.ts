@@ -1,4 +1,4 @@
-import { buildCsp, assetOriginsOf, embedFrameAncestors } from "./csp";
+import { buildCsp, assetOriginsOf, embedFrameAncestors, uploadOriginsOf } from "./csp";
 
 export interface HeaderRule {
   source: string;
@@ -28,6 +28,7 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
     apiUrl: env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
+    uploadOrigins: env.NEXT_PUBLIC_UPLOAD_ORIGINS,
     development,
     httpsOnly,
   });
@@ -49,6 +50,7 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
     apiUrl: env.NEXT_PUBLIC_API_BASE_URL,
     assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
+    uploadOrigins: env.NEXT_PUBLIC_UPLOAD_ORIGINS,
     development,
     httpsOnly,
     frameAncestors: embedFrameAncestors(env.EMBED_ALLOWED_ORIGINS),
@@ -66,6 +68,7 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
 export function securityWarnings(env: Record<string, string | undefined> = process.env): string[] {
   const out: string[] = [];
   if (assetOriginsOf(env.NEXT_PUBLIC_ASSET_ORIGINS).length === 0 && env.NODE_ENV === "production") out.push("NEXT_PUBLIC_ASSET_ORIGINS is not set: img-src falls back to https:. Set it to the public image domain (R2/CDN).");
+  if (uploadOriginsOf(env.NEXT_PUBLIC_UPLOAD_ORIGINS).length === 0 && env.NODE_ENV === "production") out.push("NEXT_PUBLIC_UPLOAD_ORIGINS is not set: the browser will block product image and receipt uploads. Set it to the exact object storage upload origin.");
   if (env.NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN?.trim() && env.NODE_ENV === "production") out.push("NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN is set: the checkout redirect check also allows that origin. Local verification only; never set it in a deployed build.");
   return out;
 }

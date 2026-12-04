@@ -8,7 +8,7 @@
  */
 import crypto from "node:crypto";
 import os from "node:os";
-import { admin, blocked, blockedJourney, bodyText, check, env, key, launch, makePng, newPage, results, section, settle, shot, sleep, uniqPhone, until } from "./lib.mjs";
+import { admin, blocked, blockedJourney, bodyText, check, env, key, launch, launchWithPdfViewer, makePng, newPage, results, section, settle, shot, sleep, uniqPhone, until } from "./lib.mjs";
 
 const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, `${String(e.message).split("\n")[0]} @ ${(String(e.stack).match(/manual-payments\.mjs:(\d+)/) ?? [])[1] ?? "?"}`); } };
@@ -49,6 +49,15 @@ async function customerStatus(reference, phone) {
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
   return { status: r.status, body };
 }
+const post = async (path, body, headers = {}) => {
+  const r = await fetch(`${env.API}/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", ...headers }, body: JSON.stringify(body) });
+  const text = await r.text();
+  let parsed = null;
+  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
+  return { status: r.status, body: parsed };
+};
+/** An image on the page that really loaded (not only an element with a broken source). */
+const imageLoaded = (page, alt) => until(() => page.evaluate((a) => [...document.images].some((i) => i.alt === a && i.complete && i.naturalWidth > 0), alt), { timeout: 10000 });
 async function notification(reservationId, type) {
   return until(async () => {
     const page = await admin("GET", `/admin/notifications?reservationId=${reservationId}&type=${type}&size=5`);
@@ -75,6 +84,7 @@ async function staffSession() {
 }
 
 async function reserveInBrowser(page, who, method) {
+  await page.goto(`${env.WEB}/fr`); // storage belongs to an origin: a new page has none yet
   await page.evaluate(() => localStorage.removeItem("ana.cart.v4"));
   await page.goto(`${env.WEB}/fr/products/tapis-de-sol`);
   await settle(page);
@@ -94,13 +104,14 @@ async function reserveInBrowser(page, who, method) {
 async function sendReservation(page) {
   await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 20000 });
   await settle(page, 1200);
   return ((await bodyText(page)).match(/ANA-[A-Z0-9]{6,12}/) ?? [])[0];
 }
 
-const png = async (name) => makePng(`${os.tmpdir()}/ana-e2e-${name}-${crypto.randomUUID()}.png`, [20, 90, 160], 48);
+// every file gets its own colour: the store refuses the same bytes twice for one payment, and a corrected receipt is another file
+const png = async (name) => makePng(`${os.tmpdir()}/ana-e2e-${name}-${crypto.randomUUID()}.png`, [...crypto.randomBytes(3)], 48);
 
 const opening = await settings();
 const storageReady = opening?.receiptStorageConfigured === true;
@@ -172,6 +183,8 @@ try {
       await shot(page, "manual-07-receipt-submitted");
       const submitted = await notification(reserved.id, "MANUAL_PAYMENT_RECEIPT_SUBMITTED");
       check("receipt e-mail was queued from the server", !!submitted, submitted?.status);
+      await page.getByRole("button", { name: "Voir le reçu envoyé" }).click();
+      check("the customer sees their own receipt through a short-lived link into private storage", !!(await imageLoaded(page, "Aperçu du reçu sélectionné")));
       await ctx.close();
 
       const payment = await manualOf(reference);
@@ -184,7 +197,7 @@ try {
       await settle(adminPage, 1000);
       check("the review shows the snapshotted number and the amount is not an editable field", (await bodyText(adminPage)).includes(SHOWN.MONCASH) && (await adminPage.locator("input[type=number], input[name=amount]").count()) === 0);
       await adminPage.getByRole("button", { name: "Ouvrir le reçu" }).click();
-      await until(async () => (await adminPage.locator("img[alt='Reçu']").count()) > 0, { timeout: 10000 });
+      check("staff open the receipt: it loads from private storage", !!(await imageLoaded(adminPage, "Reçu")));
       await shot(adminPage, "manual-09-review");
       await adminPage.getByRole("button", { name: "Prendre en vérification" }).click();
       await until(async () => /En cours de vérification/.test(await bodyText(adminPage)), { timeout: 10000 });
@@ -271,7 +284,87 @@ try {
       await ctx.close();
     });
 
-    await run("access-and-snapshot", async () => {
+    await run("pdf-and-formats", async () => {
+    section("11. PDF receipts: previews for the customer and the staff; WebP is refused");
+    await hide("NATCASH");
+    await offer("MONCASH");
+    const viewer = await launchWithPdfViewer();
+    /** Records every object URL the page makes and revokes, and every policy violation. */
+    const watched = async () => {
+      const made = await newPage(viewer);
+      await made.ctx.addInitScript(() => {
+        window.__blobs = []; window.__revoked = []; window.__violations = [];
+        const create = URL.createObjectURL.bind(URL);
+        const revoke = URL.revokeObjectURL.bind(URL);
+        URL.createObjectURL = (b) => { const url = create(b); const entry = { url, type: b.type, head: "" }; window.__blobs.push(entry); b.slice(0, 5).text().then((t) => { entry.head = t; }); return url; };
+        URL.revokeObjectURL = (url) => { window.__revoked.push(url); revoke(url); };
+        document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
+      });
+      return made;
+    };
+    /** The frame holds a verified PDF in a blob: URL, the browser's PDF viewer took it, and nothing was blocked. Returns the URL. */
+    const checkPreview = async (page, title, who) => {
+      const frame = page.locator(`iframe[title="${title}"]`);
+      await frame.waitFor({ timeout: 15000 }).catch(() => {});
+      const src = (await frame.getAttribute("src").catch(() => null)) ?? "";
+      const rendered = await until(() => page.frames().some((f) => f.url().startsWith("chrome-extension://")), { timeout: 15000 });
+      const seen = await page.evaluate((u) => ({ made: window.__blobs.find((b) => b.url === u), violations: window.__violations }), src);
+      check(`${who}: the PDF receipt renders in a blob: frame made from the verified download, with no policy violation`, src.startsWith("blob:") && !!rendered && seen.made?.type === "application/pdf" && seen.made?.head === "%PDF-" && seen.violations.length === 0, JSON.stringify({ src: src.slice(0, 20), rendered: !!rendered, seen }));
+      await shot(page, `manual-14-pdf-${who}`);
+      return src;
+    };
+    const revoked = (page, url) => until(() => page.evaluate((u) => window.__revoked.includes(u), url), { timeout: 8000 });
+    try {
+      const { page, ctx } = await watched();
+      const who = person("pdf");
+      await reserveInBrowser(page, who);
+      await page.getByRole("radio", { name: /MonCash/ }).check();
+      const reference = await sendReservation(page);
+      const webp = `${os.tmpdir()}/ana-e2e-${crypto.randomUUID()}.webp`;
+      (await import("node:fs")).writeFileSync(webp, Buffer.from("RIFF\x01\x00\x00\x00WEBPVP8 test", "latin1"));
+      await page.getByLabel("Envoyer le reçu").setInputFiles(webp);
+      check("a WebP file is refused in the form", !!(await until(async () => /Formats acceptés : JPEG, PNG ou PDF\./.test(await bodyText(page)), { timeout: 8000 })));
+      const disguised = await post(`/reservations/${reference}/manual-payment/receipt/uploads`, { phone: who.phone, contentType: "image/webp", sizeBytes: 100 }, { "Idempotency-Key": crypto.randomUUID() });
+      check("the server refuses a WebP upload", disguised.status === 422 && disguised.body?.errors?.[0]?.code === "unsupported_type", `${disguised.status} ${JSON.stringify(disguised.body?.errors)}`);
+
+      const pdfPath = `${os.tmpdir()}/ana-e2e-${crypto.randomUUID()}.pdf`;
+      const printer = await browser.newPage();
+      await printer.setContent(`<h1>Reçu de test ${reference}</h1>`);
+      await printer.pdf({ path: pdfPath, width: "400px", height: "300px" });
+      await printer.close();
+      await page.getByLabel("Envoyer le reçu").setInputFiles(pdfPath);
+      await page.getByRole("button", { name: "Envoyer le reçu pour vérification" }).click();
+      check("the PDF receipt is accepted", !!(await until(async () => /Reçu envoyé/.test(await bodyText(page)), { timeout: 15000 })));
+      await page.getByRole("button", { name: "Voir le reçu envoyé" }).click();
+      const mine = await checkPreview(page, "Aperçu du reçu sélectionné", "customer");
+      await page.locator("main").getByRole("link", { name: "Continuer à parcourir" }).first().click();
+      await page.waitForURL(/\/fr\/products/, { timeout: 10000 }).catch(() => {});
+      check("customer: the URL is revoked when the screen is left", !!(await revoked(page, mine)));
+      await ctx.close();
+
+      const payment = await manualOf(reference);
+      const staff = await watched();
+      await staff.page.goto(`${env.WEB}/fr/auth/login?next=${encodeURIComponent(`/admin/manual-payments/${payment.id}`)}`);
+      await settle(staff.page);
+      await staff.page.getByLabel("E-mail").fill(env.STAFF_EMAIL);
+      await staff.page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
+      await staff.page.getByRole("button", { name: "Se connecter", exact: true }).click();
+      await staff.page.getByRole("button", { name: "Ouvrir le reçu" }).click({ timeout: 30000 });
+      const theirs = await checkPreview(staff.page, "Reçu", "staff");
+      await staff.page.getByRole("link", { name: /Retour à la liste/ }).first().click();
+      await staff.page.waitForURL(/\/admin\/manual-payments(\?|$)/, { timeout: 10000 }).catch(() => {});
+      check("staff: the URL is revoked when the screen is left", !!(await revoked(staff.page, theirs)));
+      await staff.ctx.close();
+
+      const nobody = await post(`/admin/manual-payments/${payment.id}/receipts/current/download-url`, {});
+      const wrongPhone = await post(`/reservations/${reference}/manual-payment/receipts/${(await customerStatus(reference, who.phone)).body.payment.receipts[0].id}/download-url`, { phone: uniqPhone() });
+      check("no download link without the staff permission or the ownership proof", nobody.status === 401 && wrongPhone.status === 404, `${nobody.status}/${wrongPhone.status}`);
+    } finally {
+      await viewer.close();
+    }
+  });
+
+  await run("access-and-snapshot", async () => {
       section("7 to 10. Receipt privacy, unauthorized confirmation, configuration snapshot");
       await offer("MONCASH");
       const product = await (await fetch(`${env.API}/api/v1/products/tapis-de-sol`)).json();
@@ -283,15 +376,30 @@ try {
       const otherPhone = uniqPhone();
       const owner = await reserve(ownerPhone);
       await reserve(otherPhone);
-      const file = await png("private");
-      const form = new FormData();
-      form.set("phone", ownerPhone);
-      form.set("file", new Blob([await (await import("node:fs/promises")).readFile(file)], { type: "image/png" }), "receipt.png");
-      const uploaded = await fetch(`${env.API}/api/v1/reservations/${owner.body.reference}/manual-payment/receipt`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
-      const uploadedBody = await uploaded.json();
-      const receiptId = uploadedBody.payment.receipts.find((item) => item.current).id;
-      const foreign = await fetch(`${env.API}/api/v1/reservations/${owner.body.reference}/manual-payment/receipts/${receiptId}/content`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: otherPhone }) });
+      const bytes = await (await import("node:fs/promises")).readFile(await png("private"));
+      const base = `/reservations/${owner.body.reference}/manual-payment`;
+      const ticket = await post(`${base}/receipt/uploads`, { phone: ownerPhone, contentType: "image/png", sizeBytes: bytes.length }, { "Idempotency-Key": crypto.randomUUID() });
+      const put = () => fetch(ticket.body.upload.url, { method: "PUT", headers: ticket.body.upload.headers, body: bytes });
+      const sent = await put();
+      const temporary = new URL(ticket.body.upload.url);
+      const unsigned = await fetch(`${temporary.origin}${temporary.pathname}`);
+      check("the temporary upload is private", ticket.status === 201 && sent.status === 200 && [401, 403].includes(unsigned.status), `${ticket.status}/${sent.status}/${unsigned.status}`);
+      const hijack = await post(`${base}/receipt/uploads/${ticket.body.uploadId}/complete`, { phone: otherPhone });
+      check("another customer cannot complete the upload", hijack.status === 404, String(hijack.status));
+      const uploaded = await post(`${base}/receipt/uploads/${ticket.body.uploadId}/complete`, { phone: ownerPhone });
+      const repeated = await post(`${base}/receipt/uploads/${ticket.body.uploadId}/complete`, { phone: ownerPhone });
+      check("completing twice records one receipt", uploaded.status === 201 && repeated.status === 201 && repeated.body.payment.receipts.length === 1, `${uploaded.status}/${repeated.status}`);
+      const receiptId = uploaded.body.payment.receipts.find((item) => item.current).id;
+      const foreign = await post(`${base}/receipts/${receiptId}/download-url`, { phone: otherPhone });
       check("another customer cannot read the receipt", uploaded.status === 201 && foreign.status === 404, `${uploaded.status}/${foreign.status}`);
+      const link = await post(`${base}/receipts/${receiptId}/download-url`, { phone: ownerPhone });
+      await put(); // the upload URL is still valid: it only reaches the temporary key
+      const read = await fetch(link.body.url);
+      check("the owner reads exactly the verified bytes through a link that expires within two minutes", read.status === 200 && Buffer.from(await read.arrayBuffer()).equals(bytes) && Date.parse(link.body.expiresAt) - Date.now() < 120_000, String(read.status));
+      const permanent = new URL(link.body.url);
+      check("the receipt has no permanent URL", [401, 403].includes((await fetch(`${permanent.origin}${permanent.pathname}`)).status));
+      const anonymousStaff = await post(`/admin/manual-payments/${(await manualOf(owner.body.reference)).id}/receipts/current/download-url`, {});
+      check("anonymous caller gets no staff download link", anonymousStaff.status === 401, String(anonymousStaff.status));
       const first = await customerStatus(owner.body.reference, ownerPhone);
       const snapshot = first.body.payment.recipientPhone;
       await saveMethod("MONCASH", "+50938120009", true);
@@ -314,6 +422,8 @@ try {
         const counter = (await (await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })).json()).access_token;
         const deniedStaff = await fetch(`${env.API}/api/v1/admin/manual-payments/${(await manualOf(owner.body.reference)).id}/confirm`, { method: "POST", headers: { Authorization: `Bearer ${counter}`, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ amount: "1.00", currency: "HTG" }) });
         check("counter staff cannot verify a payment", joined.status === 200 && deniedStaff.status === 403, `${joined.status}/${deniedStaff.status}`);
+        const noLink = await post(`/admin/manual-payments/${(await manualOf(owner.body.reference)).id}/receipts/current/download-url`, {}, { Authorization: `Bearer ${counter}` });
+        check("counter staff get no receipt download link", noLink.status === 403, String(noLink.status));
       } else {
         blockedJourney("customer account and counter-staff confirmation refusals", "E2E_SUPABASE_SECRET_KEY of the dedicated test project");
       }

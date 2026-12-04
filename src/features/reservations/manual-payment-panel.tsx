@@ -15,6 +15,7 @@ import { useAction } from "@/lib/api/admin/hooks";
 import { formatMoney } from "@/lib/money";
 import { useLocale } from "@/i18n/provider";
 import { classifyReceipt } from "@/lib/payments/receipt-file";
+import { useReceiptPreview } from "@/lib/payments/use-receipt-preview";
 import { canShowReceiptForm, type ManualStatus } from "@/lib/payments/manual";
 import type { Tone } from "@/components/ui/badge";
 
@@ -112,17 +113,22 @@ function ReceiptForm({ reference, access, replacing, onDone }: { reference: stri
   const [localError, setLocalError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const key = useRef<string | null>(null);
+  const picked = useRef(0);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const onFile = async (next: File | null) => {
+    key.current = null; // another file is another upload
     setDone(false);
     setLocalError(null);
     setFile(next);
-    setPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return next && next.type.startsWith("image/") ? URL.createObjectURL(next) : null; });
+    setPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return null; });
+    const mine = ++picked.current;
     if (!next) return;
     const bytes = new Uint8Array(await next.arrayBuffer());
+    if (mine !== picked.current) return; // another file was chosen while this one was read
     const check = classifyReceipt(bytes, next.type || "");
-    if (!check.ok) setLocalError(t(`manualPay.file.${check.code}`));
+    if (!check.ok) { setLocalError(t(`manualPay.file.${check.code}`)); return; } // a refused file is never previewed
+    if (check.contentType.startsWith("image/")) setPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(next); });
   };
 
   const submit = async () => {
@@ -144,7 +150,7 @@ function ReceiptForm({ reference, access, replacing, onDone }: { reference: stri
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <h4 className="text-label font-semibold">{replacing ? t("manualPay.receipt.replace") : t("manualPay.receipt.title")}</h4>
       <p className="text-caption text-ink-muted">{t("manualPay.receipt.hint")}</p>
-      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label={t("manualPay.receipt.title")} className="text-label block w-full" onChange={(e) => void onFile(e.target.files?.[0] ?? null)} />
+      <input type="file" accept="image/jpeg,image/png,application/pdf" aria-label={t("manualPay.receipt.title")} className="text-label block w-full" onChange={(e) => void onFile(e.target.files?.[0] ?? null)} />
       {preview && <img src={preview} alt={t("manualPay.receipt.preview")} className="max-h-64 w-full rounded-card border border-line object-contain bg-surface" />}
       {file && !preview && <p className="text-caption text-ink-soft">{file.name}</p>}
       {(localError || serverFile) && <p role="alert" className="text-caption font-medium text-danger-fg">{localError ?? serverFile}</p>}
@@ -156,28 +162,20 @@ function ReceiptForm({ reference, access, replacing, onDone }: { reference: stri
 }
 
 function ReceiptList({ reference, access, view }: { reference: string; access: PayerAccess; view: ManualPaymentView }) {
-  const t = useT();
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
   const current = view.receipts.find((r) => r.current) ?? view.receipts[view.receipts.length - 1];
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   if (!current) return null;
-  const open = async () => {
-    setError(false);
-    try {
-      const body = await readOwnReceipt(reference, access, current.id);
-      const blob = new Blob([body.bytes], { type: body.contentType });
-      setUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob); });
-    } catch {
-      setError(true);
-    }
-  };
+  return <OwnReceipt key={current.id} reference={reference} access={access} receiptId={current.id} />;
+}
+
+function OwnReceipt({ reference, access, receiptId }: { reference: string; access: PayerAccess; receiptId: string }) {
+  const t = useT();
+  const { preview, loading, failed, open } = useReceiptPreview();
   return (
     <div className="space-y-2">
-      <Button type="button" variant="outline" size="sm" onClick={() => void open()}>{t("manualPay.receipt.view")}</Button>
-      {error && <p role="alert" className="text-caption text-danger-fg">{t("manualPay.receipt.viewError")}</p>}
-      {url && current.contentType.startsWith("image/") && <img src={url} alt={t("manualPay.receipt.preview")} className="max-h-72 w-full rounded-card border border-line object-contain bg-surface" />}
-      {url && current.contentType === "application/pdf" && <iframe title={t("manualPay.receipt.preview")} src={url} className="h-80 w-full rounded-card border border-line bg-surface" />}
+      <Button type="button" variant="outline" size="sm" loading={loading} onClick={() => open((signal) => readOwnReceipt(reference, access, receiptId, { signal }))}>{t("manualPay.receipt.view")}</Button>
+      {failed && <p role="alert" className="text-caption text-danger-fg">{t("manualPay.receipt.viewError")}</p>}
+      {preview?.kind === "image" && <img src={preview.url} alt={t("manualPay.receipt.preview")} className="max-h-72 w-full rounded-card border border-line object-contain bg-surface" />}
+      {preview?.kind === "pdf" && <iframe title={t("manualPay.receipt.preview")} src={preview.url} className="h-80 w-full rounded-card border border-line bg-surface" />}
     </div>
   );
 }

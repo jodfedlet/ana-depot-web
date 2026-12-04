@@ -3,6 +3,7 @@ import { apiNotConfigured } from "./base-url";
 import { decimalToMinor } from "./decimal";
 import { newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
+import { putToStorage, readFromStorage, type DownloadLink, type UploadTarget } from "./storage-transfer";
 import { normalizeReference } from "../reservations/access-store";
 import type { PayerAccess } from "./online-payments";
 import { formatHaitianPhone } from "../payments/haitian-phone";
@@ -63,16 +64,24 @@ export async function getManualPayment(reference: string, access: PayerAccess, o
   return (await clientFor(access)).post<ManualPaymentResponse>(`${base(reference)}/status`, phoneBody(access), { signal: o.signal });
 }
 
-export async function submitManualReceipt(reference: string, access: PayerAccess, file: File, idempotencyKey: string, o: Opts = {}): Promise<ManualPaymentResponse> {
-  const form = new FormData();
-  form.append("file", file, file.name);
-  if (access.kind === "guest") form.append("phone", access.phone);
-  return (await clientFor(access)).postForm<ManualPaymentResponse>(`${base(reference)}/receipt`, form, { idempotencyKey, signal: o.signal });
+/** `upload` is null when the request repeats one whose upload has already been completed. */
+export interface ReceiptUploadTicket { uploadId: string; contentType: string; sizeBytes: number; upload: UploadTarget | null }
+
+/**
+ * Sends a receipt in three steps: the API authorizes one upload (idempotency key: a retry names the same upload), the browser sends the file straight to private
+ * storage, and the API checks what arrived. Only the last answer means the store has the receipt.
+ */
+export async function submitManualReceipt(reference: string, access: PayerAccess, file: File, idempotencyKey: string, o: Opts & { put?: typeof putToStorage } = {}): Promise<ManualPaymentResponse> {
+  const client = await clientFor(access);
+  const ticket = await client.post<ReceiptUploadTicket>(`${base(reference)}/receipt/uploads`, { contentType: file.type, sizeBytes: file.size, ...phoneBody(access) }, { idempotencyKey, signal: o.signal });
+  if (ticket.upload) await (o.put ?? putToStorage)(ticket.upload, file, undefined, o.signal);
+  return client.post<ManualPaymentResponse>(`${base(reference)}/receipt/uploads/${encodeURIComponent(ticket.uploadId)}/complete`, phoneBody(access), { signal: o.signal });
 }
 
-/** The owner's own receipt, as bytes. Callers turn it into a short-lived object URL and never persist it. */
+/** The owner's own receipt, as bytes: the API checks ownership and answers with a short-lived link into private storage. */
 export async function readOwnReceipt(reference: string, access: PayerAccess, receiptId: string, o: Opts = {}) {
-  return (await clientFor(access)).readBytes(`${base(reference)}/receipts/${encodeURIComponent(receiptId)}/content`, { method: "POST", body: phoneBody(access), signal: o.signal });
+  const link = await (await clientFor(access)).post<DownloadLink>(`${base(reference)}/receipts/${encodeURIComponent(receiptId)}/download-url`, phoneBody(access), { signal: o.signal });
+  return readFromStorage(link, o.signal);
 }
 
 export { newIdempotencyKey };

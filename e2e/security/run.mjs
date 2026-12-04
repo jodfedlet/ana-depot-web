@@ -110,7 +110,8 @@ await run("isolation", async () => {
   const product = await publicApi("/products/tapis-de-sol");
   const phone = uniqPhone();
   const unaccepted = await call("POST", "/api/v1/reservations", { headers: key(), body: { lines: [{ productId: product.id, variantId: null, quantity: 1, currency: "HTG" }], contact: { firstName: "Sans", lastName: "Conditions", dialCode: "+509", phone: uniqPhone() }, locale: "fr", acknowledgedTerms: false } });
-  check("the server refuses an order that does not accept the published terms", unaccepted.status === 422 && (await json(unaccepted))?.code === "terms_not_acknowledged", unaccepted.status);
+  const refusal = await json(unaccepted);
+  check("the server refuses an order that does not accept the published terms", unaccepted.status === 422 && (refusal?.errors ?? refusal?.fieldErrors ?? []).some((e) => e.field === "acknowledgedTerms" && e.code === "terms_not_acknowledged"), `${unaccepted.status} ${refusal?.code}`);
   const made = await call("POST", "/api/v1/reservations", { token: A.token, headers: key(), body: { lines: [{ productId: product.id, variantId: null, quantity: 1, currency: "HTG" }], contact: { firstName: "Alice", lastName: "Securite", dialCode: "+509", phone }, locale: "fr", acknowledgedTerms: true } });
   const reservation = await json(made);
   check("customer A places an order", made.status === 201, `${made.status} ${reservation?.code ?? ""}`);

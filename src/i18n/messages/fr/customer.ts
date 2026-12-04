@@ -74,7 +74,7 @@ export const customer = {
     },
     receipt: {
       title: "Envoyer le reçu",
-      hint: "JPEG, PNG, WebP ou PDF, 5 Mo au plus. Le magasin est le seul à confirmer le paiement.",
+      hint: "JPEG, PNG ou PDF, 5 Mo au plus. Le magasin est le seul à confirmer le paiement.",
       preview: "Aperçu du reçu sélectionné",
       submit: "Envoyer le reçu pour vérification",
       submitting: "Envoi du reçu…",
@@ -88,7 +88,7 @@ export const customer = {
     file: {
       required: "Choisissez le reçu à envoyer.",
       too_large: "Le fichier dépasse 5 Mo. Choisissez un fichier plus léger.",
-      unsupported_type: "Formats acceptés : JPEG, PNG, WebP ou PDF.",
+      unsupported_type: "Formats acceptés : JPEG, PNG ou PDF.",
       content_mismatch: "Le fichier ne correspond pas au type annoncé. Choisissez le reçu d'origine.",
     },
   },

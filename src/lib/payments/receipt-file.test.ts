@@ -20,4 +20,9 @@ describe("receipt file checks", () => {
     expect(classifyReceipt(png, "application/pdf")).toMatchObject({ code: "content_mismatch" });
     expect(MAX_RECEIPT_BYTES).toBe(5 * 1024 * 1024);
   });
+
+  it("refuses WebP by its content, however it is declared", () => {
+    const webp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0]);
+    for (const declared of ["image/webp", "image/png", "image/jpeg", "application/pdf"]) expect(classifyReceipt(webp, declared), declared).toMatchObject({ ok: false, code: "unsupported_type" });
+  });
 });

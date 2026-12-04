@@ -1,34 +1,22 @@
-import { holdUpdates } from "@/lib/pwa/busy";
 import { ApiError } from "../http";
 import { attemptKey, endAttempt } from "../idempotency";
+import { putToStorage } from "../storage-transfer";
 import { completeImageUpload, requestImageUpload } from "./endpoints";
 import type { AdminImage, UploadTicket } from "./dto";
 
 /**
  * Product image upload, exactly as the API defines it: (1) ask the API for an upload ticket (it checks staff authorization, type and size and returns a
- * presigned URL for a server-chosen object key); (2) the BROWSER sends the file bytes straight to the object store with the ticket's headers — no credentials
- * are ever in the browser, and the key is never chosen here; (3) tell the API it is done, so it inspects the stored object and only then attaches it to the product.
+ * presigned URL for a server-chosen temporary object in private storage); (2) the BROWSER sends the file bytes straight there with the ticket's headers — no
+ * credentials are ever in the browser, and the key is never chosen here; (3) tell the API it is done, so it checks what arrived, publishes a re-encoded copy and
+ * only then attaches it to the product. A ticket without `upload` repeats one that is already completed: nothing is sent again.
  */
-export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png"] as const; // what the API can verify and re-encode (WebP cannot be decoded reliably)
 
 export type PutFn = (ticket: UploadTicket, file: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal) => Promise<void>;
 
-/** Direct upload with real progress (XMLHttpRequest: fetch cannot report upload progress). */
-export const putWithXhr: PutFn = (ticket, file, onProgress, signal) =>
-  new Promise<void>((resolve, reject) => {
-    const release = holdUpdates("upload"); // an upload in progress is never interrupted by a silent update (lib/pwa/busy.ts)
-    const xhr = new XMLHttpRequest();
-    xhr.addEventListener("loadend", release);
-    xhr.open(ticket.upload.method || "PUT", ticket.upload.url);
-    for (const [k, v] of Object.entries(ticket.upload.headers)) xhr.setRequestHeader(k, v);
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError({ status: xhr.status, code: "upload_put_failed" })));
-    xhr.onerror = () => reject(new ApiError({ status: 0, code: "network_error" }));
-    xhr.ontimeout = () => reject(new ApiError({ status: 0, code: "timeout" }));
-    xhr.onabort = () => reject(new ApiError({ status: 0, code: "upload_aborted" }));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
+export const putWithXhr: PutFn = async (ticket, file, onProgress, signal) => {
+  if (ticket.upload) await putToStorage(ticket.upload, file, onProgress, signal);
+};
 
 export async function uploadProductImage(productId: string, file: File, onProgress: (fraction: number) => void = () => undefined, put: PutFn = putWithXhr, signal?: AbortSignal): Promise<AdminImage> {
   if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) throw new ApiError({ status: 422, code: "upload_type_not_allowed" });
@@ -38,7 +26,7 @@ export async function uploadProductImage(productId: string, file: File, onProgre
   const key = attemptKey(scope, { name: file.name, size: file.size, type: file.type, modified: file.lastModified });
   try {
     const ticket = await requestImageUpload(productId, file.type, file.size, { idempotencyKey: key, signal });
-    await put(ticket, file, onProgress, signal);
+    if (ticket.upload) await put(ticket, file, onProgress, signal);
     onProgress(1);
     const image = await completeImageUpload(productId, ticket.uploadId, { signal });
     endAttempt(scope);

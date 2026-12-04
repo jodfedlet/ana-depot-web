@@ -77,7 +77,7 @@ export const customer: typeof frCustomer = {
     },
     receipt: {
       title: "Voye resi a",
-      hint: "JPEG, PNG, WebP oswa PDF, 5 Mo pou pi plis. Se magazen an sèlman ki konfime peman an.",
+      hint: "JPEG, PNG oswa PDF, 5 Mo pou pi plis. Se magazen an sèlman ki konfime peman an.",
       preview: "Apèsi resi ou chwazi a",
       submit: "Voye resi a pou verifikasyon",
       submitting: "Y ap voye resi a…",
@@ -91,7 +91,7 @@ export const customer: typeof frCustomer = {
     file: {
       required: "Chwazi resi a pou voye.",
       too_large: "Fichye a depase 5 Mo. Chwazi yon fichye pi lejè.",
-      unsupported_type: "Fòma yo aksepte : JPEG, PNG, WebP oswa PDF.",
+      unsupported_type: "Fòma yo aksepte : JPEG, PNG oswa PDF.",
       content_mismatch: "Fichye a pa koresponn ak tip ou te di a. Chwazi resi orijinal la.",
     },
   },

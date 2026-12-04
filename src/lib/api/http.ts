@@ -80,16 +80,15 @@ export const newIdempotencyKey = (): string => crypto.randomUUID();
 /** A list value is sent as a repeated parameter (`attr=a:b&attr=c:d`). */
 type Query = Record<string, string | number | boolean | string[] | undefined>;
 interface WriteOptions { idempotencyKey?: string; signal?: AbortSignal }
-interface CallOptions extends WriteOptions { query?: Query; form?: FormData; asBytes?: boolean }
+interface CallOptions extends WriteOptions { query?: Query }
 /** A private file the API streams back (a payment receipt). The storage path is never part of this. */
-export interface BinaryBody { bytes: ArrayBuffer; contentType: string }
 
 export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, timeoutMs = 10_000, newId = () => crypto.randomUUID(), retries = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random }: ApiClientOptions) {
   const root = baseUrl.replace(/\/+$/, "");
 
   /** One logical call. Only GET is retried (bounded, with jittered backoff); the same correlation id is kept across attempts so the logs show one story. */
   async function request<T>(method: string, path: string, body: unknown | undefined, opts: CallOptions = {}): Promise<T> {
-    const maxAttempts = method === "GET" && !opts.asBytes ? 1 + Math.max(0, retries) : 1;
+    const maxAttempts = method === "GET" ? 1 + Math.max(0, retries) : 1;
     const correlationId = newId();
     for (let attempt = 1; ; attempt++) {
       try {
@@ -120,13 +119,13 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
       else if (v !== undefined) searchParams.set(k, String(v));
     }
     const requestUrl: URL = url;
-    const headers: Record<string, string> = { Accept: opts.asBytes ? "application/octet-stream, application/json, application/problem+json" : "application/json, application/problem+json", "X-Correlation-Id": correlationId };
+    const headers: Record<string, string> = { Accept: "application/json, application/problem+json", "X-Correlation-Id": correlationId };
     const token = await getAccessToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
     // A FormData body must keep the browser's multipart boundary: setting Content-Type here would drop it.
-    if (opts.form === undefined && body !== undefined) headers["Content-Type"] = "application/json";
+    if (body !== undefined) headers["Content-Type"] = "application/json";
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
-    const payload = opts.form ?? (body === undefined ? undefined : JSON.stringify(body));
+    const payload = body === undefined ? undefined : JSON.stringify(body);
 
     const queryKeys = [...new Set(searchParams.keys())].filter((k) => k !== "_op");
     const started = now();
@@ -154,9 +153,7 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     const echoed = isValidCorrelationId(responseCid) ? responseCid : correlationId;
     if (response.ok) {
       let result: T;
-      if (opts.asBytes) {
-        result = { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" } as T;
-      } else if (response.status === 204) {
+      if (response.status === 204) {
         result = undefined as T;
       } else {
         try {
@@ -183,10 +180,6 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     put: <T>(path: string, body: unknown, o?: WriteOptions) => request<T>("PUT", path, body, o),
     patch: <T>(path: string, body: unknown, o?: WriteOptions) => request<T>("PATCH", path, body, o),
     delete: <T = void>(path: string, o?: WriteOptions) => request<T>("DELETE", path, undefined, o),
-    /** Multipart upload. The caller builds the FormData; this client does not set Content-Type. */
-    postForm: <T>(path: string, form: FormData, o?: WriteOptions) => request<T>("POST", path, undefined, { ...o, form }),
-    /** A private file streamed by the API (never a public URL). */
-    readBytes: (path: string, o?: CallOptions & { method?: "GET" | "POST"; body?: unknown }) => request<BinaryBody>(o?.method ?? "GET", path, o?.body, { ...o, asBytes: true }),
   };
 }
 

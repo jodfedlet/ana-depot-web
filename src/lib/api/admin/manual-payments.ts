@@ -1,6 +1,7 @@
 import { newIdempotencyKey } from "../http";
 import { adminApi } from "./client";
 import type { PageDto } from "./dto";
+import { readFromStorage, type DownloadLink } from "../storage-transfer";
 
 /** Staff configuration and verification of MonCash / NatCash. The backend authorizes every call (`SETTINGS_MANAGE` or `PAYMENTS_VERIFY`). */
 export interface PaymentMethodDto {
@@ -73,7 +74,9 @@ export const listManualPayments = (q: { page?: number; size?: number; status?: s
   adminApi.get<PageDto<ManualQueueItem>>("/manual-payments", q, o);
 export const manualAwaitingCount = (o?: Opts) => adminApi.get<{ awaitingDecision: number }>("/manual-payments/awaiting-count", undefined, o);
 export const getManualPaymentDetail = (id: string, o?: Opts) => adminApi.get<ManualPaymentDetail>(`/manual-payments/${id}`, undefined, o);
-export const openManualReceipt = (id: string, receiptId: string, o?: Opts) => adminApi.readBytes(`/manual-payments/${id}/receipts/${encodeURIComponent(receiptId)}/content`, o);
+/** The API checks the permission and records the view, then answers with a short-lived link into private storage. */
+export const openManualReceipt = async (id: string, receiptId: string, o?: Opts) =>
+  readFromStorage(await adminApi.post<DownloadLink>(`/manual-payments/${id}/receipts/${encodeURIComponent(receiptId)}/download-url`, undefined, { signal: o?.signal }), o?.signal);
 export const startManualReview = (id: string, o?: Write) => adminApi.post<ManualPaymentDetail>(`/manual-payments/${id}/start-review`, undefined, o);
 export const confirmManualPayment = (id: string, amount: string, currency: string, o?: Write) => adminApi.post<ManualPaymentDetail>(`/manual-payments/${id}/confirm`, { amount, currency }, o);
 export const rejectManualPayment = (id: string, reason: string, allowResubmission: boolean, o?: Write) =>

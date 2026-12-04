@@ -2,13 +2,14 @@
 /**
  * Verifies a build BEFORE it is deployed, against the values it is meant for. Read-only: it never deploys or changes anything.
  *
- *   EXPECT_API=https://api.example.com EXPECT_SITE=https://www.example.com EXPECT_SUPABASE=https://<ref>.supabase.co [EXPECT_ASSETS=https://img.example.com] \
+ *   EXPECT_API=https://api.example.com EXPECT_SITE=https://www.example.com EXPECT_SUPABASE=https://<ref>.supabase.co [EXPECT_ASSETS=https://img.example.com] EXPECT_UPLOAD=https://<account-id>.r2.cloudflarestorage.com \
  *     node scripts/verify-deployment.mjs            # checks out/
  *     node scripts/verify-deployment.mjs --live     # also reads the real API and Supabase: health, CORS for EXPECT_SITE, sign-in settings (needs SUPABASE_KEY, the PUBLIC key)
+ *     EXPECT_UPLOAD_BUCKETS=<uploads-bucket>,<receipts-bucket> ... --live    # also the CORS rule and privacy of those buckets (unauthenticated requests only; no credential)
  *     node scripts/verify-deployment.mjs --site https://<deployment>   # checks a deployed (or locally previewed) site: nested routes, refresh, redirects, headers, 404
  *
  * --allow-local accepts loopback/http values (a rehearsal on this machine). Without it any of them fails: a build for localhost must never be uploaded.
- * Not checked here because nothing public reports it: Supabase Site URL and Redirect URLs, Cloudflare project settings, the image bucket's CORS.
+ * Not checked here because nothing public reports it: Supabase Site URL and Redirect URLs, Cloudflare project settings, bucket lifecycle rules, public domains attached to a bucket.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +30,7 @@ const API = originOf(process.env.EXPECT_API);
 const SITE = originOf(process.env.EXPECT_SITE);
 const SUPABASE = originOf(process.env.EXPECT_SUPABASE);
 const ASSETS = (process.env.EXPECT_ASSETS ?? "").split(",").map((v) => originOf(v.trim())).filter(Boolean);
+const UPLOAD = (process.env.EXPECT_UPLOAD ?? "").split(",").map((v) => originOf(v.trim())).filter(Boolean);
 if (!siteArg && (!API || !SITE || !SUPABASE)) {
   console.error("Set EXPECT_API, EXPECT_SITE and EXPECT_SUPABASE (the origins this build is meant for), or use --site <url>.");
   process.exit(2);
@@ -40,14 +42,20 @@ function files(dir) {
 const read = (file) => (fs.existsSync(path.join(out, file)) ? fs.readFileSync(path.join(out, file), "utf8") : "");
 
 function checkBuild() {
-  if (!allowLocal) for (const [name, value] of [["EXPECT_API", API], ["EXPECT_SITE", SITE], ["EXPECT_SUPABASE", SUPABASE], ...ASSETS.map((a) => ["EXPECT_ASSETS", a])]) check(`${name} is a public HTTPS origin`, !isLocal(value), value);
+  if (!allowLocal) for (const [name, value] of [["EXPECT_API", API], ["EXPECT_SITE", SITE], ["EXPECT_SUPABASE", SUPABASE], ...ASSETS.map((a) => ["EXPECT_ASSETS", a]), ...UPLOAD.map((u) => ["EXPECT_UPLOAD", u])]) check(`${name} is a public HTTPS origin`, !isLocal(value), value);
   check("out/ is a complete export", ["index.html", "fr.html", "ht.html", "fr/404.html", "ht/404.html", "404.html", "_headers", "_redirects", "sw.js", "manifest.webmanifest", "robots.txt", "sitemap.xml"].every((f) => fs.existsSync(path.join(out, f))));
   const all = files(out);
   check("no Worker or Pages Function is part of the output", !all.some((f) => /(^|\/)(_worker\.js|_routes\.json)$/.test(f)) && !fs.existsSync(path.join(root, "functions")) && !fs.readdirSync(root).some((f) => /^wrangler\.(jsonc?|toml)$/.test(f)));
   const headers = read("_headers");
   const connect = headers.match(/connect-src ([^;\n]+)/)?.[1]?.split(/\s+/) ?? [];
-  const allowed = new Set(["'self'", API, SUPABASE, ...ASSETS]);
-  check("the CSP lets the browser connect to exactly this API, this Supabase project and the asset origins", connect.includes(API) && connect.includes(SUPABASE) && connect.every((c) => allowed.has(c)), connect.join(" "));
+  const allowed = new Set(["'self'", API, SUPABASE, ...ASSETS, ...UPLOAD]);
+  check("the CSP lets the browser connect to exactly this API, this Supabase project, the asset origins and the upload origins", connect.includes(API) && connect.includes(SUPABASE) && connect.every((c) => allowed.has(c)), connect.join(" "));
+  if (UPLOAD.length) {
+    check("the CSP lets the browser upload to the storage endpoint (EXPECT_UPLOAD)", UPLOAD.every((u) => connect.includes(u)), connect.join(" "));
+    const images = headers.match(/img-src ([^;\n]+)/)?.[1]?.split(/\s+/) ?? [];
+    check("an upload origin is not also an image source (private storage serves no page content)", UPLOAD.every((u) => ASSETS.includes(u) || !images.includes(u)), images.join(" "));
+  } else if (allowLocal) console.log("SKIP  upload origin (set EXPECT_UPLOAD to the storage endpoint origin; without NEXT_PUBLIC_UPLOAD_ORIGINS uploads are blocked)");
+  else check("EXPECT_UPLOAD is given (a build without NEXT_PUBLIC_UPLOAD_ORIGINS cannot upload images or receipts)", false);
   const sw = read("sw.js");
   check("the service worker keeps catalog answers of this API only", sw.includes(`"apiOrigin":"${API}"`), sw.match(/"apiOrigin":[^,}]+/)?.[0]);
   const scripts = all.filter((f) => /_next\/static\/.*\.js$/.test(f)).map((f) => fs.readFileSync(f, "utf8"));
@@ -83,6 +91,20 @@ async function checkLive() {
   const products = await get(`${API}/api/v1/products?page=0&size=100`).then((r) => r.json()).catch(() => null);
   const images = [...new Set((products?.items ?? []).flatMap((p) => p.images ?? []).map((i) => originOf(i.url)).filter(Boolean))];
   check("every product image origin is in EXPECT_ASSETS (the CSP and the service worker need it)", images.every((o) => ASSETS.includes(o)), images.join(" ") || "no product images");
+  const buckets = (process.env.EXPECT_UPLOAD_BUCKETS ?? "").split(",").map((b) => b.trim()).filter(Boolean);
+  for (const bucket of buckets) {
+    const object = `${UPLOAD[0]}/${bucket}/deployment-check-${Date.now()}`;
+    const ask = (origin, method) => get(object, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": method, "Access-Control-Request-Headers": "content-type" } }).catch(() => null);
+    for (const method of ["PUT", "GET"]) {
+      const r = await ask(SITE, method);
+      check(`bucket ${bucket}: CORS allows ${method} from exactly the storefront origin`, r?.headers.get("access-control-allow-origin") === SITE, `${r?.status} ${r?.headers.get("access-control-allow-origin")}`);
+    }
+    const foreign = await ask("https://not-the-storefront.example", "PUT");
+    check(`bucket ${bucket}: CORS refuses another origin`, !foreign?.headers.get("access-control-allow-origin"), foreign?.headers.get("access-control-allow-origin"));
+    const unsigned = await get(object).catch(() => null);
+    check(`bucket ${bucket}: an unsigned request is refused`, !!unsigned && unsigned.status >= 400 && unsigned.status < 500 && unsigned.status !== 404, unsigned?.status);
+  }
+  if (!buckets.length) console.log("SKIP  private bucket CORS (set EXPECT_UPLOAD_BUCKETS)");
   if (process.env.SUPABASE_KEY) {
     const settings = await get(`${SUPABASE}/auth/v1/settings`, { headers: { apikey: process.env.SUPABASE_KEY } }).catch(() => null);
     check("Supabase answers its public sign-in settings to the publishable key", settings?.status === 200, settings?.status);

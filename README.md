@@ -214,6 +214,7 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | `NEXT_PUBLIC_API_BASE_URL` | Build, public | Required for browser API requests; configure the exact Spring Boot origin per environment, without `/api/v1`. DEV: `https://ana-depot-api-671ab563217a.herokuapp.com`. |
 | `NEXT_PUBLIC_SITE_URL` | Build, public | Required in production for canonical URLs, sitemap and robots; set to the local web origin during development. |
 | `NEXT_PUBLIC_ASSET_ORIGINS` | Build, public | Set in deployments serving product images; comma-separated R2/CDN origins used by CSP and the service worker. |
+| `NEXT_PUBLIC_UPLOAD_ORIGINS` | Build, public | Required for uploads: exact storage upload origin(s) added to CSP `connect-src` only (R2: `https://<account-id>.r2.cloudflarestorage.com`). |
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build, public | Optional OAuth provider allow-list and order; empty offers every provider Supabase reports enabled. |
 | `NEXT_PUBLIC_API_DEBUG` | Build, public | Optional browser diagnostic logging; normally false/unset in production. |
 | `PWA_VERSION` | Build | Optional service-worker cache version; otherwise generated per build. |
@@ -275,10 +276,12 @@ Details and rationale: [docs/authentication.md](docs/authentication.md).
 ### 5.4 OAuth providers
 Each provider needs its own OAuth client at the provider (Google Cloud, Apple Developer, Meta, GitHub…); the full procedure, with Google as the worked example, is in §6.3.
 
-### 5.5 Storage (product images)
-Images use **Cloudflare R2**, not Supabase Storage. *Cloudflare dashboard → R2*: create a bucket; create an API token limited to that bucket (*Object Read & Write*); give the bucket a public domain
-(custom domain preferred); add a **CORS rule** allowing `PUT` from the storefront origin with the `content-type` header. Put the account id, bucket name, key id, secret and public URL in the API's `R2_*` variables and the public origin in the web's
-`NEXT_PUBLIC_ASSET_ORIGINS`. There are no "storage policies" in Supabase for this project. Details and checklist: [`ana-depot-api/docs/storage-r2.md`](../ana-depot-api/docs/storage-r2.md). *Real R2 has not been verified;* the opt-in test is `R2_TEST_ENABLED=true mvn test -Dtest=R2RealIntegrationTest`.
+### 5.5 Storage (product images and payment receipts)
+Files use **Cloudflare R2**, not Supabase Storage, and only the API manages it. *Cloudflare dashboard → R2*: create a bucket for product images (with a public domain, custom domain preferred), a **private** bucket for
+receipts and (recommended) a **private** bucket for temporary uploads; create one API token limited to them (*Object Read & Write*); add a **CORS rule** on the private buckets allowing `PUT`/`GET` from the exact
+storefront origin with the `content-type` header. Put the account id, bucket names, key id, secret and public URL in the API's `R2_*` variables; in the web build set `NEXT_PUBLIC_ASSET_ORIGINS` (public image
+origin) and `NEXT_PUBLIC_UPLOAD_ORIGINS` (the exact S3 endpoint origin). There are no "storage policies" in Supabase for this project. Details and checklist: [`ana-depot-api/docs/storage-r2.md`](../ana-depot-api/docs/storage-r2.md).
+*Real R2 has not been verified;* the opt-in test is `R2_TEST_ENABLED=true mvn test -Dtest=R2RealIntegrationTest`.
 
 ### 5.6 Migrations
 Applied by the API on start-up. To see the state: `select version, description, success from flyway_schema_history order by installed_rank;` with any SQL client connected to the application's database (the table sits in the schema the application uses).
@@ -458,7 +461,7 @@ WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
 
 ### Web app (Cloudflare Pages static export)
 - Connect the GitHub repository under **Workers & Pages → Create → Pages → Connect to Git**. Use repository root `/`, build command `npm run build`, output directory `out`, production branch `main`, and Node 24 from `.node-version`.
-- Configure the public `NEXT_PUBLIC_*` values and build-time security flags in Pages build variables. Required production values include the Supabase public URL/key, `NEXT_PUBLIC_SITE_URL`, the production API origin in `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_ASSET_ORIGINS` when serving product images. Never use the DEV API origin for production or provide service-role, database, R2, or Stripe secrets to the frontend build.
+- Configure the public `NEXT_PUBLIC_*` values and build-time security flags in Pages build variables. Required production values include the Supabase public URL/key, `NEXT_PUBLIC_SITE_URL`, the production API origin in `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_ASSET_ORIGINS` when serving product images and `NEXT_PUBLIC_UPLOAD_ORIGINS` for uploads. Never use the DEV API origin for production or provide service-role, database, R2, or Stripe secrets to the frontend build.
 - The build generates `out/_headers`, `out/_redirects` and the localized `404.html` files: the security policy, the rewrites for routes with a run-time parameter, and the legacy auth redirects. Cloudflare Pages serves these files and static assets; it does not run Next.js or a custom Worker.
 - Add the custom domain in Pages, then use that same origin in `NEXT_PUBLIC_SITE_URL`, Supabase *Site URL* + *Redirect URLs* (§5.3), and the API's exact CORS allow-list. A new build is required after changing build variables.
 
@@ -501,7 +504,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | **Database migration fails** at API start | the application role does not own the tables, a pooler in transaction mode, or a manually edited schema (`ddl-auto=validate`) | use a direct (non-transaction-pooled) connection and the owning role (`docs/database-providers.md`); never edit tables by hand |
 | **Application does not update after deployment** | the Pages build did not finish or used old build variables; `NEXT_PUBLIC_*` changed without a rebuild | check the Pages build log, trigger a new build, then hard-reload |
 | **PWA shows an old version** | the new service worker is waiting until a safe moment | navigate to another page, or close all tabs of the site and reopen; DevTools → Application → Service Workers → *Unregister* / *Clear storage* for a stuck device. Reserve/tracking/auth pages are intentionally never auto-reloaded |
-| Images do not load or uploads fail | `R2_*` incomplete (uploads disabled by design), CORS rule on the bucket missing, `NEXT_PUBLIC_ASSET_ORIGINS` not set to the public origin | `docs/storage-r2.md` |
+| Images do not load or uploads fail | `R2_*` incomplete (uploads disabled by design), CORS rule on the bucket missing, `NEXT_PUBLIC_ASSET_ORIGINS` not set to the public origin, `NEXT_PUBLIC_UPLOAD_ORIGINS` not set to the S3 endpoint origin | `docs/storage-r2.md` |
 | Reservation cannot be sent | Order terms are not published or the API could not return store policies; pickup is not configured | configure terms and pickup in Store settings; retry the policies request |
 
 ## 11. Documentation map

@@ -186,7 +186,7 @@ export const adminLive = {
     addVariant: "Ajouter une variante",
     generateMissing: { one: "Générer la combinaison manquante ({count})", other: "Générer les combinaisons manquantes ({count})" },
     variantSavedHint: "Une variante enregistrée ne se supprime pas : désactivez-la. Si elle a du stock ou des commandes, le serveur refuse de la retirer.",
-    imagesNote: "Formats JPEG, PNG ou WebP. Les images sont envoyées directement au stockage (rien ne transite par le navigateur avec des identifiants).",
+    imagesNote: "Formats JPEG ou PNG. Les images sont envoyées directement au stockage (rien ne transite par le navigateur avec des identifiants).",
     uploading: "Envoi en cours… {pct} %",
     deleteImageTitle: "Supprimer cette image ?",
     deleteImageConfirm: "Supprimer",

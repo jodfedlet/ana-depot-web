@@ -97,7 +97,7 @@ export const api: typeof frApi = {
     category_inactive: "Kategori destinasyon an inaktif.",
     product_not_in_category: "Youn nan pwodwi yo pa nan kategori orijin lan.",
     order_incomplete: "Lòd la dwe genyen chak eleman yon sèl fwa egzakteman.",
-    upload_type_not_allowed: "Nou pa aksepte tip fichye sa a (JPEG, PNG oswa WebP).",
+    upload_type_not_allowed: "Nou pa aksepte tip fichye sa a (JPEG oswa PNG).",
     upload_too_large: "Imaj sa a two lou.",
     upload_missing: "Depo a pa resevwa fichye a. Eseye ankò.",
     upload_type_mismatch: "Fichye ou voye a pa tip ou te anonse a.",
