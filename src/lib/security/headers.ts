@@ -17,7 +17,7 @@ const STRIPPED_LOCALE = "/:locale(fr|ht)";
 export const PRIVATE_PAGE_SOURCES = [`${STRIPPED_LOCALE}/admin/:path*`, `${STRIPPED_LOCALE}/account/:path*`, `${STRIPPED_LOCALE}/auth/:path*`, `${STRIPPED_LOCALE}/reservations/:path*`, `${STRIPPED_LOCALE}/payment/:path*`];
 
 /**
- * Security headers for every response, built from the environment at BUILD time (next.config `headers()` is evaluated at build).
+ * Security headers for the static Pages deployment, built from the environment at BUILD time.
  *  - `SECURITY_HTTPS_ONLY=true`: the deployment is HTTPS-only -> HSTS and `upgrade-insecure-requests`. HSTS is meaningless (and ignored) over plain http, and
  *    `upgrade-insecure-requests` would break the local http verification stack, so both are opt-in.
  *  - `SECURITY_CSP_REPORT_ONLY=true`: send the policy as Report-Only (observe violations in the browser console without blocking). Enforced by default.
@@ -40,8 +40,7 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
     { key: "X-DNS-Prefetch-Control", value: "off" },
     ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
   ];
-  // X-Frame-Options is set by the proxy, not here. Next applies every matching rule, so a catch-all DENY would also
-  // land on /embed and cancel frame-ancestors 'self'.
+  // The Pages finalizer emits X-Frame-Options only for routes that are not allowed to be embedded.
   const headers = [
     { key: cspName, value: csp },
     ...shared,
@@ -54,7 +53,7 @@ export function securityHeaders(env: Record<string, string | undefined> = proces
     httpsOnly,
     frameAncestors: embedFrameAncestors(env.EMBED_ALLOWED_ORIGINS),
   });
-  // Listed before the catch-all. Next still applies every match, so the proxy rewrites embed responses to this policy.
+  // Embed routes receive this policy in their route-specific Pages rule.
   const embedHeaders = [{ key: cspName, value: embedCsp }, ...shared];
   return [
     { source: "/:locale(fr|ht)/embed/:path*", headers: embedHeaders },

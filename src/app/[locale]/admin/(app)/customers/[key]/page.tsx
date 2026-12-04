@@ -11,10 +11,6 @@ export function generateStaticParams() {
 
 export const metadata: Metadata = { title: "Client / Kliyan" };
 
-async function Content({ params }: Pick<PageProps<"/[locale]/admin/customers/[key]">, "params">) {
-  return <CustomerDetail keyParam={decodeURIComponent((await params).key)} />;
-}
-
-export default function AdminCustomerDetailPage(props: PageProps<"/[locale]/admin/customers/[key]">) {
-  return <Suspense fallback={<Skeleton className="h-96 w-full" />}><Content params={props.params} /></Suspense>;
+export default function AdminCustomerDetailPage() {
+  return <Suspense fallback={<Skeleton className="h-96 w-full" />}><CustomerDetail /></Suspense>;
 }

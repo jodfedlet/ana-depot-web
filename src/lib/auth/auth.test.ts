@@ -182,6 +182,35 @@ describe("auth store: signed in only after Supabase confirms (mocked client)", (
   });
 });
 
+describe("auth store: what the protected screens need to redirect correctly (mocked client)", () => {
+  const none = () => fakeClient({ getSession: vi.fn(async () => ({ data: { session: null } })) });
+
+  it("a browser that arrived with a session Supabase no longer accepts is 'expired', one that never had a session is not", async () => {
+    const revoked = fakeClient({ getUser: vi.fn(async () => ({ data: { user: null }, error: { code: "session_not_found" } })) });
+    for (const [client, cookie, expected] of [[revoked, true, true], [none(), true, true], [none(), false, false], [fakeClient(), true, false]] as const) {
+      const store = createAuthStore(() => client.client, () => cookie);
+      store.subscribe(() => undefined);
+      await flush();
+      expect(store.hadStaleSession()).toBe(expected);
+    }
+  });
+
+  it("a sign-out is 'in progress' until a protected screen settles it or someone signs in again", async () => {
+    const f = fakeClient();
+    const store = createAuthStore(() => f.client, () => true);
+    store.subscribe(() => undefined);
+    await flush();
+    await store.signOut();
+    expect(store.isSigningOut()).toBe(true);
+    expect(store.hadStaleSession()).toBe(false);
+    store.settleSignOut();
+    expect(store.isSigningOut()).toBe(false);
+    await store.signOut();
+    f.emit("SIGNED_IN", { user });
+    expect(store.isSigningOut()).toBe(false);
+  });
+});
+
 describe("Supabase key env names (mocked env)", () => {
   it("accepts the publishable key or the legacy anon key, publishable first", async () => {
     const { vi: v } = await import("vitest");

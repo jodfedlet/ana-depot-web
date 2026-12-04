@@ -16,6 +16,14 @@ import { PasswordInput } from "./password-input";
 import { Label } from "./ui/label";
 import { OAuthProviderButtons } from "./oauth-provider-buttons";
 
+export type LoginStatus = "expired" | "signed_out";
+
+/** Why the visitor is on the sign-in screen. It comes from the URL, so it can be shown before anything else has loaded. */
+export function LoginStatusNotice({ status }: { status: LoginStatus }) {
+  const t = useT();
+  return <p role="status" className="mb-5 rounded-control border border-info-fg/15 bg-info-bg px-3.5 py-2.5 text-sm text-info-fg">{status === "expired" ? t("auth.sessionExpired") : t("auth.signedOut")}</p>;
+}
+
 /**
  * Official Supabase UI block `password-based-auth-nextjs` (https://supabase.com/ui/r/password-based-auth-nextjs.json): components/login-form.tsx.
  * Same structure, state and `supabase.auth.signInWithPassword` call as the registry file. Deviations, all required by this app:
@@ -25,7 +33,7 @@ import { OAuthProviderButtons } from "./oauth-provider-buttons";
  *  - OAuth: when the project offers providers (`providers`), the SAME card continues with a divider and one button per provider (`OAuthProviderButtons`, from the official `social-auth-nextjs` block);
  *    `showEmail={false}` (the project has the e-mail provider off) leaves only those buttons.
  */
-export function LoginForm({ className, status, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { status?: "expired" | "signed_out"; providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
+export function LoginForm({ className, status, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { status?: LoginStatus; providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const router = useLocaleRouter();
@@ -49,7 +57,6 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
       // The user already has an active session: go to the intended destination.
       const next = new URLSearchParams(window.location.search).get("next");
       router.push(safeNextPath(next, "/account"));
-      router.refresh(); // server components re-read the new session cookie
     } catch (error: unknown) {
       setError((error as { code?: unknown })?.code === "not_configured" ? "not_configured" : mapAuthError(error));
     } finally {
@@ -74,7 +81,7 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
           <CardDescription>{t("auth.login.description")}</CardDescription>
         </CardHeader>
         <CardContent>
-          {status && <p role="status" className="mb-5 rounded-control border border-info-fg/15 bg-info-bg px-3.5 py-2.5 text-sm text-info-fg">{status === "expired" ? t("auth.sessionExpired") : t("auth.signedOut")}</p>}
+          {status && <LoginStatusNotice status={status} />}
           {showEmail && (
             <form method="post" onSubmit={handleLogin}>
               <div className="flex flex-col gap-6">

@@ -9,11 +9,11 @@ The **customer storefront is connected to the real backend** (`../ana-depot-api`
 Design: `docs/design-system.md` (read before changing UI). Business decisions still open: README.
 
 ## Commands
-`npm run dev|build|lint|typecheck|test` · `node scripts/generate-sample-images.mjs` (sample artwork) · Cloudflare Workers: `npm run cf:build|cf:preview|cf:deploy` and `cf:build:dev|cf:deploy:dev|cf:build:prod|cf:deploy:prod` (OpenNext, `wrangler.dev.jsonc` = the `ana-depot-web-dev` Worker; `docs/cloudflare-deployment.md`, read it before touching caching, `proxy.ts` or `revalidateTag`).
+`npm run dev|build|start|lint|typecheck|test` · `node scripts/generate-sample-images.mjs` (sample artwork) · Cloudflare Pages static export: `npm run build` then `npm run start` for a local Pages preview; see `docs/cloudflare-deployment.md`.
 
 ## Architecture
-- `src/app/[locale]/…` — every page lives under `/fr` or `/ht` (`src/proxy.ts` redirects bare URLs: cookie → Accept-Language → `fr`).
-  `(store)/` = customer site; `admin/` = administration (`admin/(app)/` behind the server-side staff gate; unauthenticated visitors go to `/auth/login?next=/admin`).
+- `src/app/[locale]/…` — every page lives under `/fr` or `/ht`; the static root entry redirects using the locale cookie, browser languages, then `fr`.
+  `(store)/` = customer site; `admin/` = administration (`admin/(app)/` behind the client-side display gate; the API authorizes every protected operation).
 - `src/features/<area>` — screens: `home catalog product cart search reservations account auth info admin` (`admin/products`, `admin/categories` for catalog management).
   `src/components/ui|layout` — shared primitives. `src/lib` — pure logic/types. `src/i18n` — translations & helpers.
 - **API boundary `src/lib/api/*`** (async, typed) is the only thing UI calls. Storefront: `public.ts` (one function per endpoint of `../ana-depot-api/docs/api.md`), `dto.ts`, `map-*.ts`, `*-hooks.ts`, `errors.ts`. **Never add a field, endpoint or status the API contract does not have; never send a price; never search/filter a downloaded catalog; never show success before the server confirmed.** Public reads use the anonymous client (no token). Staff calls live in `lib/api/admin/*` (`signedInClient`, typed DTOs, one function per staff endpoint, `useAdminResource`/`useAction`, idempotency keys via `lib/api/idempotency.ts`); the storefront must not import them. The only storefront browser state is the cart (`ana.cart.v4`) and tab-scoped sessionStorage (`lib/reservations/access-store.ts`, `pending-submit.ts`).
@@ -81,7 +81,12 @@ Never present mock behaviour as real. Don't invent addresses, hours, phones, pol
 Tokens only (`globals.css`); no raw hex. Accessibility: labelled controls, 44px targets, focus visible, errors via `aria-describedby`.
 
 ## Next.js 16 gotchas (classic caching: `cacheComponents` is OFF on purpose)
-- **Never enable `cacheComponents`/`partialPrefetching` and never use `"use cache"`:** OpenNext does not fully support them on Cloudflare Workers and they broke the deployed storefront (500 "Worker's code had hung" once a page's cache entry expired; React #419 on the home page). Catalog caching = `unstable_cache` + ISR (`lib/api/server-catalog.ts`). `npm run cf:build:dev|prod` fails if they come back; evidence in `docs/cloudflare-deployment.md` section 6. After any caching change run `npm run cf:preview`, then `npm run cf:soak -- http://localhost:8787` (7 min, past a revalidation) and `npm run cf:browser-smoke -- http://localhost:8787`.
+- The deployed frontend is a static export; do not add request-time Next.js server behavior. Business data and authentication are loaded by the browser from the API and Supabase.
+- **Routes with a run-time parameter** have ONE exported shell per route (`generateStaticParams` placeholder) and an entry in `lib/routing/static-export-paths.ts` (tested against `src/app`; the Pages finalizer
+  turns it into the rewrites). The parameter must be the last segment and is read with `useRouteParam()` (from the URL), never from `params`/`useParams()`. Key the screen by it.
+- A shell's `generateMetadata` is generic: no canonical or Open Graph URL. Per-record `<head>` comes from the API in the browser (`lib/seo/head-tags.ts`, `usePageHead`).
+- The ONE build-time read of business data is the public catalog for `sitemap.xml` (`lib/seo/build-catalog.ts`); no other page may fetch from the API during the build.
+- `output: "export"` applies to production builds only; `next.config.ts` gives `next dev` the same headers and redirects. `npm run e2e:static` checks the built deployment.
 - (Habit kept from the earlier setup, still good practice:)
 - `searchParams`/`params`/`usePathname()`/`useSearchParams()` outside `<Suspense>` fail the build. Don't call `usePathname` in
   layout-wide components (language selector reads `window.location` on click).

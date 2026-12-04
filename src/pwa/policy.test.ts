@@ -32,15 +32,18 @@ describe("classify: what the worker may touch", () => {
     expect(nav("/fr/products/a/b")).toBe("private-page");
   });
 
-  it("never intercepts browser API requests, including public catalog endpoints", () => {
+  it("only caches the public catalog endpoints of the configured API origin", () => {
+    const onApi = (url: string) => classify(url, { apiOrigin: API });
     for (const p of ["/api/v1/products", "/api/v1/products/search", "/api/v1/products/clou-acier", "/api/v1/categories", "/api/v1/categories/maison", "/api/v1/store/pickup"]) {
-      expect(classify(`${ORIGIN}${p}`)).toBe("bypass");
-      expect(classify(`${API}${p}`)).toBe("bypass");
+      expect(onApi(`${API}${p}`)).toBe("api");
+      expect(classify(`${ORIGIN}${p}`, { apiOrigin: ORIGIN })).toBe("api"); // an API served from the storefront's own origin
+      expect(onApi(`${ORIGIN}${p}`)).toBe("bypass");
     }
     for (const p of ["/api/v1/admin/products", "/api/v1/admin/reports/overview", "/api/v1/me", "/api/v1/me/reservations", "/api/v1/reservations", "/api/v1/reservations/lookup", "/api/v1/uploads", "/actuator/health"]) {
-      expect(classify(`${ORIGIN}${p}`)).toBe("bypass");
+      expect(onApi(`${API}${p}`)).toBe("bypass");
     }
-    expect(classify("https://other-api.example/api/v1/products")).toBe("bypass");
+    expect(onApi("https://other-api.example/api/v1/products")).toBe("bypass");
+    expect(classify(`${API}/api/v1/products`)).toBe("bypass"); // no API origin configured: nothing of it is kept
   });
 
   it("never touches a request that carries credentials, a write, or a range", () => {
@@ -92,13 +95,16 @@ describe("isCacheable: what may be stored", () => {
     expect(P.isCacheable({ kind: "bypass", ...ok })).toBe(false);
     expect(P.isCacheable({ kind: "private-page", ...ok })).toBe(false);
   });
-  it("stores only real 200 answers for public pages", () => {
+  it("stores only real 200 answers for pages and catalog data", () => {
     expect(P.isCacheable({ kind: "page", ...ok })).toBe(true);
     expect(P.isCacheable({ kind: "page", ...ok, status: 404 })).toBe(false);
     expect(P.isCacheable({ kind: "page", ...ok, status: 503 })).toBe(false);
     expect(P.isCacheable({ kind: "page", ...ok, redirected: true })).toBe(false);
     expect(P.isCacheable({ kind: "page", ...ok, type: "opaque" })).toBe(false);
-    expect(P.isCacheable({ kind: "bypass", ...ok })).toBe(false);
+    expect(P.isCacheable({ kind: "api", ...ok })).toBe(true);
+    expect(P.isCacheable({ kind: "api", ...ok, status: 401 })).toBe(false);
+    expect(P.isCacheable({ kind: "api", ...ok, status: 429 })).toBe(false);
+    expect(P.isCacheable({ kind: "api", ...ok, type: "opaque" })).toBe(false);
   });
   it("does not store a hashed asset the server marked no-store", () => {
     expect(P.isCacheable({ kind: "static", ...ok })).toBe(true);
@@ -120,8 +126,15 @@ describe("cache versions and isolation", () => {
     expect(P.isObsoleteCache("ana-v70-pages", "v7")).toBe(true); // prefix of the version is not the version
     expect(P.isObsoleteCache("someone-else", "v7")).toBe(false);
   });
-  it("purges cached public pages when a session ends", () => {
-    expect(P.purgeNames("v7")).toEqual(["ana-v7-pages"]);
+  it("purges the page and catalog caches when a session ends", () => {
+    expect(P.purgeNames("v7")).toEqual(["ana-v7-pages", "ana-v7-api"]);
+  });
+  it("refuses catalog data older than 24 hours or without a timestamp", () => {
+    const now = 10 * 24 * 3600 * 1000;
+    expect(P.isTooOld(now - 3600_000, now)).toBe(false);
+    expect(P.isTooOld(now - 25 * 3600_000, now)).toBe(true);
+    expect(P.isTooOld(NaN, now)).toBe(true);
+    expect(P.isTooOld(undefined, now)).toBe(true);
   });
 });
 

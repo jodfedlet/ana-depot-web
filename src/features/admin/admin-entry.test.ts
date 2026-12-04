@@ -56,15 +56,18 @@ describe("the way into the administration is discoverable and stays safe", () =>
 });
 
 describe("the sign-in screens follow the project's real configuration", () => {
-  it("login and sign-up read the methods at run time instead of the build variable", () => {
+  it("login and sign-up read Supabase's public auth settings in the browser", () => {
     for (const file of ["app/[locale]/(store)/auth/login/page.tsx", "app/[locale]/(store)/auth/sign-up/page.tsx"]) {
       const src = read(file);
-      expect(src, file).toContain("getAuthMethods");
+      expect(src, file).toContain("AuthMethodsClient");
       expect(src, file).not.toMatch(/enabledOAuthProviders|SocialLoginForm/);
     }
+    const client = read("components/auth-block/auth-methods-client.tsx");
+    expect(client).toContain("getAuthMethods");
   });
   it("a closed registration shows a notice and no form", () => {
-    const src = read("app/[locale]/(store)/auth/sign-up/page.tsx");
-    expect(src).toMatch(/methods\.signUp\s*\?\s*<SignUpForm providers=\{methods\.providers\} \/>[\s\S]*<SignUpClosed/);
+    const src = read("components/auth-block/auth-methods-client.tsx");
+    expect(src).toMatch(/methods\.signUp\)\s*return <SignUpForm providers=\{methods\.providers\} \/>/);
+    expect(src).toContain("return <SignUpClosed />");
   });
 });

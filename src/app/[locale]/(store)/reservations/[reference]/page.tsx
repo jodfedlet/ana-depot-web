@@ -10,14 +10,10 @@ export function generateStaticParams() {
 
 export const metadata: Metadata = { robots: { index: false } };
 
-async function Content({ params }: Pick<PageProps<"/[locale]/reservations/[reference]">, "params">) {
-  return <CustomerReservationDetail reference={decodeURIComponent((await params).reference)} />;
-}
-
-export default function ReservationDetailPage(props: PageProps<"/[locale]/reservations/[reference]">) {
+export default function ReservationDetailPage() {
   return (
     <div className="container-page max-w-5xl py-8 sm:py-12">
-      <Suspense><Content params={props.params} /></Suspense>
+      <Suspense><CustomerReservationDetail /></Suspense>
     </div>
   );
 }

@@ -23,7 +23,7 @@ describe("old custom auth UI is gone", () => {
     "src/app/[locale]/admin/sign-in",
   ])("%s does not exist", (p) => expect(existsSync(path.join(root, p))).toBe(false));
 
-  it("no route or link points at the removed paths (they only exist as redirects in next.config.ts)", () => {
+  it("no route or link points at the removed paths (they only exist as generated Pages redirects)", () => {
     const offenders = files.filter((f) => /["'`](\/[a-z]{2}\/)?(sign-in|register|forgot-password|reset-password|verify-email|admin\/sign-in)\b/.test(readFileSync(f, "utf8")) && !f.includes("/auth/callback/"));
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });
@@ -55,11 +55,14 @@ describe("auth inputs live only in the block", () => {
     for (const [file, call] of Object.entries(calls)) expect(readFileSync(path.join(block, file), "utf8"), file).toContain(call);
   });
 
-  it("the post-sign-in destination guard is the official safe-next-path item, used by the forms and the callback route", () => {
+  it("the post-sign-in destination guard is the official safe-next-path item, used by forms and the browser callback", () => {
     expect(readFileSync(path.join(src, "lib", "safe-next-path.ts"), "utf8")).toContain("https://supabase.com/ui/r/safe-next-path.json");
     expect(readFileSync(path.join(block, "login-form.tsx"), "utf8")).toContain('from "@/lib/safe-next-path"');
     expect(readFileSync(path.join(src, "lib", "auth", "oauth-providers.ts"), "utf8")).toContain('from "@/lib/safe-next-path"');   // `oauthRequest`: the OAuth redirect's `next`
-    expect(readFileSync(path.join(src, "app", "[locale]", "auth", "callback", "route.ts"), "utf8")).toContain('from "@/lib/safe-next-path"');
+    const callback = readFileSync(path.join(block, "auth-callback-content.tsx"), "utf8");
+    expect(callback).toContain('from "@/lib/safe-next-path"');
+    expect(callback).toContain("exchangeCodeForSession");
+    expect(callback).toContain("verifyOtp");
   });
 
   it("OAuth is provider-agnostic: one metadata table, one generic button list inside the sign-in/sign-up cards, no per-provider code", () => {
@@ -78,9 +81,12 @@ describe("auth inputs live only in the block", () => {
     }
     for (const page of ["login", "sign-up"]) {
       const code = readFileSync(path.join(src, "app", "[locale]", "(store)", "auth", page, "page.tsx"), "utf8");
-      expect(code, page).toContain("methods.providers");
+      expect(code, page).toContain("<AuthMethodsClient");
       expect(code, page).not.toMatch(/google|social/i);
     }
+    const methods = readFileSync(path.join(block, "auth-methods-client.tsx"), "utf8");
+    expect(methods).toContain("methods.providers");
+    expect(methods).toContain("getAuthMethods");
     expect(readFileSync(path.join(root, ".env.example"), "utf8")).toMatch(/^# ?NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=|^NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=$/m);
   });
 
@@ -110,9 +116,9 @@ describe("auth inputs live only in the block", () => {
     expect(page).toContain("GuestLink");
   });
 
-  it("the block uses the app's single Supabase client (no second createClient / createBrowserClient)", () => {
+  it("the static frontend uses one shared browser Supabase client (no server-side or duplicate client)", () => {
     const offenders = files.filter((f) => /createBrowserClient|createServerClient|createClient\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f)).sort();
-    expect(offenders).toEqual(["src/lib/auth/proxy-session.ts", "src/lib/auth/supabase-browser.ts", "src/lib/auth/supabase-server.ts"]);
+    expect(offenders).toEqual(["src/lib/auth/supabase-browser.ts"]);
   });
 });
 
@@ -158,8 +164,8 @@ describe("the block's UI primitives are the registry's shadcn components", () =>
       expect(code, f).toMatch(/from "\.\/ui\/(button|card)"/);
       expect(code, f).not.toMatch(/from "@\/components\/ui\/(button|field|input)"/);
     }
-    const error = readFileSync(path.join(src, "app", "[locale]", "(store)", "auth", "error", "page.tsx"), "utf8");
-    expect(error).toContain("@/components/auth-block/ui/card");
+    const error = readFileSync(path.join(block, "auth-error-content.tsx"), "utf8");
+    expect(error).toContain('from "./ui/card"');
   });
 
   it("the shadcn colour names resolve to Ana tokens (one palette, no second theme)", () => {

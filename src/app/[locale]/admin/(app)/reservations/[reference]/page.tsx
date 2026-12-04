@@ -12,10 +12,6 @@ export function generateStaticParams() {
 // Static: the reference is not known at build time (see generateStaticParams above).
 export const metadata: Metadata = { title: "Réservation / Rezèvasyon" };
 
-async function Content({ params }: Pick<PageProps<"/[locale]/admin/reservations/[reference]">, "params">) {
-  return <ReservationDetail reference={decodeURIComponent((await params).reference)} />;
-}
-
-export default function AdminReservationDetailPage(props: PageProps<"/[locale]/admin/reservations/[reference]">) {
-  return <Suspense fallback={<Skeleton className="h-96 w-full" />}><Content params={props.params} /></Suspense>;
+export default function AdminReservationDetailPage() {
+  return <Suspense fallback={<Skeleton className="h-96 w-full" />}><ReservationDetail /></Suspense>;
 }

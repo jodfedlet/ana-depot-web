@@ -20,6 +20,7 @@ import { problemOf } from "@/lib/api/errors";
 import { attemptKey, endAttempt } from "@/lib/api/idempotency";
 import { isTransientError } from "@/lib/api/errors";
 import { fieldErrorKey, fieldProblems } from "@/lib/api/errors";
+import { useRouteParam } from "@/lib/routing/use-route-param";
 import { useAdminSession } from "./admin-identity";
 import { CurrencyFigures, RefreshButton, useMoneyText, useUrlState } from "./common";
 
@@ -86,7 +87,8 @@ export function CustomerList() {
   );
 }
 
-export function CustomerDetail({ keyParam }: { keyParam: string }) {
+export function CustomerDetail() {
+  const keyParam = useRouteParam();
   const t = useT();
   const res = useAdminResource(`customer:${keyParam}`, (signal) => getCustomer(keyParam, { signal }));
   if (res.error != null && !res.data) {

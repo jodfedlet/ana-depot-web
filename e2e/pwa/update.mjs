@@ -1,11 +1,11 @@
 /**
  * Silent-update browser suite (production build, REAL Chromium service worker). LOCAL verification only: not Safari, not a physical phone, not a real deployment.
  *
- * "A new deployment" is simulated by a tiny proxy in front of `next start` that serves /sw.js with another PWA version (the worker's version names its caches, and
+ * "A new deployment" is simulated by a tiny proxy in front of the Wrangler Pages preview that serves /sw.js with another PWA version (the worker's version names its caches, and
  * a byte-different /sw.js is exactly what the browser sees after a real deploy). Everything else is the real production build. A genuine rebuild-and-restart check
  * remains available in ./run.mjs (PWA_REBUILD_CMD).
  *
- *   build with PWA_VERSION=v1 (and any NEXT_PUBLIC_* values), `next start -p 3100 -H 127.0.0.1`, then:
+ *   build with PWA_VERSION=v1 (and any NEXT_PUBLIC_* values), `npx wrangler pages dev out --ip 127.0.0.1 --port 3100`, then:
  *   TARGET_URL=http://127.0.0.1:3100 WEB_URL=http://127.0.0.1:3198 npm run e2e:pwa-update
  */
 import fs from "node:fs";
@@ -27,14 +27,18 @@ let deployed = "v1";
 const proxy = http.createServer((req, res) => {
   const url = new URL(req.url, WEB);
   if (url.pathname === "/__slow-write") { setTimeout(() => { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); }, Number(url.searchParams.get("ms") ?? 3000)); return; }
-  const up = http.request({ host: TARGET.hostname, port: TARGET.port, path: req.url, method: req.method, headers: { ...req.headers, host: TARGET.host, "accept-encoding": "identity" } }, (r) => {
+  const forwarded = { ...req.headers, host: TARGET.host, "accept-encoding": "identity" };
+  // The static host answers a revalidation of an unchanged file with an empty 304. A simulated deployment CHANGES the file (a real one would change its ETag
+  // too), so the worker script is always fetched in full and served without the original validators.
+  if (url.pathname === "/sw.js") { delete forwarded["if-none-match"]; delete forwarded["if-modified-since"]; }
+  const up = http.request({ host: TARGET.hostname, port: TARGET.port, path: req.url, method: req.method, headers: forwarded }, (r) => {
     if (url.pathname !== "/sw.js") { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); return; }
     let body = "";
     r.setEncoding("utf8");
     r.on("data", (c) => { body += c; });
     r.on("end", () => {
       const out = body.replace(/"version":"[^"]*"/, `"version":"${deployed}"`);
-      const headers = { ...r.headers }; delete headers["content-length"]; delete headers["content-encoding"];
+      const headers = { ...r.headers }; delete headers["content-length"]; delete headers["content-encoding"]; delete headers.etag; delete headers["last-modified"];
       res.writeHead(r.statusCode ?? 200, headers); res.end(out);
     });
   });

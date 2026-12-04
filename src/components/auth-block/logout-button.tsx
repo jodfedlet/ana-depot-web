@@ -24,7 +24,6 @@ export function LogoutButton({ children, onSignedOut, ...props }: ComponentProps
         if (!ok) { setBusy(false); return; }
         onSignedOut?.();
         router.push("/auth/login?status=signed_out");
-        router.refresh();
       }}
       {...props}
     >

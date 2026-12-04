@@ -6,7 +6,7 @@ give the store owner access to the administration and deploy it without searchin
 
 > **Evidence labels used below.** *Verified locally* = run on a developer machine against a local Supabase stack, local PostgreSQL and MinIO.
 > *Documented, not verified* = written from the code and the vendor's documentation but never exercised against a hosted service.
-> **Nothing in this repository has been verified against a hosted Supabase project, a Google OAuth client, a real Cloudflare account or real Cloudflare R2.**
+> **Nothing in this repository has been verified against a hosted Supabase project, a Google OAuth client, Cloudflare Pages or real Cloudflare R2.**
 > Where this README tells you to click through a hosted dashboard, the labels are those of the dashboard at the time of writing and may differ slightly; the *setting* is what matters.
 
 ## Table of contents
@@ -62,7 +62,7 @@ Only technologies that are actually used:
 | Product images | **Cloudflare R2** (S3 API, presigned uploads); **MinIO** stands in locally. Supabase Storage is deliberately not used |
 | Online payment (optional, off by default) | **Stripe Checkout** (hosted page), webhooks to the API |
 | E-mail to customers | SMTP from the API (`ANA_MAIL_*`); `log` mode writes files instead in development |
-| Web hosting | **Cloudflare Workers** through the **OpenNext adapter** (`@opennextjs/cloudflare`), built by Workers Builds from GitHub |
+| Web hosting | **Cloudflare Pages**, serving a Next.js static export (`out/`); no Next.js server or Worker adapter is deployed |
 | API hosting | A container image (`ana-depot-api/Dockerfile`); the documented target is an **Azure Container App** deployed by a GitHub Actions workflow (dev). Any container host works |
 | Installable app | A hand-written service worker and web manifest (PWA) |
 | Tests | Vitest (unit), Playwright-driven Chromium scripts (`e2e/`), JUnit + Testcontainers (API) |
@@ -81,10 +81,10 @@ Only technologies that are actually used:
    │ MFA (TOTP), e-mails              │   │ decides STAFF from its own   │   └────────────────────┘
    └──────────────────────────────────┘   │ table staff_members          │   ┌────────────────────┐
                  ▲                        │ rules: reservations, stock,  │──►│ Stripe (optional)  │
-   Next.js server: GET /api/v1/me         │ prices, payments, audit      │◄──┤ Checkout + webhook │
-   (admin gate, account gate)             └──────────────┬───────────────┘   └────────────────────┘
-   and GET /auth/v1/settings                             │ JDBC                ┌────────────────────┐
-   (which sign-in methods exist)                         ▼                     │ SMTP provider      │
+   Browser: GET /api/v1/me and           │ prices, payments, audit      │◄──┤ Checkout + webhook │
+   /auth/v1/settings (display gates      └──────────────┬───────────────┘   └────────────────────┘
+   and available sign-in methods)                       │ JDBC                ┌────────────────────┐
+                                                        ▼                     │ SMTP provider      │
                                           ┌──────────────────────────────┐ ──► │ customer e-mails   │
                                           │ PostgreSQL (any provider)    │     └────────────────────┘
                                           │ business data + staff_members│
@@ -94,7 +94,7 @@ Only technologies that are actually used:
 Two rules shape everything:
 
 - **Identity is not authorization.** Supabase says *who* someone is. Only a row in the backend's `staff_members` table makes them staff. A customer account is never staff, and nothing in a token's
-  metadata can grant access. The administration is checked **on the server** (`/admin` renders nothing for anyone the API does not confirm as staff) and again by the API on every `/api/v1/admin/**` call.
+  metadata can grant access. The browser uses `/api/v1/me` to decide what to display; the API authorizes every `/api/v1/admin/**` call.
 - **The backend owns the application context.** After sign-in the web app calls `GET /api/v1/me` and shows the profile, the preferred currency and the account status from that answer. Preferences live in the API database (`user_accounts`), not in Supabase. A suspended account is refused by the API on the next request; hiding a button is not the protection.
 - **The backend is the rule engine.** The web app never computes prices, stock or statuses; it displays what the API answers. A preferred currency only chooses which of a product's own prices (HTG or USD) is shown first. Prices are never converted.
 
@@ -110,10 +110,10 @@ ana-depot/                       (a plain folder of your choice)
 │   ├── src/components/          ui primitives, layout, auth-block/ (the Supabase UI blocks)
 │   ├── src/lib/                 pure logic: api/ (typed client), auth/, admin/, catalog/, pwa/, security/
 │   ├── src/i18n/                dictionaries (fr, ht) and helpers
-│   ├── src/proxy.ts             locale redirect + session refresh (NOT an authorization layer)
-│   ├── e2e/                     browser suites;  scripts/  build guards and smoke tools
+│   ├── src/app/(root)/          browser-side default-locale redirect
+│   ├── e2e/                     browser suites; scripts/ build and E2E tools
 │   ├── docs/                    authentication, deployment, PWA, SEO, design system, integration guides
-│   └── wrangler*.jsonc          Cloudflare Worker configuration (production and development)
+│   └── scripts/finalize-pages-export.mjs  generates Pages headers and route rewrites
 └── ana-depot-api/               the backend
     ├── src/main/java/com/anadepot/   core (domain, no framework) and infra (web, persistence, security)
     ├── src/main/resources/db/migration/   Flyway migrations
@@ -134,7 +134,7 @@ ana-depot/                       (a plain folder of your choice)
 | **Supabase CLI** | 2.67.1 was used | the *local* Supabase stack (not needed if you only use a hosted project) |
 | **Git** | any | cloning |
 | Chromium (Playwright's) | any recent | only for the browser suites in `e2e/`. They look in `~/.cache/ms-playwright`; `CHROMIUM_PATH=/path/to/chrome` overrides |
-| Wrangler | installed by `npm install` (`devDependency`) | only for `npm run cf:preview` and deployments |
+| Wrangler | installed by `npm install` (`devDependency`) | local production preview with Cloudflare Pages behavior |
 | Azure CLI (`az`) | any | only to operate the Azure Container App |
 
 Supported development environment: Linux or macOS with Docker. (The commands below were exercised on Linux.) A **Supabase project** is required to sign in: either the local stack (§4) or a hosted project (§5).
@@ -205,7 +205,7 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 
 ### 4.6 Environment variable reference
 
-**Web app** (`.env.local` locally; build/runtime variables on Cloudflare). `NEXT_PUBLIC_*` and `PWA_VERSION` are build-time values. `NEXT_PUBLIC_API_BASE_URL` is the only Spring API origin: it is inlined into the browser build; there is no server-runtime `API_BASE_URL` and no server-side business API call.
+**Web app** (`.env.local` locally; build variables on Cloudflare Pages). `NEXT_PUBLIC_*` and `PWA_VERSION` are build-time values. `NEXT_PUBLIC_API_BASE_URL` is the only Spring API origin: it is inlined into the browser build; there is no server-runtime `API_BASE_URL` and no server-side business API call.
 
 | Variable | Scope | Purpose / requirement |
 |---|---|---|
@@ -217,11 +217,9 @@ npm run dev          # http://127.0.0.1:3000 (redirects to /fr)
 | `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | Build, public | Optional OAuth provider allow-list and order; empty offers every provider Supabase reports enabled. |
 | `NEXT_PUBLIC_API_DEBUG` | Build, public | Optional browser diagnostic logging; normally false/unset in production. |
 | `PWA_VERSION` | Build | Optional service-worker cache version; otherwise generated per build. |
-| `AUTH_SETTINGS_TTL_SECONDS` | Server runtime | Optional auth-settings cache duration in seconds (default 60; `0` disables caching). |
-| `ANA_DEBUG` | Server runtime | Optional additional server diagnostics; normally unset in production. |
-| `SECURITY_HTTPS_ONLY` | Build + server runtime | Set true for HTTPS-only deployments (HSTS/build headers and Secure auth cookies); false for local HTTP. |
-| `SECURITY_CSP_REPORT_ONLY` | Build + server runtime | Optional observe-only CSP mode. |
-| `EMBED_ALLOWED_ORIGINS` | Build + server runtime | Optional comma-separated exact origins allowed to frame embed pages; no wildcards. |
+| `SECURITY_HTTPS_ONLY` | Build | Set true for HTTPS-only deployments (generates HSTS and upgrade headers); false for local HTTP. |
+| `SECURITY_CSP_REPORT_ONLY` | Build | Optional observe-only CSP mode. |
+| `EMBED_ALLOWED_ORIGINS` | Build | Optional comma-separated exact origins allowed to frame embed pages; no wildcards. |
 | `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` | Local test build only | Optional fake-Stripe redirect origin; never set in deployment. |
 
 **API** (`ana-depot-api/.env` locally; secrets/variables of the container host in production). Complete list with comments: [`.env.example`](../ana-depot-api/.env.example),
@@ -317,7 +315,7 @@ Social sign-in is **code-complete but off until you configure it**: nothing in t
 The sign-in and sign-up pages are **provider-agnostic**: they show **one card** (e-mail form, a divider "Ou continuer avec / Oswa kontinye ak", then one button per provider) and the same buttons serve sign-in and sign-up (OAuth creates the account of a new person or signs in an existing one). There is no code per provider.
 
 **Which providers appear.** Two inputs decide, and a provider must satisfy both when you use both:
-1. **Supabase (run time).** The pages read the project's public settings (`GET <project>/auth/v1/settings`, which lists every provider as enabled or not) and show only providers **enabled and configured in the Supabase dashboard**. No rebuild is needed; allow up to a minute (`AUTH_SETTINGS_TTL_SECONDS`).
+1. **Supabase (run time).** The browser reads the project's public settings (`GET <project>/auth/v1/settings`, which lists every provider as enabled or not) and shows only providers **enabled and configured in the Supabase dashboard**. No rebuild is needed.
 2. **Your list (build time, optional).** `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google,apple,facebook,github` is an allow-list **and** the display order. Leave it empty to offer every provider Supabase reports as enabled. Changing it needs a new build (it is a `NEXT_PUBLIC_*` value). If Supabase's settings cannot be read, the list is shown as written. Names the application cannot start (anything outside the Supabase SDK's provider list, e.g. `myspace`) are skipped and logged once, never rendered. Custom OIDC providers can be listed as `custom:<name>` (Supabase does not report them, so the list is the only input for those).
 Providers without a dedicated icon (all but Google, Apple, Facebook, GitHub, Microsoft and X) get a lettered mark, so a new provider works by configuration alone.
 
@@ -334,7 +332,7 @@ Providers without a dedicated icon (all but Google, Apple, Facebook, GitHub, Mic
 
 Other providers follow the same pattern (client id/secret created at the provider, entered under *Sign In / Providers → \<provider\>*, the provider's redirect URI set to the same `https://<project-ref>.supabase.co/auth/v1/callback`); each provider's own console has its own steps. To add or remove one: enable/disable it in Supabase (and edit your list if you use one).
 
-**Why Google was not visible before:** the button used to be shown only when a *build* variable (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`) had been set and the site rebuilt, and nothing said so. Enabling Google in Supabase therefore changed nothing, and Google sat in a separate card. The pages now read the project's real settings at run time.
+**Why Google was not visible before:** the button used to be shown only when a *build* variable (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`) had been set and the site rebuilt, and nothing said so. Enabling Google in Supabase therefore changed nothing, and Google sat in a separate card. The browser now reads the project's real settings at run time.
 **Order of events** (do not mix the two callbacks): browser → Supabase `/auth/v1/authorize` → **the provider** → **Supabase** `https://<project-ref>.supabase.co/auth/v1/callback` (the URI the provider must allow) → **your site** `https://<your-site>/<locale>/auth/callback` (the URL Supabase must allow).
 *Verified locally (stub and local GoTrue, not a real provider):* the settings are read from a real local GoTrue, buttons hide when a provider is disabled, any provider id enabled in the settings is rendered in the same card and starts Supabase's authorize endpoint with PKCE and the locale callback, and the callback/PKCE code exchange works. *Not verified:* a real round trip with Google or any other provider: that needs your provider client and Supabase configuration. After configuring, test each provider on `/fr/auth/login`, then check **Authentication → Users** shows that provider.
 Note that if a customer signs up with e-mail and later uses Google with the same address, whether Supabase merges the two identities is a Supabase project setting (*automatic linking*): check it before launch.
@@ -359,7 +357,7 @@ To remove administrator access, delete the role (`raw_app_meta_data - 'roles'`):
    **Immediately afterwards** create your **recovery codes** (administration → account menu → **Security**) and store them somewhere safe: they are your way back in if you lose your phone.
 4. You land on the **dashboard** (`/fr/admin/dashboard`): reservations, payments received, outstanding amounts (HTG and USD apart), with the store-management menu on the left (on a phone: the ☰ button). **Account menu → Se déconnecter** signs you out. Refreshing the page or typing the address directly works.
 
-Customers and signed-out visitors cannot see any of it: `/admin` shows nothing until the server confirms the account is staff.
+Customers and signed-out visitors cannot see any of it: the browser gate waits for the API's staff answer, and the API remains the authorization boundary.
 
 ### 6.6 Step 6: invite colleagues
 
@@ -429,7 +427,10 @@ All commands from `ana-depot-web` unless stated. Everything marked **local** nee
 | **Unit** (pure logic, mocked Supabase/fetch, static guards) | `npm test` | nothing |
 | **Type checking** | `npm run typecheck` | nothing |
 | **Linting** | `npm run lint` | nothing |
-| **Production build** | `npm run build` (plain Next build) · `npm run cf:build:dev` / `cf:build:prod` (Worker bundle + guards) | env vars of §4.6 |
+| **Production build** | `npm run build` (static export and Pages config generation) | env vars of §4.6 |
+| **Static deployment** (routing, redirects, headers, client navigation, 404s; API mocked) | `npm run e2e:static` | a build and the Pages emulator (see the header of `e2e/static/run.mjs`) |
+| **Security** (API directly: authorization, JWT, isolation, CORS; browser tampering and session lifecycle) | `npm run e2e:security` | the real local stack and the server-side Supabase key (see the header of `e2e/security/run.mjs`) |
+| **Auth callback** (one-time code: exactly once, refresh, history, two tabs) | `npm run e2e:callback` | local Supabase + Mailpit and a build |
 | **Browser, stub stack** | `npm run e2e:stub`, `npm run e2e:admin-entry`, `npm run e2e:unavailable` | a build, Chromium, `WEB_URL` (see each file's header); the stub (`e2e/stub-supabase/stub.mjs`) is a **fake** Supabase + `/me` |
 | **Browser, real local Supabase** | `npm run e2e:auth-flows`, `npm run e2e:oauth` | local Supabase + Mailpit, `node e2e/real-supabase/stub-api.mjs` |
 | **Application context** | `npm run e2e:app-context` | local Supabase + Mailpit + the real API (`e2e/real-supabase/app-context.mjs`); not a hosted project |
@@ -445,23 +446,21 @@ Example, stub-stack run (exercises the administration entry point, provider butt
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
 node e2e/stub-supabase/stub.mjs &
-AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 npx next start -p 3100 -H 127.0.0.1 &
+npx wrangler pages dev out --ip 127.0.0.1 --port 3100 &
 WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
 ```
-**What is not covered by any test:** hosted Supabase, a real Google round trip, real R2, real Cloudflare deployment, real Stripe, a physical phone for the PWA.
+**What is not covered by any test:** hosted Supabase, a real Google round trip, real R2, real Cloudflare Pages deployment, real Stripe, a physical phone for the PWA.
 
 ## 9. Deployment
 
-*Documented, not verified: no hosted deployment has been exercised from this repository.* The full Cloudflare guide (settings, caching findings, first-deployment checklist) is
+*Documented, not verified: no hosted deployment has been exercised from this repository.* The Cloudflare Pages guide is
 [docs/cloudflare-deployment.md](docs/cloudflare-deployment.md); the API pipeline is [`ana-depot-api/docs/deployment/github-actions-dev.md`](../ana-depot-api/docs/deployment/github-actions-dev.md).
 
-### Web app (Cloudflare Workers via OpenNext)
-- **Build/deploy commands** (Workers Builds, one project per Worker): development `npm run cf:build:dev` then `npm run cf:deploy:dev` (Worker `ana-depot-web-dev`, `wrangler.dev.jsonc`); production `npm run cf:build:prod` then `npm run cf:deploy:prod` (Worker `ana-depot-web`, `wrangler.jsonc`). The Worker name in the dashboard must equal `name` in the config. Root directory `/`, production branch `main`, Node 24 from `.node-version`.
-- **Variables:** configure `NEXT_PUBLIC_API_BASE_URL` and other public values under **Settings → Build → Variables and secrets**. It must be the API origin for that environment; the API must allow the exact storefront origin. There is no Worker `API_BASE_URL` binding. The Worker never needs Supabase service-role, database, R2 or Stripe credentials.
-  Production minimum: the public Supabase URL/key, `NEXT_PUBLIC_SITE_URL`, the production API origin in `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_ASSET_ORIGINS` when serving product images, and `SECURITY_HTTPS_ONLY=true` in build and runtime. The production API origin is not defined in this repository; do not use the DEV origin for production.
-- **Cloudflare resources:** a private R2 cache bucket (`ana-depot-web-cache` / `-dev-cache`, created by the deploy step) and two Durable Object classes, declared in `wrangler*.jsonc`.
-- **Domain and redirect URLs:** add the domain under the Worker's *Settings → Domains & Routes*, then make the same origin appear in `NEXT_PUBLIC_SITE_URL` and Supabase *Site URL* + *Redirect URLs* (§5.3), and redeploy.
-- **Every push to `main` builds and deploys** when Workers Builds is connected.
+### Web app (Cloudflare Pages static export)
+- Connect the GitHub repository under **Workers & Pages → Create → Pages → Connect to Git**. Use repository root `/`, build command `npm run build`, output directory `out`, production branch `main`, and Node 24 from `.node-version`.
+- Configure the public `NEXT_PUBLIC_*` values and build-time security flags in Pages build variables. Required production values include the Supabase public URL/key, `NEXT_PUBLIC_SITE_URL`, the production API origin in `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_ASSET_ORIGINS` when serving product images. Never use the DEV API origin for production or provide service-role, database, R2, or Stripe secrets to the frontend build.
+- The build generates `out/_headers`, `out/_redirects` and the localized `404.html` files: the security policy, the rewrites for routes with a run-time parameter, and the legacy auth redirects. Cloudflare Pages serves these files and static assets; it does not run Next.js or a custom Worker.
+- Add the custom domain in Pages, then use that same origin in `NEXT_PUBLIC_SITE_URL`, Supabase *Site URL* + *Redirect URLs* (§5.3), and the API's exact CORS allow-list. A new build is required after changing build variables.
 
 ### API (container)
 `docker build -t ana-depot-api .` produces a non-root image; **no secret is baked in**. The documented target is the Azure Container App `ana-depot-api-dev`: pushes to `main` run the tests, build the image tagged with the commit SHA and update the app (OIDC, no stored credentials). Configuration lives in the Container App's environment and secrets (templates: [`docs/staging/`](../ana-depot-api/docs/staging)). Run with `SPRING_PROFILES_ACTIVE=prod`; **it refuses to start** when the database, token issuer or required settings are missing, and requires staff second factor unless you opt out. Probes: liveness `/actuator/health/liveness`, readiness `/actuator/health/readiness`.
@@ -469,17 +468,17 @@ WEB_URL=http://127.0.0.1:3100 npm run e2e:admin-entry
 
 ### PWA, service worker and caches
 The service worker (`/sw.js`) is generated per build and named `ana-<PWA_VERSION>-…`; by default each build gets a new version, and the old caches are deleted when the new worker activates. Updates are **silent**: the new worker waits, and the page reloads once onto it at a safe moment (page change, background tab, idle) and **never** over unsaved work, an upload, a write in flight, or on reserve/tracking/auth pages. Private pages (admin, account, auth) are never cached. Details: [docs/pwa.md](docs/pwa.md).
-Cache layers to know when "I deployed but see the old site": the browser's service-worker cache (above), Cloudflare's static-asset cache (`/_next/static/*` is immutable and content-hashed, so it never goes stale), and Next's ISR/data cache for catalog pages (about 60 s; staff changes trigger a revalidation).
+Cache layers to know when "I deployed but see the old site": the browser's service-worker cache (above) and Cloudflare's static-asset cache (`/_next/static/*` is immutable and content-hashed, so it never goes stale). Catalog data is loaded directly from the API by the browser.
 
 ### Verify a deployment
-1. Worker/Pages build is green; the API's *Verify the new revision* step passes (readiness `UP`).
-2. `node scripts/cf-smoke.mjs https://<site>` (read-only HTTP matrix; fails on any 5xx).
+1. Pages build is green and the API's *Verify the new revision* step passes (readiness `UP`).
+2. Verify `/`, `/fr`, `/ht`, auth callback, one dynamic route, `/sw.js`, `/offline.html`, and generated security headers on the deployed site.
 3. `node ../ana-depot-api/dev/staging/probe.mjs --web https://<site> --api https://<api>` (TLS, HSTS, CSP, CORS, 401s, no secrets in public JS).
 4. In a browser: `/fr` and `/ht` load, `/fr/auth/login` shows the sign-in form (and the OAuth providers you enabled), `/fr/admin` redirects a signed-out visitor to sign-in, a team member reaches the dashboard.
 5. `https://<site>/sw.js` contains the version of the new build; reload twice and confirm the old tab updates.
 
 ### Roll back
-- **Web:** Cloudflare → Workers & Pages → `ana-depot-web` → **Deployments** → roll back to a previous version (the cache bucket is shared by all versions, so re-check the first page load).
+- **Web:** Cloudflare → Workers & Pages → the Pages project → **Deployments** → roll back to a previous deployment.
 - **API:** deploy the previous image: `az containerapp update -n <app> -g <rg> --image <registry>/ana-depot-api:<old-sha>`. Database migrations are **not** rolled back: check the migrations between the two versions first.
 - **Supabase settings** have no rollback: note the old value before changing a provider or redirect URL.
 
@@ -493,14 +492,14 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | **Supabase connection fails** (sign-in error "Impossible de joindre le service de connexion") | wrong project URL, project paused, network | open `<NEXT_PUBLIC_SUPABASE_URL>/auth/v1/settings` in a browser: it should return JSON |
 | API does not start: *datasource* errors | wrong `SPRING_DATASOURCE_*`, database not running (`docker compose up -d postgres`), pooler on port 6543 | see [`docs/database-providers.md`](../ana-depot-api/docs/database-providers.md) |
 | Every API call is 401 | the API does not know your Supabase project | set `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` (exact `https://<ref>.supabase.co/auth/v1`) |
-| **A social sign-in button (e.g. Google) does not appear** | the provider is not enabled in Supabase (the page follows Supabase), or it is missing from / misspelled in `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` (if you use that list; an unsupported name is logged by the web server as "cannot start … will ignore"), or the settings are cached (≤ 60 s), or Supabase was unreachable | Supabase → Authentication → Sign In / Providers → enable the provider; reload after a minute. Check `<supabase-url>/auth/v1/settings` shows `"<provider>":true`; if you set the list, include the provider and rebuild |
+| **A social sign-in button (e.g. Google) does not appear** | the provider is not enabled in Supabase, is missing from `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` if you use that list, or the browser could not read the public settings | Supabase → Authentication → Sign In / Providers → enable the provider; check `<supabase-url>/auth/v1/settings` returns `"<provider>":true`; if you set the list, include the provider and rebuild |
 | **OAuth redirect error** (`redirect_uri_mismatch` from Google, or a Supabase "redirect URL not allowed" page, or `/auth/error?reason=oauth`) | the provider's *authorized redirect URI* (e.g. Google's) is not exactly `https://<ref>.supabase.co/auth/v1/callback`, or the site's `/<locale>/auth/callback` is not in Supabase *Redirect URLs*, or Site URL is wrong | fix those two lists (§6.3); they are different URLs for different hops |
 | Verification e-mail never arrives / link says invalid | built-in sender limits or no SMTP; templates not the token-hash ones; link opened in another browser for a PKCE flow | configure SMTP and the templates (§5.3); locally read Mailpit |
 | **A customer cannot open the administration** | correct: customers are denied | the account must be provisioned (§6.4) or hold an invitation code |
 | **First administrator provisioning fails** | value is an e-mail, not a UUID; the API was not restarted; staff table already non-empty; the account was created in a different Supabase project than the API trusts | follow §6.4 *Check that it worked* and §6.7 |
 | Admin shows "Vérification des autorisations impossible" | The browser could not load `/api/v1/me` from the configured API | check the direct API request in Network, the build-time API origin, CSP/CORS, token validity, and correlate the request ID with API logs |
 | **Database migration fails** at API start | the application role does not own the tables, a pooler in transaction mode, or a manually edited schema (`ddl-auto=validate`) | use a direct (non-transaction-pooled) connection and the owning role (`docs/database-providers.md`); never edit tables by hand |
-| **Application does not update after deployment** | the Worker build did not finish or used old build variables; `NEXT_PUBLIC_*` changed without a rebuild | check the Workers Builds log, trigger a new build, then hard-reload |
+| **Application does not update after deployment** | the Pages build did not finish or used old build variables; `NEXT_PUBLIC_*` changed without a rebuild | check the Pages build log, trigger a new build, then hard-reload |
 | **PWA shows an old version** | the new service worker is waiting until a safe moment | navigate to another page, or close all tabs of the site and reopen; DevTools → Application → Service Workers → *Unregister* / *Clear storage* for a stuck device. Reserve/tracking/auth pages are intentionally never auto-reloaded |
 | Images do not load or uploads fail | `R2_*` incomplete (uploads disabled by design), CORS rule on the bucket missing, `NEXT_PUBLIC_ASSET_ORIGINS` not set to the public origin | `docs/storage-r2.md` |
 | Reservation cannot be sent | Order terms are not published or the API could not return store policies; pickup is not configured | configure terms and pickup in Store settings; retry the policies request |

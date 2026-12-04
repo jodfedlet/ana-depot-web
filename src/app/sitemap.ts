@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
-import { buildSitemap } from "@/lib/seo/sitemap";
-import { siteOrigin } from "@/lib/seo/site";
+import { sitemapForBuild } from "@/lib/seo/build-catalog";
+
+export const dynamic = "force-static";
 
 /**
- * Business data is not fetched by the Next.js server, so the sitemap contains stable storefront and information pages only.
- * Product and category URLs are omitted until a catalog sitemap can be generated without server-side API requests.
+ * Written once, by `next build`: the fixed pages plus every published product and active category the public API lists at that moment
+ * (`lib/seo/build-catalog.ts`). Rebuild to pick up catalog changes.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
-  return buildSitemap({ categories: [], products: [] }, siteOrigin());
+export default function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return sitemapForBuild();
 }

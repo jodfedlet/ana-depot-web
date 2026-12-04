@@ -12,7 +12,7 @@
  *   WEB_URL, API_URL                     loopback URLs of the web app and the API (the suite WRITES seed data through the staff API: anything else is refused)
  *   SUPABASE_URL, SUPABASE_PUBLIC_KEY    the Auth project the web app was built with (the suite only SIGNS IN with the staff account; it creates nothing there)
  *   STAFF_EMAIL, STAFF_PASSWORD          a staff account (app_metadata.roles = ["admin"]) of that project
- *   E2E_MODE=dev|prod                    dev (default): `next dev`, expects the `_op` labels and the absence of the dev indicator; prod: `next start`
+ *   E2E_MODE=dev|prod                    dev (default): `next dev`; prod: the static export served by Wrangler Pages
  *   E2E_API_LOG=<file>                   optional: the API's log file, to prove the browser's /me correlation id reaches the API log
  *   SHOTS_DIR                            screenshots (default e2e/observability/screenshots)
  * Run: npm run e2e:observability
@@ -256,7 +256,8 @@ check("the Ana Dépôt interface itself is intact (header, navigation, title)", 
 section("7. No excessive or duplicate requests");
 const fresh = await ctx.newPage();
 const freshApi = [], freshRsc = [];
-fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
+fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); // a router request is made at the page's own path by a server, and for that page's payload files (`<route>.txt`, `<route>/__next.*.txt`) by the static export
+  if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname.replace(/\/__next\.[^/]*\.txt$|\.txt$/, "")); });
 await fresh.goto(`${WEB}/fr/admin/dashboard`);
 await sleep(7000);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());

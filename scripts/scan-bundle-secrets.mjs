@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Scans the BUILT output (.next/static, which ships to every browser, and .next/server) for secret material. Run after `npm run build`:
+ * Scans the BUILT output (out/, which is what gets deployed, and the intermediate .next/static and .next/server) for secret material. Run after `npm run build`:
  *   node scripts/scan-bundle-secrets.mjs [extra-literal-secret ...]      (extra literals, e.g. a local service key, are matched verbatim; never print them)
  * Exit 1 when anything is found. The library code legitimately contains the PREFIXES "sb_secret_" / "service_role" (key validators), so the patterns look for whole keys.
  */
@@ -28,7 +28,7 @@ function* files(dir) {
 
 const found = [];
 let scanned = 0;
-for (const root of [".next/static", ".next/server"]) {
+for (const root of ["out", ".next/static", ".next/server"]) {
   for (const file of files(root)) {
     scanned++;
     const text = fs.readFileSync(file, "utf8");

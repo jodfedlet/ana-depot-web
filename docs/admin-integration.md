@@ -4,7 +4,7 @@ Every administration screen reads and writes the real staff API (`/api/v1/admin/
 business record in the browser. Backend rules are never re-implemented: the UI renders what the API returns (`allowedActions`, balances, statuses) and shows success only after the server confirmed.
 
 ## Access
-1. Supabase session (`@supabase/ssr` cookies) AND `GET /api/v1/me` → `staff: true`, decided on the server in `features/admin/admin-gate.tsx` (default deny; backend unreachable ⇒ denied).
+1. Supabase session (`@supabase/ssr` cookies) AND `GET /api/v1/me` → `staff: true`, checked by the client-side display gate in `features/admin/admin-gate.tsx` (default deny; backend unreachable ⇒ denied).
 2. Every admin call goes through `signedInClient()` (`lib/api/session-client.ts`): the token is read per call; no session ⇒ `ApiError(401, "session_expired")`, never an anonymous call.
 3. The backend authorizes every `/api/v1/admin/**` request itself; hiding links is not a control.
 
@@ -52,6 +52,6 @@ Overpayment and partial-payment policy and who may record payments · hold perio
 terms text/version (published in Store settings; the storefront reads it from the API) · R2 public image domain · native Haitian Creole review of every new string.
 
 ## Roles in the administration (D14, approved) and the second factor (D15)
-* `lib/admin/access.ts` maps each page to the permission the server requires (`/me.permissions`): the menu hides what the role may not open, a page opened by URL says it is not available with the role (no data, no error screen), controls the role lacks are not rendered (reverse/adjust payment, stock adjustment, customer edit, resend a message, products/reports/settings/team). The SERVER refuses the same requests (`AdminAccessMatrixIntegrationTest`).
+* `lib/admin/access.ts` maps each page to the permission the API requires (`/me.permissions`): the menu hides what the role may not open, a page opened by URL says it is not available with the role (no data, no error screen), controls the role lacks are not rendered (reverse/adjust payment, stock adjustment, customer edit, resend a message, products/reports/settings/team). The API refuses the same requests (`AdminAccessMatrixIntegrationTest`).
 * Counter staff (STAFF) get a dashboard without money figures (work queue + stock alerts); Owner and Manager get the full one; only the Owner sees pickup/store settings and the team.
 * Second factor: the verification screen offers "I lost my authenticator" (recovery code); a session in through a code shows a banner; `/admin/security` makes a new set of codes (shown once). Verified by `e2e:roles` (48 checks) and `e2e:team` (41 checks, real GoTrue TOTP).

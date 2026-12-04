@@ -69,7 +69,7 @@ describe("resolveAuthMethods", () => {
   });
 });
 
-describe("getAuthMethods (server)", () => {
+describe("getAuthMethods (browser)", () => {
   const env = () => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", config.url); vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", config.anonKey); };
 
   it("reads the project once per minute, not once per page view", async () => {
@@ -100,17 +100,6 @@ describe("getAuthMethods (server)", () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(err).toHaveBeenCalledTimes(1);
     err.mockRestore();
-    vi.unstubAllGlobals();
-  });
-
-  it("AUTH_SETTINGS_TTL_SECONDS=0 reads the project on every request", async () => {
-    env();
-    vi.stubEnv("AUTH_SETTINGS_TTL_SECONDS", "0");
-    const f = reply(settingsBody());
-    vi.stubGlobal("fetch", f);
-    await getAuthMethods(() => 1);
-    await getAuthMethods(() => 1);
-    expect(f).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 

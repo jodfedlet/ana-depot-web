@@ -1,6 +1,7 @@
+"use client";
+
 import { Link } from "@/i18n/link";
-import type { Locale } from "@/i18n/config";
-import { getT } from "@/i18n/server";
+import { useT } from "@/i18n/provider";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
@@ -8,8 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
  * Rendered instead of the sign-up form when the Supabase project has account creation switched off (`disable_signup`, read at run time in lib/auth/auth-methods.ts).
  * It says so plainly instead of showing a form Supabase would refuse; it has no inputs. Existing customers sign in as usual.
  */
-export function SignUpClosed({ locale }: { locale: Locale }) {
-  const t = getT(locale);
+export function SignUpClosed() {
+  const t = useT();
   return (
     <Card role="status">
       <CardHeader>

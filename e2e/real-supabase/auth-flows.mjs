@@ -5,7 +5,7 @@
  *
  * Build and start the app against the local stack (the origin must be the one in dev/supabase/config.toml: http://127.0.0.1:3100):
  *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
- *   npx next start -p 3100 -H 127.0.0.1
+ *   npx wrangler pages dev out --ip 127.0.0.1 --port 3100
  * Stub API on :8086 (answers /api/v1/me* with the token's claims): `node e2e/real-supabase/stub-api.mjs`.
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL (Mailpit). It creates throwaway users named auth-flow-<timestamp>-*@example.com.
  * Usage: node e2e/real-supabase/auth-flows.mjs   (or: npm run e2e:auth-flows)

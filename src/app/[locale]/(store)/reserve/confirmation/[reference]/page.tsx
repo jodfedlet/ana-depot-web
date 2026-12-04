@@ -11,14 +11,10 @@ export function generateStaticParams() {
 // Static: this route's reference param is unknown at build time, and the page must never be indexed.
 export const metadata: Metadata = { robots: { index: false } };
 
-async function Content({ params }: Pick<PageProps<"/[locale]/reserve/confirmation/[reference]">, "params">) {
-  return <ConfirmationView reference={decodeURIComponent((await params).reference).toUpperCase()} />;
-}
-
-export default function ConfirmationPage(props: PageProps<"/[locale]/reserve/confirmation/[reference]">) {
+export default function ConfirmationPage() {
   return (
     <div className="container-page max-w-4xl py-8 sm:py-12">
-      <Suspense><Content params={props.params} /></Suspense>
+      <Suspense><ConfirmationView /></Suspense>
     </div>
   );
 }

@@ -6,15 +6,27 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ProductGrid } from "@/features/catalog/product-card";
-import { useT } from "@/i18n/provider";
+import { useLocale, useT } from "@/i18n/provider";
 import { useProductPage } from "@/lib/api/catalog-hooks";
+import { useRouteParam } from "@/lib/routing/use-route-param";
+import { missingHead, productHead } from "@/lib/seo/head-tags";
+import { browserSiteOrigin } from "@/lib/seo/site";
+import { usePageHead } from "@/lib/seo/use-page-head";
 import { ProductDetails } from "./product-details";
 import { ProductExperience } from "./product-experience";
 
+/** The product named by the URL. Keyed by slug: another product starts from a clean state. */
+export function ProductPageView() {
+  const slug = useRouteParam();
+  return <ProductBySlug key={slug} slug={slug} />;
+}
+
 /** Product page body. The product, its prices, its variants and its availability are what the API returns for this slug right now. */
-export function ProductPageView({ slug }: { slug: string }) {
+function ProductBySlug({ slug }: { slug: string }) {
   const t = useT();
+  const locale = useLocale();
   const { product, related, notFound, loading, error, reload } = useProductPage(slug);
+  usePageHead(notFound || product === null ? missingHead() : product ? productHead(product, locale, t, browserSiteOrigin()) : null);
 
   if (notFound || product === null) {
     return (

@@ -1,6 +1,6 @@
 /**
  * APPLICATION-CONTEXT suite against REAL infrastructure (nothing in the auth path is mocked): a LOCAL Supabase stack (real GoTrue, e-mails read from Mailpit), the real Spring Boot API
- * (real JWT validation through the JWKS, real staff table, a throwaway PostgreSQL) and the built web app (`next start`).
+ * (real JWT validation through the JWKS, real staff table, a throwaway PostgreSQL) and the built static export served by Wrangler Pages.
  *
  * It proves, with real tokens: GET /api/v1/me is the application context (profile, preferences, account status, capabilities) and never trusts the token's user-editable metadata;
  * the preferred currency is stored by the API (a brand-new session of the same person sees it); a store owner can suspend / reactivate an account and the API enforces it on the next
@@ -216,7 +216,7 @@ await run("B. interface, owner", async () => {
   await page.goto(`${WEB}/fr/account`); await settle(page);
   check("the owner's account menu offers the administration (from the same single context request)", (await page.locator("nav[aria-label='Sections du compte'] a[href$='/admin']").count()) >= 1 && count(since(calls, load), "GET /api/v1/me") === 1, String(count(since(calls, load), "GET /api/v1/me")));
   await page.goto(`${WEB}/fr/admin`); await settle(page);
-  check("and the server-side admin gate lets the owner in", !/accès refusé|non autorisé/i.test(await body(page)) && /tableau de bord|dashboard/i.test(await body(page)), (await body(page)).slice(0, 80));
+  check("and the client-side admin display gate lets the owner in", !/accès refusé|non autorisé/i.test(await body(page)) && /tableau de bord|dashboard/i.test(await body(page)), (await body(page)).slice(0, 80));
   await ctx.close();
 });
 

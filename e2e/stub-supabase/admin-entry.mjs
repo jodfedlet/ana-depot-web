@@ -191,7 +191,7 @@ for (const loc of ["fr", "ht"]) {
   await ctx.close();
 }
 
-// 7. Sign-in methods follow the Supabase project's real settings (read at run time; this server runs with AUTH_SETTINGS_TTL_SECONDS=0).
+// 7. Sign-in methods follow the Supabase project's real settings, read directly by the browser at run time.
 //    Providers are generic: the stub switches ANY provider id on, exactly like the dashboard, and the same unchanged build shows them all, in ONE card with the e-mail form.
 const CONTINUE = { fr: "Continuer avec", ht: "Kontinye ak" };
 const DIVIDER = { fr: "Ou continuer avec", ht: "Oswa kontinye ak" };

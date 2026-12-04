@@ -107,6 +107,7 @@ const found = await text(page);
 check("search finds the saucepan and only it", /Casserole en aluminium/.test(found) && !/T-shirt/.test(found));
 await shot(page, "03-search-fr");
 await page.locator("a[href*='/products/']").filter({ hasText: "Casserole" }).first().click();
+await page.getByRole("heading", { level: 1, name: /Casserole/ }).waitFor({ timeout: 15000 }).catch(() => {}); // the browser loads the product after navigating
 await settle(page);
 const pdp = await text(page);
 check("product page shows the HTG price, the unit and availability", /2 800,00 HTG/.test(pdp) && /Disponible/.test(pdp), pdp.slice(0, 0));
@@ -120,6 +121,7 @@ check("an empty cart explains what to do next", /panier est vide|Votre panier es
 await shot(page, "05-cart-empty-fr");
 await go(page, `${WEB}/fr/products?q=casserole`);
 await page.locator("a[href*='/products/']").filter({ hasText: "Casserole" }).first().click();
+await page.getByRole("heading", { level: 1, name: /Casserole/ }).waitFor({ timeout: 15000 }).catch(() => {}); // the browser loads the product after navigating
 await settle(page);
 const qty = page.locator("main input[type='number'], main input[inputmode='numeric']").first();
 if (await qty.count()) { await qty.fill("0"); await qty.blur(); }

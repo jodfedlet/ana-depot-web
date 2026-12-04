@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/products
   return pageMetadata({ locale, path: "/products", title: t("seo.catalogTitle"), description: t("seo.catalogDescription") });
 }
 
-export default async function ProductsPage(props: PageProps<"/[locale]/products">) {
-  const { locale } = await props.params;
+export default async function ProductsPage({ params }: PageProps<"/[locale]/products">) {
+  const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return <CatalogPage searchParams={props.searchParams} locale={locale} mode="browse" basePath="/products" />;
+  return <CatalogPage locale={locale} mode="browse" basePath="/products" />;
 }

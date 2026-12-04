@@ -81,7 +81,7 @@ echo "== web (production build) on :${WEB_PORT}, using the local API origin"
      NEXT_PUBLIC_TERMS_VERSION="verification-2026-11-17" NEXT_PUBLIC_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" \
      npm run build > "${STATE}/web-build.log" 2>&1 \
   && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:${API_PORT}" \
-     nohup npx next start -p "${WEB_PORT}" -H 127.0.0.1 > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
+     nohup npx wrangler pages dev out --ip 127.0.0.1 --port "${WEB_PORT}" > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
 for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_PORT}/fr")" = 200 ] && break; sleep 2; done
 curl -fs -o /dev/null "http://127.0.0.1:${WEB_PORT}/fr" || { echo "the web app did not start; see ${STATE}/web.log and web-build.log"; exit 1; }
 

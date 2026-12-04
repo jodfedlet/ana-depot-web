@@ -44,10 +44,10 @@ next-env.d.ts
 # browser-suite screenshots
 /e2e/storefront/screenshots/
 
-# cloudflare (OpenNext build output, Wrangler local state, local-only variables)
-/.open-next/
+# Cloudflare Pages/Wrangler local state and local-only variables
 /.wrangler/
 .dev.vars*
+/public/_pages-config.json
 
 # E2E run output (screenshots, traces, logs, generated report)
 /e2e/artifacts/

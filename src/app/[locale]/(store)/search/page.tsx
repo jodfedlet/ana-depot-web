@@ -9,8 +9,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/search">
   return isLocale(locale) ? { title: getT(locale)("catalog.search"), robots: { index: false, follow: false } } : {};
 }
 
-export default async function SearchPage(props: PageProps<"/[locale]/search">) {
-  const { locale } = await props.params;
+export default async function SearchPage({ params }: PageProps<"/[locale]/search">) {
+  const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return <CatalogPage searchParams={props.searchParams} locale={locale} mode="search" basePath="/search" />;
+  return <CatalogPage locale={locale} mode="search" basePath="/search" />;
 }

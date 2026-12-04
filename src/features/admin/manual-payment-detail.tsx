@@ -15,9 +15,11 @@ import { confirmManualPayment, getManualPaymentDetail, newIdempotencyKey, openMa
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { formatHaitianPhone } from "@/lib/payments/haitian-phone";
 import { rejectionReasonError } from "@/lib/payments/manual";
+import { useRouteParam } from "@/lib/routing/use-route-param";
 import { useMoneyText } from "./common";
 
-export function ManualPaymentReview({ id }: { id: string }) {
+export function ManualPaymentReview() {
+  const id = useRouteParam();
   const t = useT();
   const res = useAdminResource(`manual-detail:${id}`, (signal) => getManualPaymentDetail(id, { signal }));
   if (res.error != null && !res.data) return <AdminErrorState error={res.error} onRetry={res.reload} />;

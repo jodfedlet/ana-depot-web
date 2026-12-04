@@ -26,6 +26,7 @@ import { CancelReservation } from "./cancel-reservation";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
+import { useRouteParam } from "@/lib/routing/use-route-param";
 import { ReservationStatusPanel } from "./status-panel";
 import { PaymentBalances, PaymentHistory, PaymentStatusBadge, PickupInfoFor, ReservationStatusBadge, SectionCard, Timeline, orderLinesOf, useCustomerTimeline } from "./shared";
 
@@ -116,7 +117,8 @@ function Gate({ reference, verify }: { reference: string; verify: (phone: string
  * /reservations/[reference]. Everything shown is what the API answers now: for a guest, to reference + phone; for a signed-in owner opening
  * a reservation from their account (`?mine=<id>`), to the session. Internal notes, staff names and ledger entries are not in the response.
  */
-export function CustomerReservationDetail({ reference }: { reference: string }) {
+export function CustomerReservationDetail() {
+  const reference = useRouteParam();
   const t = useT();
   const fmt = useFormat();
   const { session } = useSession();

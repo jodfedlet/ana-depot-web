@@ -5,8 +5,9 @@
  * What it does (see docs/pwa.md for the full table):
  *   static  /_next/static/**        cache-first (content-hashed files)
  *   page    public storefront pages network-first (4s), cached copy when offline
+ *   api     public catalog JSON from the API origin: network-first (4s), cached copy (<= 24h) when the network fails, the page is told ("stale")
  *   image   images                  stale-while-revalidate
- *   everything else (all API requests, admin, account, auth, reservations, Supabase, writes) -> NOT intercepted, never cached.
+ *   everything else (admin, account, auth, reservations, anything with Authorization, POST/PUT/..., Supabase)  -> NOT intercepted, never cached.
  * It never queues, replays or fakes a write. Offline, a private navigation gets the offline notice (HTTP 503), never a stale copy.
  */
 /* global ANA_SW, AnaPolicy, self, caches, clients, fetch, Response, Request */
@@ -15,6 +16,7 @@
 var P = AnaPolicy;
 var VERSION = ANA_SW.version;
 var OFFLINE_URL = "/offline.html";
+var STORED_AT = "x-ana-stored-at";
 var name = function (kind) { return P.cacheName(VERSION, kind); };
 
 /** Public pages that are pre-fetched at install so the cart and home open offline even if the visitor never opened them. */
@@ -93,13 +95,14 @@ self.addEventListener("fetch", function (event) {
   var req = event.request;
   var kind = P.classify({
     url: req.url, method: req.method, mode: req.mode, destination: req.destination, origin: self.location.origin,
-    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), assetOrigins: ANA_SW.assetOrigins,
+    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), assetOrigins: ANA_SW.assetOrigins, apiOrigin: ANA_SW.apiOrigin,
   });
   if (kind === "bypass") return; // not intercepted: the browser does its normal, uncached thing
   if (kind === "static") event.respondWith(cacheFirst(req, "static", kind));
   else if (kind === "shell") event.respondWith(cacheFirst(req, "shell", kind));
   else if (kind === "image") event.respondWith(staleWhileRevalidate(event, kind));
   else if (kind === "page") event.respondWith(networkFirst(event, "pages", kind, true));
+  else if (kind === "api") event.respondWith(networkFirst(event, "api", kind, false));
   else if (kind === "private-page") event.respondWith(privatePage(req));
 });
 
@@ -133,7 +136,7 @@ async function staleWhileRevalidate(event, kind) {
 async function networkFirst(event, cacheKind, kind, isPage) {
   var req = event.request;
   var key = P.keyOf(req.url);
-  var cached = await lookup(cacheKind, req, key);
+  var cached = await lookup(cacheKind, req, key, isPage);
   var network = fetch(req).then(async function (res) {
     var d = describe(kind, res);
     if (P.isCacheable(d)) await put(cacheKind, key, res);
@@ -156,10 +159,11 @@ async function privatePage(req) {
   try { return await fetch(req); } catch { return offlineNotice(); }
 }
 
-async function lookup(cacheKind, req, key) {
+async function lookup(cacheKind, req, key, isPage) {
   var c = await caches.open(name(cacheKind));
   var hit = await c.match(key, { ignoreVary: true });
   if (!hit) return null;
+  if (!isPage && P.isTooOld(Number(hit.headers.get(STORED_AT)), Date.now())) { await c.delete(key); return null; }
   return hit;
 }
 
@@ -181,10 +185,14 @@ async function offlineNotice() {
 
 function describe(kind, res) { return { kind: kind, status: res.status, type: res.type, redirected: res.redirected, cacheControl: res.headers.get("cache-control") }; }
 
-/** Stores a copy of an allow-listed public page. */
+/** Stores a copy with the time it was stored (used to refuse catalog data older than 24h). */
 async function put(cacheKind, key, res) {
+  var copy = res.clone();
+  var headers = new Headers(copy.headers);
+  headers.set(STORED_AT, String(Date.now()));
+  var body = await copy.blob();
   var c = await caches.open(name(cacheKind));
-  await c.put(key, res.clone());
+  await c.put(key, new Response(body, { status: copy.status, statusText: copy.statusText, headers: headers }));
   await trim(cacheKind);
 }
 

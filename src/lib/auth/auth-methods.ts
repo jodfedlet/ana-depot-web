@@ -78,21 +78,13 @@ export function resolveAuthMethods(settings: AuthSettings | null, configured: re
   };
 }
 
-// One read per minute per server instance (a failure is remembered for 15 s so a Supabase outage is not hammered by every page view).
-// AUTH_SETTINGS_TTL_SECONDS (server-only, optional) changes the minute; 0 = read on every request (the browser test suites use it).
-const DEFAULT_TTL_MS = 60_000;
-const FAILURE_TTL_MS = 15_000;
-function ttlMs(): { ok: number; failure: number } {
-  const raw = process.env.AUTH_SETTINGS_TTL_SECONDS?.trim();
-  const seconds = raw === undefined || raw === "" ? NaN : Number(raw);
-  if (!Number.isFinite(seconds) || seconds < 0) return { ok: DEFAULT_TTL_MS, failure: FAILURE_TTL_MS };
-  return { ok: seconds * 1000, failure: Math.min(seconds * 1000, FAILURE_TTL_MS) };
-}
+/** How long an answer is reused within one visit: a provider enabled in the dashboard appears within a minute; an unreadable project is asked again sooner. */
+const TTL_MS = { ok: 60_000, failure: 10_000 };
 let cached: { at: number; settings: AuthSettings | null } | null = null;
 let warned = false;
 let warnedProviders = false;
 
-/** Server-side: the methods offered on this deployment right now. `null` configuration (auth unavailable) is handled by the caller before this is used. */
+/** The methods to offer NOW, read by the browser. Problems are reported once in the console, never swallowed. */
 export async function getAuthMethods(now: () => number = Date.now): Promise<AuthMethods> {
   const config = getSupabaseConfig();
   const configured = configuredOAuthProviders();
@@ -102,8 +94,7 @@ export async function getAuthMethods(now: () => number = Date.now): Promise<Auth
   }
   if (!config) return resolveAuthMethods(null, configured.ids);
   const t = now();
-  const ttl = ttlMs();
-  if (!cached || ttl.ok === 0 || t - cached.at > (cached.settings ? ttl.ok : ttl.failure)) {
+  if (!cached || t - cached.at > (cached.settings ? TTL_MS.ok : TTL_MS.failure)) {
     const settings = await fetchAuthSettings({ config });
     if (!settings && !warned) {
       warned = true;

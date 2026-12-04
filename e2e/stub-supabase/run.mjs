@@ -5,7 +5,7 @@
  *
  * Build the web app with:
  *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
- * then `node e2e/stub-supabase/stub.mjs`, `AUTH_SETTINGS_TTL_SECONDS=0 npx next start -p 3100 -H 127.0.0.1`, and `npm run e2e:stub`.
+ * then `node e2e/stub-supabase/stub.mjs`, `npx wrangler pages dev out --ip 127.0.0.1 --port 3100`, and `npm run e2e:stub`.
  */
 import fs from "node:fs";
 import os from "node:os";

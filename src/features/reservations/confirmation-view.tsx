@@ -13,6 +13,7 @@ import type { ReservationViewDto } from "@/lib/api/dto";
 import type { CustomerReservation } from "@/lib/reservations/customer-view";
 import { recallSubmittedRaw } from "@/lib/reservations/access-store";
 import { useSession } from "@/lib/auth/use-session";
+import { useRouteParam } from "@/lib/routing/use-route-param";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
@@ -26,7 +27,8 @@ const subscribeNever = () => () => {};
  * states what the server says: normally "received, pending review". It never says confirmed, paid or ready unless the status says so.
  * Opened without that answer (another browser or tab) it points to tracking, which asks the server with reference + phone.
  */
-export function ConfirmationView({ reference }: { reference: string }) {
+export function ConfirmationView() {
+  const reference = useRouteParam().toUpperCase();
   const t = useT();
   const { session } = useSession();
   // sessionStorage exists only in the browser: `undefined` while rendering on the server / hydrating, then the stored answer or null

@@ -29,8 +29,6 @@ export function useLocaleRouter() {
       push: (href: string) => router.push(localizeHref(href, locale)),
       replace: (href: string, options?: { scroll?: boolean }) => router.replace(localizeHref(href, locale), options),
       back: () => router.back(),
-      /** Re-render server components (e.g. after the Supabase session cookie changed). */
-      refresh: () => router.refresh(),
     }),
     [router, locale],
   );

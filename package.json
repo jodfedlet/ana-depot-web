@@ -5,16 +5,8 @@
   "packageManager": "npm@11.6.1",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "cf:build": "opennextjs-cloudflare build && node scripts/check-no-cache-components.mjs",
-    "cf:preview": "opennextjs-cloudflare build && node scripts/check-no-cache-components.mjs && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare deploy",
-    "cf:upload": "opennextjs-cloudflare upload",
-    "cf:build:dev": "opennextjs-cloudflare build --config wrangler.dev.jsonc && node scripts/check-no-cache-components.mjs",
-    "cf:deploy:dev": "opennextjs-cloudflare deploy --config wrangler.dev.jsonc",
-    "cf:build:prod": "opennextjs-cloudflare build --config wrangler.jsonc && node scripts/check-no-cache-components.mjs",
-    "cf:deploy:prod": "opennextjs-cloudflare deploy --config wrangler.jsonc",
+    "build": "next build && node scripts/finalize-pages-export.mjs",
+    "start": "wrangler pages dev out --ip 127.0.0.1",
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -40,11 +32,12 @@
     "e2e:manual-payments": "node e2e/storefront/manual-payments.mjs",
     "e2e:stripe": "node e2e/storefront/stripe.mjs",
     "e2e:stripe-real": "node e2e/storefront/stripe-real.mjs",
+    "verify:deployment": "node scripts/verify-deployment.mjs",
+    "e2e:static": "node e2e/static/run.mjs",
+    "e2e:security": "node e2e/security/run.mjs",
+    "e2e:callback": "node e2e/real-supabase/callback.mjs",
     "e2e:pwa": "node e2e/pwa/run.mjs",
     "e2e:pwa-update": "node e2e/pwa/update.mjs",
-    "cf:smoke": "node scripts/cf-smoke.mjs",
-    "cf:soak": "node scripts/cf-soak.mjs",
-    "cf:browser-smoke": "node scripts/cf-browser-smoke.mjs",
     "e2e:public": "E2E_PUBLIC_ONLY=1 node e2e/storefront/public-surface.mjs",
     "e2e:preflight": "node e2e/preflight.mjs",
     "test:e2e:chromium": "node e2e/run-all.mjs",
@@ -54,7 +47,6 @@
     "e2e:audit:a11y": "E2E_PUBLIC_ONLY=1 node e2e/audit/a11y-public.mjs"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "^1.20.18",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
     "class-variance-authority": "^0.7.1",
@@ -79,10 +71,5 @@
     "typescript": "^5",
     "vitest": "^5.1.0",
     "wrangler": "^4.166.0"
-  },
-  "overrides": {
-    "@opennextjs/aws": {
-      "cookie": "0.7.2"
-    }
   }
 }

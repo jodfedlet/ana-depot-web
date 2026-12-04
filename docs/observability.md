@@ -40,7 +40,7 @@ The client distinguishes configuration, network, timeout, 401, 403, 429, 5xx and
 | `api.request.rejected` | info (warn for 429) | Other 4xx responses |
 | `api.config.public_base_url_unavailable` | error | Build-time API origin is missing or invalid |
 
-The Next.js server has no upstream Spring Boot calls to log. Its remaining server-side Supabase work is limited to auth callback/session handling and discovery of public auth settings; those are not business API requests.
+The static frontend has no server-side Spring Boot calls or auth callback/session handling. Supabase auth and public auth-settings discovery run in the browser; they are not business API requests.
 
 ## Request optimization
 
@@ -51,4 +51,4 @@ The Next.js server has no upstream Spring Boot calls to log. Its remaining serve
 
 ## Tests
 
-Run `npm test` for API client lifecycle, correlation IDs, error mapping, coalescing and client-side authorization state. `npm run e2e:observability` validates browser Network requests against local environments; it does not inspect hosted Workers or API logs.
+Run `npm test` for API client lifecycle, correlation IDs, error mapping, coalescing and client-side authorization state. `npm run e2e:observability` validates browser Network requests against local environments; it does not inspect a hosted Pages deployment or API logs.

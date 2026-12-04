@@ -1,5 +1,5 @@
 /**
- * REAL-INFRASTRUCTURE browser suite (not mocks): drives the built web app (`next start`) against
+ * REAL-INFRASTRUCTURE browser suite (not mocks): drives the built static export (served by Wrangler Pages) against
  *  - a LOCAL Supabase stack (real GoTrue + Mailpit mail catcher; see ../../../ana-depot-api/docs/local-supabase.md), and
  *  - the real Spring Boot API (real JWT validation through JWKS, real staff table).
  * It proves our screens work with real Supabase behavior. It is NOT a test of a hosted Supabase project.
@@ -200,7 +200,7 @@ await run("recovery", async () => {
   await u.page.getByText("Consultez vos e-mails").waitFor({ timeout: 15000 });
   check("REAL: unknown address gets the identical neutral confirmation", true); await u.ctx.close();
 
-  await r.ctx.close(); Object.assign(r, await newPage()); // a DIFFERENT browser context: the server-side token_hash link must not need the requesting browser
+  await r.ctx.close(); Object.assign(r, await newPage()); // a DIFFERENT browser context: the token-hash link must not need the requesting browser
   await r.page.goto(linkOf(rec)); await r.page.waitForLoadState("networkidle");
   check("REAL: recovery link opened in a DIFFERENT browser lands on the update-password block", /auth\/update-password/.test(r.page.url()) && (await r.page.getByLabel("Nouveau mot de passe", { exact: true }).count()) === 1, r.page.url());
   await r.page.getByLabel("Nouveau mot de passe", { exact: true }).fill(PW2);

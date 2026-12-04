@@ -26,29 +26,36 @@ const toUser = (u: SupabaseUser): AuthUser => ({
  * only becomes "signed_in" after Supabase CONFIRMS the user (`getUser()` hits the auth server); it never trusts the raw
  * cookie. Client-side route guards use this identity for display only; Spring Boot authorizes every business request.
  */
-export function createAuthStore(getClient: () => SupabaseClient | null) {
+/** Whether this browser holds a Supabase auth cookie at all (so a failed verification means "expired", not "never signed in"). Never read for identity. */
+const hasAuthCookie = (): boolean => typeof document !== "undefined" && /(?:^|;\s*)sb-[^=;]*-auth-token[^=;]*=/.test(document.cookie);
+
+export function createAuthStore(getClient: () => SupabaseClient | null, hadCookie: () => boolean = hasAuthCookie) {
   let state: AuthState = LOADING;
   let started = false;
   let signingOut = false;
+  let staleSession = false;
   const listeners = new Set<() => void>();
   const set = (next: AuthState) => {
+    if (next.status === "signed_in") { signingOut = false; staleSession = false; }
     state = next;
     listeners.forEach((l) => l());
   };
 
-  const confirm = async (client: SupabaseClient) => {
+  const confirm = async (client: SupabaseClient, cookie: boolean) => {
     const { data } = await client.auth.getSession();
-    if (!data.session) return set(SIGNED_OUT);
-    const verified = await client.auth.getUser();
-    set(verified.error || !verified.data.user ? SIGNED_OUT : { status: "signed_in", user: toUser(verified.data.user) });
+    const verified = data.session ? await client.auth.getUser() : null;
+    if (verified && !verified.error && verified.data.user) return set({ status: "signed_in", user: toUser(verified.data.user) });
+    staleSession = cookie || data.session !== null;
+    set(SIGNED_OUT);
   };
 
   const start = () => {
     if (started) return;
     started = true;
+    const cookie = hadCookie(); // read before the client starts: it removes a cookie it cannot refresh
     const client = getClient();
     if (!client) return set(SIGNED_OUT);
-    void confirm(client);
+    void confirm(client, cookie);
     // Callbacks stay synchronous: calling Supabase inside them can deadlock the client.
     client.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || (!session && event !== "INITIAL_SESSION")) return set(SIGNED_OUT);
@@ -67,6 +74,10 @@ export function createAuthStore(getClient: () => SupabaseClient | null) {
     getSnapshot: () => state,
     getServerSnapshot: () => LOADING,
     isSigningOut: () => signingOut,
+    /** A protected screen that mounts later is not part of the sign-out that already happened. */
+    settleSignOut: () => { signingOut = false; },
+    /** The browser arrived with a session that Supabase no longer accepts. */
+    hadStaleSession: () => staleSession,
     /** Ends the session at Supabase (this browser only) and updates the UI once that has happened. */
     async signOut(): Promise<boolean> {
       const client = getClient();
@@ -77,6 +88,7 @@ export function createAuthStore(getClient: () => SupabaseClient | null) {
         signingOut = false;
         return false;
       }
+      staleSession = false;
       set(SIGNED_OUT);
       return true;
     },

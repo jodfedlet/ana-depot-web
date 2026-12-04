@@ -21,7 +21,7 @@ A developer's database, a real shop or a service that does not answer is refused
    - R2 variables pointing at MinIO with a public bucket (so seeded product images are real objects),
    - higher rate limits for `reservation.submit` and `reservation.lookup` (the suite makes dozens of reservations/lookups from one address; the defaults are 10 and 20 per 10 minutes).
 3. Web built with the local Supabase URL/public key and the local API origin as a public build variable:
-   `NEXT_PUBLIC_SUPABASE_URL=<local-supabase-url> NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local-publishable-key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build && npx next start -p 3100 -H 127.0.0.1`.
+   `NEXT_PUBLIC_SUPABASE_URL=<local-supabase-url> NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local-publishable-key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build && npx wrangler pages dev out --ip 127.0.0.1 --port 3100`.
 4. Seed (once): `python3 e2e/storefront/seed.py` (needs `SUPABASE_PUBLIC_KEY`, `STAFF_EMAIL`, `STAFF_PASSWORD`).
 
 ## Run

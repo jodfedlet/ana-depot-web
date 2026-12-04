@@ -19,6 +19,9 @@ export function siteOrigin(env: Record<string, string | undefined> = process.env
   return env.NODE_ENV === "production" ? null : "http://localhost:3000";
 }
 
+/** `siteOrigin` for browser code: Next.js only inlines `NEXT_PUBLIC_*` into the bundle when each variable is named literally. */
+export const browserSiteOrigin = (): string | null => siteOrigin({ NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL, NODE_ENV: process.env.NODE_ENV });
+
 /** `/products` for `fr` -> `/fr/products`; the home path is `/` -> `/fr`. */
 export function localizedPath(locale: Locale, path: string): string {
   const clean = path === "/" || path === "" ? "" : path.startsWith("/") ? path : `/${path}`;

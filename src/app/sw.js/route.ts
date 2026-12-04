@@ -9,8 +9,7 @@ import path from "node:path";
  * The file is not cached by the browser (`no-cache`), so updates are always noticed; its scope is the whole origin.
  */
 /**
- * Prerendered at build, on purpose: the file contents are read from disk HERE, and a Cloudflare Worker has no `src/` directory at runtime ("no such file or directory,
- * readAll '/bundle/src/pwa/policy.js'"). Route handlers are dynamic by default in Next.js 15+, so without this the route would answer 500 (it was static only as a side effect of Cache Components).
+ * Static export requires this route to be build-time rendered because it reads the source files from disk.
  */
 export const dynamic = "force-static";
 
@@ -24,6 +23,8 @@ const originOf = (value: string | undefined): string | null => {
 export function GET() {
   const config = {
     version: process.env.PWA_VERSION ?? "dev",
+    // The API origin whose public catalog answers may be kept for offline reading.
+    apiOrigin: originOf(process.env.NEXT_PUBLIC_API_BASE_URL),
     // Optional allow-list of image hosts (comma separated origins). Empty = any host may serve images (they are only ever images).
     assetOrigins: (process.env.NEXT_PUBLIC_ASSET_ORIGINS ?? "").split(",").map((o) => originOf(o.trim())).filter((o): o is string => !!o),
   };

@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 /**
  * Web app manifest (served at /manifest.webmanifest). A manifest cannot be translated per visitor, so the install name is the brand name only and
- * `lang` is the default language; the app itself opens in the visitor's saved language (`/` is redirected by the proxy from the language cookie).
+ * `lang` is the default language; the app itself opens in the visitor's saved language (the static root page redirects using the locale cookie).
  * Colours: `theme_color` = token `--color-brand-700`, `background_color` = `--color-canvas` (a manifest cannot use CSS variables).
  */
 export default function manifest(): MetadataRoute.Manifest {

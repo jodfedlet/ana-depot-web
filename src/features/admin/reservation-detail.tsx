@@ -11,6 +11,7 @@ import { PaymentStatusBadge, PickupInfo, ReservationStatusBadge, SectionCard } f
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";
+import { useRouteParam } from "@/lib/routing/use-route-param";
 import type { Locale } from "@/i18n/config";
 import type { AdminReservation } from "@/lib/api/admin/dto";
 import { useAdminReservation } from "@/lib/api/admin/reservation-hooks";
@@ -25,7 +26,8 @@ import { type DialogKind, ReservationActionDialog } from "./reservation-actions"
 const row = "flex justify-between gap-4 py-1.5";
 const lower = <T extends string>(s: T) => s.toLowerCase() as Lowercase<T>;
 
-export function ReservationDetail({ reference }: { reference: string }) {
+export function ReservationDetail() {
+  const reference = useRouteParam();
   const t = useT();
   const res = useAdminReservation(reference);
   if (res.error != null && !res.data) {
