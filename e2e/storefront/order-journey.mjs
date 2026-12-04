@@ -237,9 +237,12 @@ check("tracking shows the order, its reference and 'waiting for the store'", t.i
 await shot(track, "14-track-pending-fr");
 const trackUrl = track.url();
 
-const step = async (label, call, expectText, shotName) => {
+/** The mailer deliberately skips a message the order has already moved past, so each step waits for its own message before the order is advanced again. */
+const mailed = (word) => until(() => mailsAbout(reference).some((m) => m.subject.includes(word)), { timeout: 30000 });
+const step = async (label, call, expectText, shotName, mailWord) => {
   const r = await call();
   check(`staff: ${label}`, r.status === 200 || r.status === 201, `${r.status} ${r.body?.code ?? ""}`);
+  if (mailWord) await mailed(mailWord);
   await go(track, trackUrl);
   await sleep(500);
   const body = await text(track);
@@ -255,13 +258,14 @@ check("an order cannot be collected before it is ready (invalid transition refus
 const earlyReady = await transition("ready");
 check("an order cannot be marked ready before it is confirmed", earlyReady.status === 409 || earlyReady.status === 422, `${earlyReady.status} ${earlyReady.body?.code}`);
 
-await step("confirm the order", () => transition("accept"), "confirmé|acceptée|confirmée", "15-track-confirmed-fr");
-await step("start preparing", () => transition("start-preparing"), "préparation", "16-track-preparing-fr");
-await step("mark ready for pickup", () => transition("ready"), "prête|retirer", "17-track-ready-fr");
+await step("confirm the order", () => transition("accept"), "confirmé|acceptée|confirmée", "15-track-confirmed-fr", "confirmée");
+await step("start preparing", () => transition("start-preparing"), "préparation", "16-track-preparing-fr", "en préparation");
+await step("mark ready for pickup", () => transition("ready"), "prête|retirer", "17-track-ready-fr", "prête à retirer");
 const due = (await api("GET", `/admin/reservations/${id}`)).body;
 const balance = due.balances?.[0];
 const pay = await api("POST", `/admin/reservations/${id}/payments`, { amount: balance.due, currency: balance.currency, method: "CASH_AT_PICKUP" }, { headers: idem() });
 check("staff: record the cash payment at pickup", pay.status === 201, `${pay.status} ${pay.body?.code ?? ""}`);
+await mailed("Paiement reçu");
 await go(track, trackUrl);
 check("payment status is accurate after payment (paid, not before)", /payé|Payé|réglé|Réglé/.test(await text(track)));
 await shot(track, "18-track-paid-fr");

@@ -809,3 +809,4 @@ await run("responsive-i18n", async () => {
 console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed`);
 console.log(pageErrors.length ? `page errors:\n${pageErrors.join("\n")}` : "no unexpected page errors");
 await browser.close();
+process.exit(results.some((r) => !r.ok) ? 1 : 0);   // a failing check must fail the run (CI); leaving by process.exit is also what writes the results file

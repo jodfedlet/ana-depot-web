@@ -77,8 +77,9 @@ for (const suite of SUITES) {
   } else {
     resetRateLimits();
     process.stdout.write(`\nrunning ${suite.id} ... `);
-    const code = await runNode(suite.file, suite.env ?? {}, path.join(ARTIFACTS, "logs", `${suite.id}.log`));
     const file = path.join(ARTIFACTS, "results", `${path.basename(suite.file, ".mjs")}.json`);
+    fs.rmSync(file, { force: true }); // several suites are named run.mjs: a suite that records nothing must never be reported with another one's numbers
+    const code = await runNode(suite.file, suite.env ?? {}, path.join(ARTIFACTS, "logs", `${suite.id}.log`));
     if (fs.existsSync(file)) Object.assign(row, JSON.parse(fs.readFileSync(file, "utf8")), { id: suite.id, title: suite.title, file: suite.file, needs: [] });
     else { row.failed = 1; row.failures.push({ name: `${suite.id}: the suite ended (exit ${code}) without recording results`, detail: "see its log" }); }
     row.status = row.failed > 0 || (code !== 0 && row.failed === 0 && row.passed === 0) ? "FAIL" : row.blocked > 0 ? "BLOCKED" : row.skipped > 0 ? "SKIPPED" : "PASS";

@@ -131,7 +131,7 @@ try {
     const { page, ctx } = await newPage(browser);
     const st = newState({ session: (route) => fulfil(route, status, { status, code }) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
-    await page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor();
+    await page.getByText(expected).first().waitFor({ timeout: 15000 }).catch(() => {}); // the page can carry other alerts: wait for this message, the check below decides
     check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /Payer au retrait/.test(await text(page)));
     await ctx.close();
   }
