@@ -59,8 +59,8 @@ describe("E2E configuration for the hosted Supabase platform", () => {
 
   it("refuses a secret key where only the publishable key belongs, in the runner or in any NEXT_PUBLIC variable", () => {
     expect(describeE2e({ ...full, SUPABASE_PUBLIC_KEY: "sb_secret_abc" }).problems.join()).toMatch(/SECRET key/);
-    expect(describeE2e({ ...full, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abc" }).problems.join()).toMatch(/SECRET key/);
-    expect(describeE2e({ ...full, NEXT_PUBLIC_ANYTHING: "sb_secret_abc" }).problems.join()).toMatch(/never reach a browser/);
+    expect(describeE2e({ ...full, VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abc" }).problems.join()).toMatch(/SECRET key/);
+    expect(describeE2e({ ...full, VITE_ANYTHING: "sb_secret_abc" }).problems.join()).toMatch(/never reach a browser/);
   });
 
   it("never prints a secret value in its description", () => {
@@ -68,7 +68,7 @@ describe("E2E configuration for the hosted Supabase platform", () => {
   });
 
   it("reads the application's own configuration for the project URL and publishable key, with explicit variables winning", () => {
-    const dot = `NEXT_PUBLIC_SUPABASE_URL=https://${REF}.supabase.co\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_dot"\n`;
+    const dot = `VITE_SUPABASE_URL=https://${REF}.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_dot"\n`;
     expect(withApplicationConfig({}, dot).SUPABASE_URL).toBe(`https://${REF}.supabase.co`);
     expect(withApplicationConfig({}, dot).SUPABASE_PUBLIC_KEY).toBe("sb_publishable_dot");
     expect(withApplicationConfig({ SUPABASE_URL: "https://explicit0000000000.supabase.co" }, dot).SUPABASE_URL).toBe("https://explicit0000000000.supabase.co");

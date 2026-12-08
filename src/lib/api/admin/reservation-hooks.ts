@@ -1,4 +1,3 @@
-"use client";
 
 import { ApiError } from "../http";
 import { getReservation, listReservations } from "./endpoints";

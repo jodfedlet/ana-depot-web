@@ -185,12 +185,12 @@ describe("auth store: signed in only after Supabase confirms (mocked client)", (
 describe("Supabase key env names (mocked env)", () => {
   it("accepts the publishable key or the legacy anon key, publishable first", async () => {
     const { vi: v } = await import("vitest");
-    v.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
-    v.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", jwtWithRole("anon"));
-    v.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+    v.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:54321");
+    v.stubEnv("VITE_SUPABASE_ANON_KEY", jwtWithRole("anon"));
+    v.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
     const { getSupabaseConfig } = await import("./config");
     expect(getSupabaseConfig()?.anonKey).toBe(jwtWithRole("anon"));
-    v.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", PUB);
+    v.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", PUB);
     expect(getSupabaseConfig()?.anonKey).toBe(PUB);
     v.unstubAllEnvs();
   });

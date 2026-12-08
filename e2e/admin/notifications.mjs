@@ -38,7 +38,7 @@ const products = (await publicApi("/products?size=40")).items ?? [];
 const plain = products.find((p) => !(p.variants ?? []).length && (p.availableQuantity ?? 1) > 0 && (p.prices ?? []).some((x) => x.currency === "HTG"));
 if (!plain) { console.error("seed the catalog first (e2e/storefront/seed.py)"); process.exit(2); }
 
-async function reserveThroughTheUi(email, lang = "fr") {
+async function reserveThroughTheUi(email, _lang = "fr") {
   const { ctx, page } = await newPage(browser, { serviceWorkers: "block" });
   await page.goto(`${env.WEB}/fr/products/${plain.slug}`); await settle(page, 800);
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
@@ -48,7 +48,7 @@ async function reserveThroughTheUi(email, lang = "fr") {
   await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor(); await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await page.getByRole("button", { name: /Envoyer la commande/ }).click();
+  await page.getByRole("button", { name: /Passer la commande/ }).click();
   await page.waitForURL(/\/reserve\/confirmation\//, { timeout: 30000 });
   const ref = decodeURIComponent(page.url().split("/").pop());
   await ctx.close();

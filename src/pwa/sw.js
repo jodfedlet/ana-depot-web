@@ -1,20 +1,22 @@
 /*
- * Ana Dépôt service worker. Served as /sw.js by `app/sw.js/route.ts`, which puts a `const ANA_SW = { version, assetOrigins, apiOrigin }` line and
- * `policy.js` (the pure cache rules, global `AnaPolicy`) in front of this file. Hand-written on purpose: ~200 lines that can be audited, no build plugin.
+ * Ana Dépôt service worker. Emitted as /sw.js at BUILD time by the `anaServiceWorker` Vite plugin (vite/plugins.ts), which puts a `const ANA_SW = { version, assetOrigins }`
+ * line and `policy.js` (the pure cache rules, global `AnaPolicy`) in front of this file. Hand-written on purpose: ~200 lines that can be audited, no build plugin.
  *
  * What it does (see docs/pwa.md for the full table):
- *   static  /_next/static/**        cache-first (content-hashed files)
+ *   static  /assets/**              cache-first (Vite's content-hashed files)
  *   page    public storefront pages network-first (4s), cached copy when offline
  *   image   images                  stale-while-revalidate
- *   everything else (all API requests, admin, account, auth, reservations, Supabase, writes) -> NOT intercepted, never cached.
+ *   catalog public catalog reads of the API (products, product details, categories; anonymous GET only)
+ *                                   network first (4s); a saved copy (≤ 24 h, labelled as saved data) only when the network fails or is slow
+ *   everything else (the rest of the API, admin, account, auth, reservations, Supabase, writes) -> NOT intercepted, never cached.
  * It never queues, replays or fakes a write. Offline, a private navigation gets the offline notice (HTTP 503), never a stale copy.
  */
-/* global ANA_SW, AnaPolicy, self, caches, clients, fetch, Response, Request */
+/* global ANA_SW, AnaPolicy, self, caches, clients, fetch, Response, Request, Headers */
 "use strict";
 
 var P = AnaPolicy;
 var VERSION = ANA_SW.version;
-var OFFLINE_URL = "/offline.html";
+var OFFLINE_URL = "/offline";
 var name = function (kind) { return P.cacheName(VERSION, kind); };
 
 /** Public pages that are pre-fetched at install so the cart and home open offline even if the visitor never opened them. */
@@ -81,8 +83,9 @@ async function cacheLoaded(urls, page) {
   await Promise.all(urls.map(async function (raw) {
     try {
       var url = new URL(raw, self.location.origin).toString();
-      var kind = P.classify({ url: url, method: "GET", mode: "cors", destination: /\.(png|jpe?g|webp|avif|gif|svg)(\?|$)/i.test(url) ? "image" : "", origin: self.location.origin, assetOrigins: ANA_SW.assetOrigins });
+      var kind = P.classify({ url: url, method: "GET", mode: "cors", destination: /\.(png|jpe?g|webp|avif|gif|svg)(\?|$)/i.test(url) ? "image" : "", origin: self.location.origin, assetOrigins: ANA_SW.assetOrigins, apiOrigin: ANA_SW.apiOrigin });
       if (kind === "static") await cacheStatic(url);
+      else if (kind === "api") await storeCatalog(url, await fetch(url, { mode: "cors", credentials: "omit" })); // re-read anonymously: never the page's own (possibly signed-in) request
     } catch { /* ignore */ }
   }));
   // The page itself (a public one only; `cachePage` checks the rules and fetches it WITHOUT credentials).
@@ -93,13 +96,14 @@ self.addEventListener("fetch", function (event) {
   var req = event.request;
   var kind = P.classify({
     url: req.url, method: req.method, mode: req.mode, destination: req.destination, origin: self.location.origin,
-    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), assetOrigins: ANA_SW.assetOrigins,
+    hasAuthorization: req.headers.has("authorization"), hasRange: req.headers.has("range"), assetOrigins: ANA_SW.assetOrigins, apiOrigin: ANA_SW.apiOrigin,
   });
   if (kind === "bypass") return; // not intercepted: the browser does its normal, uncached thing
   if (kind === "static") event.respondWith(cacheFirst(req, "static", kind));
   else if (kind === "shell") event.respondWith(cacheFirst(req, "shell", kind));
   else if (kind === "image") event.respondWith(staleWhileRevalidate(event, kind));
   else if (kind === "page") event.respondWith(networkFirst(event, "pages", kind, true));
+  else if (kind === "api") event.respondWith(catalogRead(event));
   else if (kind === "private-page") event.respondWith(privatePage(req));
 });
 
@@ -146,9 +150,66 @@ async function networkFirst(event, cacheKind, kind, isPage) {
   } catch (e) {
     event.waitUntil(network.catch(function () {})); // let a slow answer still refresh the copy
     if (cached) { await tellStale(event); return cached; }
-    if (isPage) { var alt = await fallbackPage(req); if (alt) { await tellStale(event); return alt; } return offlineNotice(); }
+    if (isPage) {
+      var alt = await fallbackPage(req) || await catalogShell(req);
+      if (alt) { await tellStale(event); return alt; }
+      return offlineNotice();
+    }
     throw e; // the page's own error handling shows "connection problem" (no invented data)
   }
+}
+
+/**
+ * Public catalog read (class "api"). The API's answer is ALWAYS preferred: a saved copy is used only when the network fails or takes longer than
+ * NETWORK_TIMEOUT_MS, only if it is at most CATALOG_MAX_AGE_MS old, and the page is told it is showing saved data (strip "Données enregistrées",
+ * stock shown as "not checked"). The network request keeps running and replaces the copy when it succeeds (revalidation). A failed network request
+ * never deletes a saved copy; an expired copy is never served and is replaced by the next good answer or evicted by `trim`.
+ */
+async function catalogRead(event) {
+  var req = event.request;
+  var key = P.keyOf(req.url);
+  var c = await caches.open(name("api"));
+  var hit = await c.match(key, { ignoreVary: true });
+  var usable = hit && P.catalogFreshness(hit.headers.get(P.CACHED_AT_HEADER), Date.now()) === "stale" ? hit : null;
+  var network = fetch(req).then(async function (res) { await storeCatalog(key, res.clone()).catch(function () {}); return res; }); // storage trouble never hides a good answer
+  try {
+    if (!usable) return await network;
+    var timeout = new Promise(function (_, reject) { setTimeout(reject, P.NETWORK_TIMEOUT_MS, new Error("timeout")); });
+    return await Promise.race([network, timeout]);
+  } catch (e) {
+    event.waitUntil(network.catch(function () {})); // a slow answer still refreshes the copy
+    if (usable) { await tellStale(event); return usable; }
+    throw e; // nothing usable saved: the page shows its own "connection problem" state
+  }
+}
+
+/** Stores an allowed catalog answer with the time it was received (the only way its age can be known later). */
+async function storeCatalog(key, res) {
+  if (!P.isCacheable(describe("api", res))) return;
+  var headers = new Headers();
+  var type = res.headers.get("content-type");
+  if (type) headers.set("content-type", type);
+  headers.set(P.CACHED_AT_HEADER, String(Date.now()));
+  var body = await res.blob();
+  var c = await caches.open(name("api"));
+  await c.put(P.keyOf(key), new Response(body, { status: 200, statusText: "OK", headers: headers }));
+  await trim("api");
+}
+
+/**
+ * Offline navigation to a product/category page that has no saved HTML of its own (the person reached it inside the app, so no page request was made):
+ * when its catalog data is saved and not expired, answer with the saved app shell of that language, which then reads the data through `catalogRead`.
+ * A product never seen keeps getting the offline notice.
+ */
+async function catalogShell(req) {
+  var keys = P.catalogKeysForPage(req.url, ANA_SW.apiOrigin);
+  if (!keys.length) return null;
+  var c = await caches.open(name("api"));
+  var hit = await c.match(keys[0], { ignoreVary: true });
+  if (!hit || P.catalogFreshness(hit.headers.get(P.CACHED_AT_HEADER), Date.now()) !== "stale") return null;
+  var loc = P.localeOf(new URL(req.url).pathname);
+  var pages = await caches.open(name("pages"));
+  return (await pages.match(self.location.origin + "/" + loc, { ignoreVary: true })) || null;
 }
 
 /** Navigation that must never be served from a cache (admin, account, auth, reservations…): network, or the offline notice. */
@@ -179,7 +240,7 @@ async function offlineNotice() {
 
 // ---- helpers ---------------------------------------------------------------------------------------------------------------------------------
 
-function describe(kind, res) { return { kind: kind, status: res.status, type: res.type, redirected: res.redirected, cacheControl: res.headers.get("cache-control") }; }
+function describe(kind, res) { return { kind: kind, status: res.status, type: res.type, redirected: res.redirected, cacheControl: res.headers.get("cache-control"), contentType: res.headers.get("content-type") }; }
 
 /** Stores a copy of an allow-listed public page. */
 async function put(cacheKind, key, res) {

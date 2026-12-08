@@ -1,4 +1,3 @@
-"use client";
 
 import { Check, MapPin, Phone, Mail, Clock } from "lucide-react";
 import type { ReactNode } from "react";
@@ -84,7 +83,7 @@ export function PickupInfo({
           <span>{location.addressLine}<br />{[location.city, location.region].filter(Boolean).join(", ")}{location.postalCode ? ` ${location.postalCode}` : ""}<br />{t(`countries.${location.country as "HT"}`)}</span>
         </p>
         {text(location.additionalLocationInfo).trim() && <p className="pl-6 text-caption text-ink-muted">{text(location.additionalLocationInfo)}</p>}
-        <p className="flex gap-2 text-ink-soft"><Phone aria-hidden className="mt-0.5 size-4 shrink-0" /><a className="hover:underline" href={`tel:${location.phone.replace(/\s/g, "")}`}>{location.phone}</a></p>
+        {location.phone && <p className="flex gap-2 text-ink-soft"><Phone aria-hidden className="mt-0.5 size-4 shrink-0" /><a className="hover:underline" href={`tel:${location.phone.replace(/\s/g, "")}`}>{location.phone}</a></p>}
         {location.email && <p className="flex gap-2 text-ink-soft"><Mail aria-hidden className="mt-0.5 size-4 shrink-0" /><a className="hover:underline" href={`mailto:${location.email}`}>{location.email}</a></p>}
       </address>
       <div>

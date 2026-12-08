@@ -31,7 +31,7 @@ export const adminTeam: typeof import("../fr/admin-team").adminTeam = {
     roleHelp: {
       OWNER: "Tout bagay : magazen, ekip, wòl, finans, katalòg, stòk, kòmand, peman, rapò ak sekirite kont lan.",
       ADMIN: "Tout administrasyon operasyonèl la, ansanm ak reglaj ak ekip la. Li pa ka retire ni bese pwopriyetè a, ni bloke yon kont kliyan.",
-      MANAGER: "Kòmand, katalòg, stòk, kliyan, rapò ak mesaj. Li pa ka chanje pwopriyetè a, bay yon administratè, ni modifye sekirite a.",
+      MANAGER: "Kòmand, peman, katalòg, stòk, kliyan, rapò ak mesaj. Li pa ka chanje pwopriyetè a, bay yon administratè, ni modifye sekirite a.",
       STAFF: "Kòmand otorize, enfòmasyon kliyan ki itil, ak estati. Pa gen ekip, pa gen reglaj, pa gen rapò finansye, pa gen wòl.",
     },
     readOnlyCustomer: "Wòl ou pèmèt ou gade kliyan sa a, men se pa pou modifye l.",
@@ -106,14 +106,6 @@ export const adminTeam: typeof import("../fr/admin-team").adminTeam = {
       recoveryError: "Kòd sa a pa valab : li ka deja sèvi oswa yon nouvo seri ranplase l.",
       recoveryBack: "Tounen nan verifikasyon an",
       recoveryHelp: "Ou pa gen kòd ? Mande moun ki jere sistèm lan pou l retire ansyen aplikasyon w lan (gade dokimantasyon administrasyon an).",
-    },
-    join: {
-      title: "Antre nan ekip la",
-      intro: "Antre kòd envitasyon magazen an te ba ou a.",
-      code: "Kòd envitasyon",
-      submit: "Antre nan ekip la",
-      success: "Kounye a ou fè pati ekip la.",
-      goAdmin: "Louvri administrasyon an",
     },
   },
 };

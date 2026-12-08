@@ -1,6 +1,6 @@
 /**
  * APPLICATION-CONTEXT suite against REAL infrastructure (nothing in the auth path is mocked): a LOCAL Supabase stack (real GoTrue, e-mails read from Mailpit), the real Spring Boot API
- * (real JWT validation through the JWKS, real staff table, a throwaway PostgreSQL) and the built web app (`next start`).
+ * (real JWT validation through the JWKS, real staff table, a throwaway PostgreSQL) and the built web app (`npm run serve:e2e`: the static build on the production static host).
  *
  * It proves, with real tokens: GET /api/v1/me is the application context (profile, preferences, account status, capabilities) and never trusts the token's user-editable metadata;
  * the preferred currency is stored by the API (a brand-new session of the same person sees it); a store owner can suspend / reactivate an account and the API enforces it on the next
@@ -75,8 +75,8 @@ async function api(method, path, token, body) {
 }
 
 // ---- browser ---------------------------------------------------------------------------------------------------------------------------------
-const base = `${os.homedir()}/.cache/ms-playwright`;
-const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
+const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const body = (page) => page.locator("body").innerText();
 async function newPage() {
@@ -132,7 +132,6 @@ await run("A. context over HTTP", async () => {
 });
 
 // ============================ B. the interface ============================
-let customerPageCalls;
 await run("B. interface, guest", async () => {
   const { ctx, page, calls } = await newPage();
   await page.goto(`${WEB}/fr`); await settle(page);
@@ -176,7 +175,6 @@ await run("B. interface, signed-in customer", async () => {
   check("and a new session sees HTG", (await api("GET", "/api/v1/me", t3.access)).json.preferences.currency === "HTG");
   await page.reload(); await settle(page);
   check("after a reload the form shows what the API holds", (await page.locator("select").last().inputValue()) === "HTG");
-  customerPageCalls = calls;
 
   // ---- suspension by the owner (real staff authorization) ----
   const ownerTok = await tokenFor(owner.email, OWNER_PASSWORD);

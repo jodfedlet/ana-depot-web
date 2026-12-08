@@ -1,3 +1,4 @@
+import { appEnv } from "@/core/config/env";
 /**
  * Lightweight structured logging for the web app (browser and server diagnostics). One line per event, searchable by `event` and `cid` (the correlation id that also
  * appears in the API's own log line and in the `X-Correlation-Id` response header).
@@ -6,7 +7,7 @@
  *  - Server (Next.js / Workers): the same record as ONE JSON line, so a log drain can index `event`, `cid`, `status`…
  *
  * Levels: `warn`/`error` are always on (failures, timeouts, auth refusals, unexpected responses). Browser request lifecycle and other `debug`/`info` are ON in development,
- * and in production only when asked for: `NEXT_PUBLIC_API_DEBUG=true` at build time, `ANA_DEBUG=1` on the server, or `localStorage.setItem("ana.debug", "1")` in the browser.
+ * and in production only when asked for: `VITE_API_DEBUG=true` at build time, `ANA_DEBUG=1` on the server, or `localStorage.setItem("ana.debug", "1")` in the browser.
  * (reload to apply) — so a customer's browser console stays quiet and a developer can still switch the detail on for a live session.
  *
  * Privacy: fields are an allow-list of primitives; keys that look sensitive are dropped and values are trimmed. Callers must still never pass tokens, cookies, request or response
@@ -37,16 +38,17 @@ const isBrowser = () => typeof window !== "undefined";
 /** True when request lifecycle detail should be logged. */
 export function isDebugLogging(): boolean {
   if (config.debug !== null) return config.debug;
-  if (process.env.NODE_ENV === "development") return true;
-  if (process.env.NEXT_PUBLIC_API_DEBUG === "true") return true;
+  const env = appEnv();
+  if (env.development) return true;
+  if (env.apiDebug) return true;
   try {
     if (isBrowser()) return window.localStorage.getItem("ana.debug") === "1";
   } catch { /* storage blocked */ }
-  return !isBrowser() && process.env.ANA_DEBUG === "1";
+  return false;
 }
 
-/** True only for `next dev`: the place where requests carry an `_op` label (see lib/api/http.ts) so DevTools names are meaningful. */
-export const isDevelopmentBuild = (): boolean => process.env.NODE_ENV === "development";
+/** True only for the Vite dev server: the place where requests carry an `_op` label (see lib/api/http.ts) so DevTools names are meaningful. */
+export const isDevelopmentBuild = (): boolean => appEnv().development;
 
 function clean(fields: LogFields): LogRecord["fields"] {
   const out: LogRecord["fields"] = {};

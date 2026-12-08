@@ -58,7 +58,6 @@ export function recheckAccess(): Promise<void> {
     const verdict = verdictAfterRefusal(await whoAmI(), snapshot);
     if (verdict === "leave") {
       // A full page load resets the shared client auth context and lets the display gate choose the next state.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(`/${localeOfPath()}/admin`);
     } else if (verdict === "reload") {
       let last = 0;

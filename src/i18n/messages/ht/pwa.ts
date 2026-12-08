@@ -17,5 +17,6 @@ export const pwa: typeof frPwa = {
     cartOffline: "San koneksyon : panye sa a se yon estimasyon ki anrejistre sou aparèy sa a. Pri yo ak disponibilite a pa aktyalize ; y ap verifye yo lè w voye kòmand lan.",
     reserveOffline: "Pou kòmande, ou bezwen koneksyon Entènèt. Anyen pa rete an ranje pou voye apre : konekte ankò, epi voye kòmand w lan.",
     lookupOffline: "Pou swiv yon kòmand, ou bezwen koneksyon Entènèt.",
+    availabilityUnchecked: "Disponibilite pa verifye (enfòmasyon ki te anrejistre)",
   },
 };

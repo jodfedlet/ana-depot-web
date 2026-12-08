@@ -1,4 +1,3 @@
-"use client";
 
 import { PackageSearch } from "lucide-react";
 import { CurrencySelector } from "@/components/layout/currency-selector";

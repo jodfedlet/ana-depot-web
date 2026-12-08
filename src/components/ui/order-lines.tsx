@@ -1,4 +1,3 @@
-"use client";
 
 import { Package } from "lucide-react";
 import Image from "@/components/ui/smart-image";

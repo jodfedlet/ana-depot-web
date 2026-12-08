@@ -1,4 +1,3 @@
-"use client";
 
 import { useCallback, useMemo } from "react";
 import type { CustomerReservation } from "../reservations/customer-view";

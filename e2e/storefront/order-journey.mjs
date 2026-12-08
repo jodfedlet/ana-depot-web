@@ -40,13 +40,12 @@ async function api(method, p, body, { bearer = TOK, headers = {} } = {}) {
 }
 const idem = () => ({ "Idempotency-Key": crypto.randomUUID() });
 const phone = () => `3${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
-const money = (v) => new Intl.NumberFormat("fr-HT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v).replace(/[  ]/g, " ");
 
 function chromiumPath() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = `${process.env.HOME}/.cache/ms-playwright`;
+  const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${process.env.HOME}/.cache/ms-playwright`);
   const d = fs.readdirSync(base).find((x) => x.startsWith("chromium-") && !x.includes("headless"));
-  return `${base}/${d}/chrome-linux64/chrome`;
+  return `${base}/${d}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 }
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: true });
 const pageErrors = [];
@@ -191,7 +190,7 @@ await page.getByRole("button", { name: /Continuer/ }).first().click();
 await sleep(500);
 const review = await text(page);
 check("the review step lists the products, the total and the payment at pickup", /Casserole en aluminium/.test(review) && /2 800,00 HTG/.test(review) && /magasin/i.test(review));
-const submit = page.getByRole("button", { name: /Passer la commande|Envoyer la commande|Envoyer/ }).first();
+const submit = page.getByRole("button", { name: /Passer la commande/ }).first();
 if (termsPublished) {
   check("terms are published: the acceptance box is offered and the button waits for it", (await page.getByRole("checkbox").count()) > 0 && !(await submit.isEnabled()));
   await page.getByRole("checkbox").first().check();
@@ -291,14 +290,14 @@ await offline.getByRole("button", { name: /Continuer/ }).first().click(); await 
 let blockPosts = true;
 await offline.route("**/api/v1/reservations", async (route) => { if (route.request().method() === "POST" && blockPosts) { await route.abort("failed"); } else { await route.continue(); } });
 if (termsPublished) await offline.getByRole("checkbox").first().check();
-const submit2 = offline.getByRole("button", { name: /Passer la commande|Envoyer la commande|Envoyer|Réessayer/ }).first();
+const submit2 = offline.getByRole("button", { name: /Passer la commande|Réessayer/ }).first();
 await submit2.click();
 await sleep(1500);
 const errText = await text(offline);
 check("a network failure shows a clear message and keeps the cart", /réseau|connexion|réessay/i.test(errText) && !/ANA-[A-Z2-9]{10}/.test(errText), errText.match(/[^\n]*(réseau|connexion)[^\n]*/i)?.[0]);
 await shot(offline, "20-checkout-network-error-fr");
 blockPosts = false;
-await offline.getByRole("button", { name: /Passer la commande|Envoyer la commande|Envoyer|Réessayer/ }).first().click();
+await offline.getByRole("button", { name: /Passer la commande|Réessayer/ }).first().click();
 await offline.waitForURL(/\/reserve\/confirmation\//, { timeout: 20000 }).catch(() => undefined);
 check("retrying after the failure ends on the confirmation page", /\/reserve\/confirmation\//.test(offline.url()), offline.url());
 await until(async () => /ANA-[A-Z2-9]{10}/.test(await text(offline)), { timeout: 15000 });

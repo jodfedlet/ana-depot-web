@@ -1,4 +1,3 @@
-"use client";
 
 import type { UnitId } from "@/lib/catalog/model";
 import { useLocale, useT } from "@/i18n/provider";

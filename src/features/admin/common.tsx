@@ -1,7 +1,6 @@
-"use client";
 
 import { RefreshCw } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -36,7 +35,7 @@ export function CurrencyFigures({ values, className }: { values: Record<string, 
 
 /** Reads/writes a few URL search parameters so filters survive a refresh and can be bookmarked. */
 export function useUrlState(path: string) {
-  const params = useSearchParams();
+  const [params] = useSearchParams();
   const router = useLocaleRouter();
   const get = (k: string) => params.get(k) ?? "";
   const set = (patch: Record<string, string | undefined>, keepPage = false) => {

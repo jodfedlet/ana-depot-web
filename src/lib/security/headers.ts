@@ -1,72 +1,76 @@
-import { buildCsp, assetOriginsOf, embedFrameAncestors } from "./csp";
+import { PRIVATE_PATHS } from "../seo/head.ts";
+import { assetOriginsOf, buildCsp, embedFrameAncestors } from "./csp.ts";
 
-export interface HeaderRule {
-  source: string;
-  headers: { key: string; value: string }[];
-}
+const NOINDEX = "X-Robots-Tag: noindex, nofollow";
+/** Cloudflare static assets apply at most 100 `_headers` rules (csp.test.ts keeps the generated file under it). */
+export const MAX_HEADER_RULES = 100;
 
-/** `true`/`1` (case-insensitive). */
+/** `true`/`1`/`yes` (case-insensitive). */
 const flag = (v: string | undefined) => /^(1|true|yes)$/i.test(v?.trim() ?? "");
 
-const STRIPPED_LOCALE = "/:locale(fr|ht)";
+export type BuildEnv = Record<string, string | undefined>;
 
 /**
- * Pages whose HTML is for ONE person (administration, account, sign-in/recovery flows, reservation tracking): never stored by a shared cache or the service worker.
+ * Paths whose HTML is for ONE person (administration, account, sign-in/recovery flows, reservation tracking, payment return): never stored by a shared cache.
  * The static shells carry no personal data (it is fetched client-side with the session token), but a CDN or proxy must not keep them either.
  */
-export const PRIVATE_PAGE_SOURCES = [`${STRIPPED_LOCALE}/admin/:path*`, `${STRIPPED_LOCALE}/account/:path*`, `${STRIPPED_LOCALE}/auth/:path*`, `${STRIPPED_LOCALE}/reservations/:path*`, `${STRIPPED_LOCALE}/payment/:path*`];
+export const PRIVATE_PAGE_PREFIXES = ["admin", "account", "auth", "reservations", "payment"] as const;
 
 /**
- * Security headers for every response, built from the environment at BUILD time (next.config `headers()` is evaluated at build).
- *  - `SECURITY_HTTPS_ONLY=true`: the deployment is HTTPS-only -> HSTS and `upgrade-insecure-requests`. HSTS is meaningless (and ignored) over plain http, and
- *    `upgrade-insecure-requests` would break the local http verification stack, so both are opt-in.
- *  - `SECURITY_CSP_REPORT_ONLY=true`: send the policy as Report-Only (observe violations in the browser console without blocking). Enforced by default.
+ * The static host's `_headers` file (Cloudflare Workers static assets), generated at BUILD time from the environment (it replaces next.config `headers()` and
+ * the per-request framing logic of the previous server proxy):
+ *  - every response: CSP (`connect-src` = self + Supabase + the ONE Spring Boot API origin + asset origins), nosniff, Referrer-Policy, Permissions-Policy, COOP,
+ *    X-Frame-Options DENY, and HSTS when `SECURITY_HTTPS_ONLY=true`;
+ *  - `/{fr,ht}/embed/*`: the CSP and X-Frame-Options are DETACHED (`! Name`) and replaced by a policy whose `frame-ancestors` is `'self'` + `EMBED_ALLOWED_ORIGINS`
+ *    (Cloudflare merges matching rules, so a second CSP would otherwise be appended to the first);
+ *  - hashed assets: immutable for a year; HTML and the service worker: revalidated on every load, so a deployment is picked up at once;
+ *  - private pages: `private, no-store`.
+ * `SECURITY_CSP_REPORT_ONLY=true` sends the policy as Report-Only (observe, do not block).
  */
-export function securityHeaders(env: Record<string, string | undefined> = process.env, development = env.NODE_ENV === "development"): HeaderRule[] {
+export function buildHeadersFile(env: BuildEnv, development = false): string {
   const httpsOnly = flag(env.SECURITY_HTTPS_ONLY);
-  const csp = buildCsp({
-    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
-    apiUrl: env.NEXT_PUBLIC_API_BASE_URL,
-    assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
-    development,
-    httpsOnly,
-  });
+  const common = { supabaseUrl: env.VITE_SUPABASE_URL, apiUrl: env.VITE_API_BASE_URL, assetOrigins: env.VITE_ASSET_ORIGINS, development, httpsOnly };
+  const csp = buildCsp(common);
+  const embedCsp = buildCsp({ ...common, frameAncestors: embedFrameAncestors(env.EMBED_ALLOWED_ORIGINS) });
   const cspName = flag(env.SECURITY_CSP_REPORT_ONLY) ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
-  const shared = [
-    { key: "X-Content-Type-Options", value: "nosniff" },
-    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()" },
-    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-    { key: "X-DNS-Prefetch-Control", value: "off" },
-    ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
+
+  const rule = (path: string, lines: string[]) => [path, ...lines.map((l) => `  ${l}`)].join("\n");
+  const html = "Cache-Control: no-cache";
+  const rules = [
+    rule("/*", [
+      `${cspName}: ${csp}`,
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: strict-origin-when-cross-origin",
+      "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "X-DNS-Prefetch-Control: off",
+      "X-Frame-Options: DENY",
+      ...(httpsOnly ? ["Strict-Transport-Security: max-age=63072000; includeSubDomains"] : []),
+    ]),
+    ...["fr", "ht"].map((l) => rule(`/${l}/embed/*`, [`! ${cspName}`, "! X-Frame-Options", `${cspName}: ${embedCsp}`, NOINDEX])),
+    rule("/assets/*", ["Cache-Control: public, max-age=31536000, immutable"]),
+    rule("/sw.js", ["Cache-Control: no-cache, max-age=0, must-revalidate", "Service-Worker-Allowed: /"]),
+    ...["/", "/index.html", "/fr", "/fr/*", "/ht", "/ht/*"].map((p) => rule(p, [html])),
+    // The section itself (`/fr/account`) and everything under it (`/fr/account/profile`), plus the bare paths that serve the shell before the app adds the language.
+    // Private sections: never stored, never indexed. Every other robots-disallowed section (PRIVATE_PATHS: reserve, cart, search, embed) is also `noindex` at the
+    // HTTP level, because the static HTML of those routes is the generic shell: without the header a crawler that does not run JavaScript sees no `noindex`
+    // (robots.txt alone does not keep a linked URL out of an index).
+    ...["fr/", "ht/", ""].flatMap((l) =>
+      PRIVATE_PATHS.map((p) => p.slice(1)).flatMap((p) => {
+        const headers = [...((PRIVATE_PAGE_PREFIXES as readonly string[]).includes(p) ? ["Cache-Control: private, no-store"] : []), NOINDEX];
+        // `/{fr,ht}/embed/*` already has its own rule above (one rule per path: Cloudflare must not see the same path twice).
+        return [rule(`/${l}${p}`, headers), ...(p === "embed" && l !== "" ? [] : [rule(`/${l}${p}/*`, headers)])];
+      }),
+    ),
   ];
-  // X-Frame-Options is set by the proxy, not here. Next applies every matching rule, so a catch-all DENY would also
-  // land on /embed and cancel frame-ancestors 'self'.
-  const headers = [
-    { key: cspName, value: csp },
-    ...shared,
-  ];
-  const embedCsp = buildCsp({
-    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
-    apiUrl: env.NEXT_PUBLIC_API_BASE_URL,
-    assetOrigins: env.NEXT_PUBLIC_ASSET_ORIGINS,
-    development,
-    httpsOnly,
-    frameAncestors: embedFrameAncestors(env.EMBED_ALLOWED_ORIGINS),
-  });
-  // Listed before the catch-all. Next still applies every match, so the proxy rewrites embed responses to this policy.
-  const embedHeaders = [{ key: cspName, value: embedCsp }, ...shared];
-  return [
-    { source: "/:locale(fr|ht)/embed/:path*", headers: embedHeaders },
-    { source: "/:path*", headers },
-    ...PRIVATE_PAGE_SOURCES.map((source) => ({ source, headers: [{ key: "Cache-Control", value: "private, no-store" }] })),
-  ];
+  return `# Generated by vite.config.ts at build time (src/lib/security/headers.ts). Do not edit dist/_headers by hand.\n${rules.join("\n")}\n`;
 }
 
-/** Build-time hint (printed once): without asset origins the production image policy is the broader `https:` fallback. */
-export function securityWarnings(env: Record<string, string | undefined> = process.env): string[] {
+/** Build-time hints (printed once): without asset origins the production image policy is the broader `https:` fallback. */
+export function securityWarnings(env: BuildEnv, production = true): string[] {
   const out: string[] = [];
-  if (assetOriginsOf(env.NEXT_PUBLIC_ASSET_ORIGINS).length === 0 && env.NODE_ENV === "production") out.push("NEXT_PUBLIC_ASSET_ORIGINS is not set: img-src falls back to https:. Set it to the public image domain (R2/CDN).");
-  if (env.NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN?.trim() && env.NODE_ENV === "production") out.push("NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN is set: the checkout redirect check also allows that origin. Local verification only; never set it in a deployed build.");
+  if (assetOriginsOf(env.VITE_ASSET_ORIGINS).length === 0 && production) out.push("VITE_ASSET_ORIGINS is not set: img-src falls back to https:. Set it to the public image domain (R2/CDN).");
+  if (env.VITE_CHECKOUT_TEST_ORIGIN?.trim() && production) out.push("VITE_CHECKOUT_TEST_ORIGIN is set: the checkout redirect check also allows that origin. Local verification only; never set it in a deployed build.");
+  if (!flag(env.SECURITY_HTTPS_ONLY) && production) out.push("SECURITY_HTTPS_ONLY is not true: no HSTS header and auth cookies follow the page protocol. Set it for HTTPS deployments.");
   return out;
 }

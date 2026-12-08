@@ -1,4 +1,3 @@
-"use client";
 
 import { MapPin } from "lucide-react";
 import { Alert } from "@/components/ui/alert";

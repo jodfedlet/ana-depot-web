@@ -2,17 +2,17 @@
  * OBSERVABILITY browser suite (Chromium): the administration Dashboard and Reservations against the REAL Spring Boot API, with the failures a developer has to be able to diagnose.
  *
  *   1. Dashboard loads real API data            2. Reservations loads real API data (paging, total from the API)
- *   3. API requests are easy to identify         (direct backend origin, correlation id, `_op` label in `next dev`)
+ *   3. API requests are easy to identify         (direct backend origin, correlation id, `_op` label in the Vite dev server)
  *   4. A failed API request is diagnosable       (safe translated message + reference in the page, structured line in the console with the same reference)
  *   5. Retry really sends a new request and the page recovers (and a failed WRITE-style call is never repeated by the client)
- *   6. No Next.js development indicator remains  (run against `next dev`; reports N/A against a production build)
+ *   6. No Next.js development indicator remains  (run against `vite` (dev server); reports N/A against a production build)
  *   7. No excessive or duplicate requests        (no identical API call twice, bounded `_rsc` prefetch traffic)
  *
  * Environment (no defaults except where noted):
  *   WEB_URL, API_URL                     loopback URLs of the web app and the API (the suite WRITES seed data through the staff API: anything else is refused)
  *   SUPABASE_URL, SUPABASE_PUBLIC_KEY    the Auth project the web app was built with (the suite only SIGNS IN with the staff account; it creates nothing there)
  *   STAFF_EMAIL, STAFF_PASSWORD          a staff account (app_metadata.roles = ["admin"]) of that project
- *   E2E_MODE=dev|prod                    dev (default): `next dev`, expects the `_op` labels and the absence of the dev indicator; prod: `next start`
+ *   E2E_MODE=dev|prod                    dev (default): `vite` (dev server), expects the `_op` labels and the absence of the dev indicator; prod: `npm run serve:e2e`
  *   E2E_API_LOG=<file>                   optional: the API's log file, to prove the browser's /me correlation id reaches the API log
  *   SHOTS_DIR                            screenshots (default e2e/observability/screenshots)
  * Run: npm run e2e:observability
@@ -80,7 +80,7 @@ const reference = await api("GET", "/admin/reservations?page=0&size=20");
 const overview = await api("GET", "/admin/reports/overview");
 
 // ---------------------------------------------------------------- browser
-function chromiumPath() { if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH; const base = `${os.homedir()}/.cache/ms-playwright`; return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`; }
+function chromiumPath() { if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH; const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`); return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`; }
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: process.env.E2E_HEADED !== "1" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
@@ -148,7 +148,7 @@ check("every response echoes the same id (it is what the API logged)", browserCa
 check("no browser API request carries the token in its URL", browserCalls.every((c) => !/token|access_token|jwt/i.test(c.url)), "");
 const label = (c) => `${c.method} ${c.path.replace("/api/v1/", "")}${new URLSearchParams(c.query).get("_op") ? ` [${new URLSearchParams(c.query).get("_op")}]` : ""}`;
 if (MODE === "dev") {
-  check("(next dev) every browser request is labelled ?_op=… so Chrome's Name column says what it is", browserCalls.every((c) => new URLSearchParams(c.query).has("_op")), [...new Set(browserCalls.map(label))].slice(0, 6).join(" | "));
+  check("(vite dev) every browser request is labelled ?_op=… so Chrome's Name column says what it is", browserCalls.every((c) => new URLSearchParams(c.query).has("_op")), [...new Set(browserCalls.map(label))].slice(0, 6).join(" | "));
   const names = browserCalls.filter((c) => c.path.endsWith("/reservations")).map((c) => new URLSearchParams(c.query).get("_op"));
   check("the list and the report named `reservations` are distinguishable (admin.reservations vs admin.reports.reservations)", names.includes("admin.reservations") && names.includes("admin.reports.reservations"), [...new Set(names)].join(", "));
 } else {
@@ -247,7 +247,7 @@ const indicator = await page.evaluate(() => {
   return { portal: !!portal, found, bodyHasN: [...document.querySelectorAll("body > *")].some((e) => e.tagName === "NEXTJS-PORTAL" && e.shadowRoot?.querySelector("svg")) };
 });
 if (MODE === "dev") {
-  check("(next dev) no dev-tools badge is rendered (the N button, #next-logo)", indicator.found.length === 0 && !indicator.bodyHasN, JSON.stringify(indicator));
+  check("(vite dev) no dev-tools badge is rendered (the N button, #next-logo)", indicator.found.length === 0 && !indicator.bodyHasN, JSON.stringify(indicator));
   await shot("6-no-dev-indicator");
 } else console.log("N/A   dev indicator check needs E2E_MODE=dev (a production build never renders it)");
 check("the Ana Dépôt interface itself is intact (header, navigation, title)", /Tableau de bord/.test(await page.locator("main h1").innerText()) && (await page.locator('aside nav a[href="/fr/admin/reservations"]').count()) === 1, "");

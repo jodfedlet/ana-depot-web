@@ -1,4 +1,3 @@
-"use client";
 
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";

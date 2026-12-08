@@ -34,13 +34,14 @@ export function toPickupInstructions(i: PickupInstructionsDto | null | undefined
 
 export type PickupView =
   | { status: "available"; location: PickupLocation; instructions: PickupInstructions; openingHoursAreDefault: boolean }
-  | { status: "disabled"; message: LText; location?: PickupLocation; instructions?: PickupInstructions; openingHoursAreDefault?: boolean }
+  | { status: "disabled"; message: LText; location?: undefined; instructions?: undefined; openingHoursAreDefault?: boolean }
   | { status: "not_configured"; location?: PickupLocation; instructions?: PickupInstructions; openingHoursAreDefault?: boolean };
 
 /** `GET /store/pickup`. An `available` answer without a location is treated as not configured. A not-configured answer may still carry the store name, hours and instructions. */
 export function toPickupView(dto: PickupDto): PickupView {
   if (dto.status === "available" && dto.location) return { status: "available", location: toPickupLocation(dto.location), instructions: toPickupInstructions(dto.instructions), openingHoursAreDefault: !!dto.openingHoursAreDefault };
-  if (dto.status === "disabled") return { status: "disabled", message: lt(dto.unavailableMessage), location: dto.location ? toPickupLocation(dto.location) : undefined, instructions: dto.instructions ? toPickupInstructions(dto.instructions) : undefined, openingHoursAreDefault: dto.openingHoursAreDefault };
+  // Disabled pickup: the owner's message only. No address, instructions or hours are shown, even if an (older) API still sends them.
+  if (dto.status === "disabled") return { status: "disabled", message: lt(dto.unavailableMessage), openingHoursAreDefault: dto.openingHoursAreDefault };
   if (dto.location || dto.instructions) {
     return { status: "not_configured", location: dto.location ? toPickupLocation(dto.location) : undefined, instructions: dto.instructions ? toPickupInstructions(dto.instructions) : undefined, openingHoursAreDefault: dto.openingHoursAreDefault };
   }

@@ -1,4 +1,3 @@
-"use client";
 
 import { Skeleton } from "@/components/ui/states";
 import { useT } from "@/i18n/provider";

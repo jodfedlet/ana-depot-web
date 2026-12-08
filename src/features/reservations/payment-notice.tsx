@@ -1,4 +1,3 @@
-"use client";
 
 import { useT } from "@/i18n/provider";
 import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";

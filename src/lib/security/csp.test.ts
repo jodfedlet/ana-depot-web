@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assetOriginsOf, buildCsp, originOf } from "./csp";
-import { PRIVATE_PAGE_SOURCES, securityHeaders, securityWarnings } from "./headers";
+import { PRIVATE_PATHS } from "../seo/head";
+import { MAX_HEADER_RULES, PRIVATE_PAGE_PREFIXES, buildHeadersFile, securityWarnings } from "./headers";
 
 const base = { supabaseUrl: "https://abc.supabase.co/", assetOrigins: "https://img.example.com, https://cdn.example.com/x" };
 const directive = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
@@ -38,6 +39,12 @@ describe("buildCsp", () => {
   it("closes the dangerous directives", () => {
     for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", "frame-src 'none'", "worker-src 'self'", "manifest-src 'self'", "default-src 'self'"]) expect(csp).toContain(d);
   });
+  it("production script-src is 'self' only: no inline script, no eval (2026-12-08)", () => {
+    expect(directive(csp, "script-src")).toBe("script-src 'self'");
+  });
+  it("development alone allows the inline Fast Refresh preamble", () => {
+    expect(directive(buildCsp({ ...base, development: true }), "script-src")).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+  });
   it("never has a wildcard source or eval in production", () => {
     expect(csp).not.toMatch(/(^|[\s;])\*([\s;]|$)/);
     expect(csp).not.toContain("unsafe-eval");
@@ -63,44 +70,85 @@ describe("buildCsp", () => {
   });
 });
 
-describe("securityHeaders", () => {
-  const rule = (env: Record<string, string | undefined>, source = "/:path*") => securityHeaders(env, false).find((r) => r.source === source)!;
-  const all = (env: Record<string, string | undefined>) => Object.fromEntries(rule(env).headers.map((h) => [h.key, h.value]));
+/** Parses the generated Cloudflare `_headers` text: path -> header lines (detach lines `! Name` kept as-is). */
+function parseHeaders(text: string): Map<string, string[]> {
+  const rules = new Map<string, string[]>();
+  let current: string[] | null = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    if (!line.startsWith(" ")) rules.set(line, (current = []));
+    else current?.push(line.trim());
+  }
+  return rules;
+}
+const value = (lines: string[] | undefined, name: string) => lines?.find((l) => l.startsWith(`${name}: `))?.slice(name.length + 2);
+
+describe("buildHeadersFile (dist/_headers)", () => {
+  const rules = (env: Record<string, string | undefined>) => parseHeaders(buildHeadersFile(env, false));
+  it("every robots-disallowed section is noindex at the HTTP level, with or without a language (regression: the shell had no noindex for crawlers)", () => {
+    const r = rules({});
+    for (const l of ["/fr", "/ht", ""]) for (const p of PRIVATE_PATHS) for (const path of [`${l}${p}`, `${l}${p}/*`]) expect(r.get(path), path).toContain("X-Robots-Tag: noindex, nofollow");
+    expect(r.get("/fr/cart")).not.toContain("Cache-Control: private, no-store"); // the cart page is not private data: noindex only
+    expect(r.get("/fr/products/*") ?? []).not.toContain("X-Robots-Tag: noindex, nofollow");
+  });
+  it("private sections keep no-store (every one of them is also robots-disallowed)", () => {
+    for (const p of PRIVATE_PAGE_PREFIXES) expect(PRIVATE_PATHS as readonly string[]).toContain(`/${p}`);
+  });
+  it("never lists the same path twice", () => {
+    const paths = buildHeadersFile({}, false).split("\n").filter((line) => line.startsWith("/"));
+    expect(paths.length).toBe(new Set(paths).size);
+  });
+  it(`stays within Cloudflare's ${MAX_HEADER_RULES} _headers rules`, () => {
+    expect(rules({ EMBED_ALLOWED_ORIGINS: "https://a.test", SECURITY_HTTPS_ONLY: "true" }).size).toBeLessThanOrEqual(MAX_HEADER_RULES);
+  });
   it("sets the baseline headers on every path", () => {
-    const h = all(base as never);
-    expect(rule({}).source).toBe("/:path*");
-    expect(h["X-Content-Type-Options"]).toBe("nosniff");
-    expect(h["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
-    expect(h["X-Frame-Options"]).toBeUndefined();
-    expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
-    expect(h["Permissions-Policy"]).toContain("camera=()");
-    expect(h["Content-Security-Policy"]).toBeTruthy();
+    const all = rules({ VITE_SUPABASE_URL: base.supabaseUrl, VITE_API_BASE_URL: "https://api.example.com" }).get("/*");
+    expect(value(all, "X-Content-Type-Options")).toBe("nosniff");
+    expect(value(all, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(value(all, "X-Frame-Options")).toBe("DENY");
+    expect(value(all, "Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(value(all, "Permissions-Policy")).toContain("camera=()");
+    expect(directive(value(all, "Content-Security-Policy") ?? "", "connect-src")).toContain("https://api.example.com");
   });
   it("HSTS only when the deployment is HTTPS-only", () => {
-    expect(all({})["Strict-Transport-Security"]).toBeUndefined();
-    expect(all({ SECURITY_HTTPS_ONLY: "true" })["Strict-Transport-Security"]).toContain("max-age=63072000");
+    expect(value(rules({}).get("/*"), "Strict-Transport-Security")).toBeUndefined();
+    expect(value(rules({ SECURITY_HTTPS_ONLY: "true" }).get("/*"), "Strict-Transport-Security")).toContain("max-age=63072000");
   });
   it("report-only mode renames the header instead of adding a second policy", () => {
-    const h = all({ SECURITY_CSP_REPORT_ONLY: "1" });
-    expect(h["Content-Security-Policy"]).toBeUndefined();
-    expect(h["Content-Security-Policy-Report-Only"]).toBeTruthy();
+    const all = rules({ SECURITY_CSP_REPORT_ONLY: "1" }).get("/*");
+    expect(value(all, "Content-Security-Policy")).toBeUndefined();
+    expect(value(all, "Content-Security-Policy-Report-Only")).toBeTruthy();
   });
-  it("embed routes can be framed only by self and configured origins", () => {
-    const embed = rule({}, "/:locale(fr|ht)/embed/:path*");
-    expect(embed.headers.find((h) => h.key === "X-Frame-Options")).toBeUndefined();
-    expect(embed.headers.find((h) => h.key === "Content-Security-Policy")?.value).toContain("frame-ancestors 'self'");
-    const opened = rule({ EMBED_ALLOWED_ORIGINS: "https://partner.example" }, "/:locale(fr|ht)/embed/:path*");
-    expect(opened.headers.find((h) => h.key === "Content-Security-Policy")?.value).toContain("frame-ancestors 'self' https://partner.example");
-    expect(opened.headers.find((h) => h.key === "Content-Security-Policy")?.value).not.toContain("javascript:");
+  it("embed routes detach the site-wide framing headers and can be framed only by self and configured origins", () => {
+    for (const locale of ["fr", "ht"]) {
+      const embed = rules({}).get(`/${locale}/embed/*`)!;
+      expect(embed).toContain("! Content-Security-Policy");
+      expect(embed).toContain("! X-Frame-Options");
+      expect(value(embed, "X-Frame-Options")).toBeUndefined();
+      expect(value(embed, "Content-Security-Policy")).toContain("frame-ancestors 'self'");
+    }
+    const opened = value(rules({ EMBED_ALLOWED_ORIGINS: "https://partner.example" }).get("/fr/embed/*"), "Content-Security-Policy");
+    expect(opened).toContain("frame-ancestors 'self' https://partner.example");
+    expect(opened).not.toContain("javascript:");
   });
-  it("private pages are never cached", () => {
-    const rules = securityHeaders({}, false).filter((r) => r.headers.some((h) => h.key === "Cache-Control"));
-    expect(rules.map((r) => r.source)).toEqual(PRIVATE_PAGE_SOURCES);
-    for (const r of rules) expect(r.headers).toEqual([{ key: "Cache-Control", value: "private, no-store" }]);
-    expect(PRIVATE_PAGE_SOURCES.join(" ")).toMatch(/admin.*account.*auth.*reservations.*payment/);
+  it("private pages are never stored; hashed assets are immutable; HTML and the service worker revalidate", () => {
+    const r = rules({});
+    const privatePaths = [...r].filter(([, lines]) => lines.includes("Cache-Control: private, no-store")).map(([path]) => path);
+    expect(privatePaths).toEqual(["fr/", "ht/", ""].flatMap((l) => PRIVATE_PAGE_PREFIXES.flatMap((p) => [`/${l}${p}`, `/${l}${p}/*`])));
+    expect(privatePaths).toContain("/fr/account");
+    expect(privatePaths).toContain("/admin");
+    expect(PRIVATE_PAGE_PREFIXES.join(" ")).toMatch(/admin.*account.*auth.*reservations.*payment/);
+    expect(value(r.get("/assets/*"), "Cache-Control")).toContain("immutable");
+    expect(value(r.get("/sw.js"), "Cache-Control")).toContain("no-cache");
+    expect(value(r.get("/fr/*"), "Cache-Control")).toBe("no-cache");
+  });
+  it("cannot be injected through an environment value", () => {
+    const text = buildHeadersFile({ VITE_SUPABASE_URL: "https://ok.test\n/*\n  X-Evil: 1", EMBED_ALLOWED_ORIGINS: "https://p.test\nX-Evil: 1" }, false);
+    expect(text).not.toContain("X-Evil");
   });
   it("warns in production when no asset origin is configured", () => {
-    expect(securityWarnings({ NODE_ENV: "production" })).toHaveLength(1);
-    expect(securityWarnings({ NODE_ENV: "production", NEXT_PUBLIC_ASSET_ORIGINS: "https://i.test" })).toHaveLength(0);
+    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true" })).toHaveLength(1);
+    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true", VITE_ASSET_ORIGINS: "https://i.test" })).toHaveLength(0);
+    expect(securityWarnings({}, false)).toHaveLength(0);
   });
 });

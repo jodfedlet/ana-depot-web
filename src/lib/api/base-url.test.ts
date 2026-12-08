@@ -6,18 +6,18 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("API base URL resolution (mocked env)", () => {
   it("uses only the public build-time API origin in local development and browser builds", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://127.0.0.1:8080");
+    vi.stubEnv("VITE_API_BASE_URL", "http://127.0.0.1:8080");
     expect(browserApiBaseUrl()).toBe("http://127.0.0.1:8080");
     vi.stubEnv("API_BASE_URL", "https://unused-runtime.example");
     expect(browserApiBaseUrl()).toBe("http://127.0.0.1:8080");
   });
 
   it("rejects missing, invalid, or path-based browser API configuration", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
+    vi.stubEnv("VITE_API_BASE_URL", "");
     expect(browserApiBaseUrl()).toBeUndefined();
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "not a URL");
+    vi.stubEnv("VITE_API_BASE_URL", "not a URL");
     expect(browserApiBaseUrl()).toBeUndefined();
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.com/api/v1");
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.com/api/v1");
     expect(browserApiBaseUrl()).toBeUndefined();
   });
 

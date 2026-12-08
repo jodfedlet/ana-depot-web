@@ -1,0 +1,420 @@
+{
+ "app": "Vite SPA after the acceptance fixes (sourcemap off), wrangler static assets, LOCAL full stack (seeded catalog: 4 categories, 20 products), 2 cold runs",
+ "at": "2026-12-08T14:10:51.014Z",
+ "runs": [
+  {
+   "path": "/fr",
+   "requests": 42,
+   "scripts": 14,
+   "jsBytes": 285257,
+   "cssBytes": 14789,
+   "docBytes": 1979,
+   "fontBytes": 98542,
+   "totalBytes": 441758,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 42,
+   "load": 42,
+   "fcp": 76,
+   "networkIdleMs": 601
+  },
+  {
+   "path": "/fr/products",
+   "requests": 30,
+   "scripts": 17,
+   "jsBytes": 290871,
+   "cssBytes": 14781,
+   "docBytes": 1799,
+   "fontBytes": 98542,
+   "totalBytes": 421427,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 46,
+   "load": 46,
+   "fcp": 80,
+   "networkIdleMs": 590
+  },
+  {
+   "path": "/fr/products/x",
+   "requests": 31,
+   "scripts": 19,
+   "jsBytes": 293754,
+   "cssBytes": 14787,
+   "docBytes": 1499,
+   "fontBytes": 98542,
+   "totalBytes": 415030,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 53,
+   "load": 53,
+   "fcp": 88,
+   "networkIdleMs": 591
+  },
+  {
+   "path": "/fr/products/tapis-de-sol",
+   "requests": 36,
+   "scripts": 19,
+   "jsBytes": 293781,
+   "cssBytes": 14788,
+   "docBytes": 2010,
+   "fontBytes": 98542,
+   "totalBytes": 422554,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 49,
+   "load": 49,
+   "fcp": 84,
+   "networkIdleMs": 598
+  },
+  {
+   "path": "/fr/auth/login",
+   "requests": 31,
+   "scripts": 19,
+   "jsBytes": 293677,
+   "cssBytes": 14788,
+   "docBytes": 1551,
+   "fontBytes": 98542,
+   "totalBytes": 414886,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 51,
+   "load": 51,
+   "fcp": 88,
+   "networkIdleMs": 585
+  },
+  {
+   "path": "/fr/admin/dashboard",
+   "requests": 35,
+   "scripts": 23,
+   "jsBytes": 329609,
+   "cssBytes": 14781,
+   "docBytes": 1551,
+   "fontBytes": 98542,
+   "totalBytes": 450811,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 50,
+   "load": 50,
+   "fcp": 96,
+   "networkIdleMs": 595
+  },
+  {
+   "path": "/fr",
+   "requests": 42,
+   "scripts": 14,
+   "jsBytes": 285221,
+   "cssBytes": 14781,
+   "docBytes": 1979,
+   "fontBytes": 98542,
+   "totalBytes": 441714,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 42,
+   "load": 42,
+   "fcp": 76,
+   "networkIdleMs": 598
+  },
+  {
+   "path": "/fr/products",
+   "requests": 30,
+   "scripts": 17,
+   "jsBytes": 290896,
+   "cssBytes": 14781,
+   "docBytes": 1799,
+   "fontBytes": 98542,
+   "totalBytes": 421452,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 48,
+   "load": 49,
+   "fcp": 84,
+   "networkIdleMs": 595
+  },
+  {
+   "path": "/fr/products/x",
+   "requests": 31,
+   "scripts": 19,
+   "jsBytes": 293755,
+   "cssBytes": 14781,
+   "docBytes": 1499,
+   "fontBytes": 98542,
+   "totalBytes": 415025,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 52,
+   "load": 52,
+   "fcp": 80,
+   "networkIdleMs": 587
+  },
+  {
+   "path": "/fr/products/tapis-de-sol",
+   "requests": 36,
+   "scripts": 19,
+   "jsBytes": 293744,
+   "cssBytes": 14781,
+   "docBytes": 2010,
+   "fontBytes": 98542,
+   "totalBytes": 422510,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 48,
+   "load": 49,
+   "fcp": 84,
+   "networkIdleMs": 596
+  },
+  {
+   "path": "/fr/auth/login",
+   "requests": 31,
+   "scripts": 19,
+   "jsBytes": 293691,
+   "cssBytes": 14781,
+   "docBytes": 1551,
+   "fontBytes": 98542,
+   "totalBytes": 414893,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 48,
+   "load": 48,
+   "fcp": 84,
+   "networkIdleMs": 591
+  },
+  {
+   "path": "/fr/admin/dashboard",
+   "requests": 35,
+   "scripts": 23,
+   "jsBytes": 329594,
+   "cssBytes": 14781,
+   "docBytes": 1551,
+   "fontBytes": 98542,
+   "totalBytes": 450796,
+   "apiOrigins": [
+    "http://127.0.0.1:8086"
+   ],
+   "domContentLoaded": 49,
+   "load": 49,
+   "fcp": 88,
+   "networkIdleMs": 591
+  }
+ ],
+ "apiWaterfall": [
+  {
+   "path": "/fr",
+   "ttfb": 3,
+   "dcl": 41,
+   "fcp": 76,
+   "lcp": 76,
+   "jsFiles": 14,
+   "api": [
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories",
+     "start": 54,
+     "end": 58,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 54,
+     "end": 61,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/pickup",
+     "start": 55,
+     "end": 57,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/payment-options",
+     "start": 55,
+     "end": 58,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories/maison",
+     "start": 79,
+     "end": 84,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 79,
+     "end": 87,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories/vetements",
+     "start": 79,
+     "end": 86,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 79,
+     "end": 89,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 79,
+     "end": 90,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories/outils",
+     "start": 79,
+     "end": 86,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 79,
+     "end": 91,
+     "depth": 2
+    }
+   ],
+   "apiRequests": 11,
+   "apiDepth": 2,
+   "apiDoneMs": 91
+  },
+  {
+   "path": "/fr/products",
+   "ttfb": 4,
+   "dcl": 46,
+   "fcp": 76,
+   "lcp": 108,
+   "jsFiles": 17,
+   "api": [
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories",
+     "start": 70,
+     "end": 76,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/pickup",
+     "start": 70,
+     "end": 76,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/payment-options",
+     "start": 70,
+     "end": 76,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 70,
+     "end": 79,
+     "depth": 1
+    }
+   ],
+   "apiRequests": 4,
+   "apiDepth": 1,
+   "apiDoneMs": 79
+  },
+  {
+   "path": "/fr/products/tapis-de-sol",
+   "ttfb": 3,
+   "dcl": 45,
+   "fcp": 80,
+   "lcp": 96,
+   "jsFiles": 19,
+   "api": [
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories",
+     "start": 62,
+     "end": 66,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/pickup",
+     "start": 62,
+     "end": 65,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/payment-options",
+     "start": 62,
+     "end": 65,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products/tapis-de-sol",
+     "start": 62,
+     "end": 68,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories/maison",
+     "start": 78,
+     "end": 82,
+     "depth": 2
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 78,
+     "end": 85,
+     "depth": 2
+    }
+   ],
+   "apiRequests": 6,
+   "apiDepth": 2,
+   "apiDoneMs": 85
+  },
+  {
+   "path": "/fr/categories/maison",
+   "ttfb": 3,
+   "dcl": 49,
+   "fcp": 80,
+   "lcp": 112,
+   "jsFiles": 17,
+   "api": [
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories",
+     "start": 77,
+     "end": 83,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/products",
+     "start": 78,
+     "end": 88,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/categories/maison",
+     "start": 78,
+     "end": 83,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/pickup",
+     "start": 78,
+     "end": 81,
+     "depth": 1
+    },
+    {
+     "url": "http://127.0.0.1:8086/api/v1/store/payment-options",
+     "start": 78,
+     "end": 83,
+     "depth": 1
+    }
+   ],
+   "apiRequests": 5,
+   "apiDepth": 1,
+   "apiDoneMs": 88
+  }
+ ]
+}

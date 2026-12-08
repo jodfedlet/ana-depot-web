@@ -1,4 +1,3 @@
-"use client";
 
 import { CheckCircle2, CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";

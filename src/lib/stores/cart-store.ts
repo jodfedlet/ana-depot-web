@@ -1,4 +1,3 @@
-"use client";
 
 import { useCallback, useMemo } from "react";
 import { type CartAction, type CartLine, cartItemCount, cartReducer, cartSubtotals } from "../cart";

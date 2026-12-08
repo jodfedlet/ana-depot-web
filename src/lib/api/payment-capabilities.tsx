@@ -1,4 +1,3 @@
-"use client";
 
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { UNKNOWN_CAPABILITIES, toCapabilities, type PaymentCapabilities } from "../payments/capabilities";

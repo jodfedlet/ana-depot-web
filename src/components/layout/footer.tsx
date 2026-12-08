@@ -1,4 +1,3 @@
-"use client";
 
 import { Clock, MapPin, Phone } from "lucide-react";
 import { infoPages, siteConfig } from "@/config/site";
@@ -66,7 +65,7 @@ export function Footer() {
             <address className="text-label space-y-2.5 rounded-card border border-white/10 bg-white/5 p-4 font-normal not-italic text-brand-100">
               <p className="font-semibold text-white">{loc.storeName}</p>
               <p className="flex gap-2"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" />{loc.addressLine}, {loc.city}</p>
-              <p className="flex gap-2"><Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" /><a href={`tel:${loc.phone.replace(/\s/g, "")}`} className="underline-offset-4 hover:text-white hover:underline">{loc.phone}</a></p>
+              {loc.phone && <p className="flex gap-2"><Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" /><a href={`tel:${loc.phone.replace(/\s/g, "")}`} className="underline-offset-4 hover:text-white hover:underline">{loc.phone}</a></p>}
               <p className="flex gap-2"><Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" /><Link href="/info/pickup" className="underline underline-offset-4 hover:text-white">{t("footer.hours")}</Link></p>
             </address>
           ) : loading ? (
@@ -81,7 +80,7 @@ export function Footer() {
           <p className="inline-flex flex-wrap items-baseline gap-x-3">
             <span>© {siteConfig.name}</span>
             {/* Small and muted, beside the copyright. /admin is still checked on the server. */}
-            <Link href="/admin" className="text-[0.7rem] font-normal text-brand-100/45 underline-offset-2 hover:text-brand-100/80 hover:underline">{t("footer.administration")}</Link>
+            <Link href="/admin" className="text-[0.7rem] font-normal text-brand-100/60 underline-offset-2 hover:text-brand-100/80 hover:underline">{t("footer.administration")}</Link>
           </p>
           <LanguageSelector />
         </div>

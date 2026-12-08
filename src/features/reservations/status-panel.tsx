@@ -1,4 +1,3 @@
-"use client";
 
 import { PaymentNotice } from "@/features/reservations/payment-notice";
 import { PickupInfo, ReservationStatusBadge } from "@/features/reservations/shared";

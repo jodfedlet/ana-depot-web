@@ -52,3 +52,9 @@ next-env.d.ts
 # E2E run output (screenshots, traces, logs, generated report)
 /e2e/artifacts/
 /e2e/report/
+
+# Vite static build and browser-test output
+/dist/
+/playwright-report/
+/test-results/
+wrangler.log

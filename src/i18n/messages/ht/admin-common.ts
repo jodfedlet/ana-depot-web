@@ -1,0 +1,33 @@
+import type { adminCommon as frAdminCommon } from "../fr/admin-common";
+
+/** Haitian Creole: NOT yet reviewed by a native speaker. */
+export const adminCommon: typeof frAdminCommon = {
+  sessionExpiredTitle: "Sesyon ou an fini",
+  signInAgain: "Konekte ankò",
+  forbiddenTitle: "Aksè refize",
+  forbiddenText: "Kont ou konekte, men sèvè a pa rekonèt li kòm manm pèsonèl la. Nou pa montre okenn done.",
+  conflictTitle: "Yon lòt moun chanje enfòmasyon sa yo",
+  conflictText: "Nou rechaje done yo. Verifye yo, epi refè chanjman ou an: nou pa efase anyen.",
+  reload: "Rechaje",
+  loading: "Ap chaje…",
+  saving: "Ap anrejistre…",
+  refresh: "Aktyalize",
+  updatedAt: "Mete ajou a {time}",
+  notConnectedTitle: "Nou pa ka rive jwenn sèvè a",
+  unsavedKept: "Chanjman ou pa anrejistre yo rete la.",
+  confirm: "Konfime",
+  cancel: "Anile",
+  irreversible: "Aksyon sa a pa ka defèt.",
+  close: "Fèmen",
+  yes: "Wi",
+  no: "Non",
+  none: "—",
+  page: "Paj {page} sou {count}",
+  previous: "Anvan",
+  next: "Apre",
+  results: { one: "{count} rezilta", other: "{count} rezilta" },
+  search: "Chèche",
+  clearFilters: "Efase filtè yo",
+  emptyTitle: "Pa gen anyen pou montre",
+  emptyFiltered: "Pa gen rezilta pou filtè sa yo.",
+};

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/catalog-types";
 import { breadcrumbJsonLd, decimalPrice, jsonLdString, organizationJsonLd, productJsonLd, productOffers, websiteJsonLd } from "./jsonld";
-import { PRIVATE_PATHS, pageMetadata } from "./metadata";
+import { PRIVATE_PATHS, buildHead, documentTitle, renderHeadHtml, type HeadTag } from "./head";
 import { absoluteUrl, languageAlternates, localizedPath, seoWarnings, siteOrigin } from "./site";
 import { buildSitemap } from "./sitemap";
 import { plainSnippet } from "./text";
@@ -10,15 +10,15 @@ const ORIGIN = "https://shop.example";
 
 describe("site origin and URLs", () => {
   it("accepts only an http(s) origin and drops any path", () => {
-    expect(siteOrigin({ NEXT_PUBLIC_SITE_URL: "https://shop.example/some/path?x=1" })).toBe(ORIGIN);
-    expect(siteOrigin({ NEXT_PUBLIC_SITE_URL: "javascript:alert(1)" })).toBeNull();
-    expect(siteOrigin({ NEXT_PUBLIC_SITE_URL: "not a url" })).toBeNull();
+    expect(siteOrigin({ VITE_SITE_URL: "https://shop.example/some/path?x=1" })).toBe(ORIGIN);
+    expect(siteOrigin({ VITE_SITE_URL: "javascript:alert(1)" })).toBeNull();
+    expect(siteOrigin({ VITE_SITE_URL: "not a url" })).toBeNull();
   });
   it("falls back to localhost in development only; production without a value has no origin", () => {
-    expect(siteOrigin({ NODE_ENV: "development" })).toBe("http://localhost:3000");
+    expect(siteOrigin({ NODE_ENV: "development" })).toBe("http://localhost:5173");
     expect(siteOrigin({ NODE_ENV: "production" })).toBeNull();
     expect(seoWarnings({ NODE_ENV: "production" })).toHaveLength(1);
-    expect(seoWarnings({ NODE_ENV: "production", NEXT_PUBLIC_SITE_URL: ORIGIN })).toHaveLength(0);
+    expect(seoWarnings({ NODE_ENV: "production", VITE_SITE_URL: ORIGIN })).toHaveLength(0);
   });
   it("builds localized paths and hreflang alternates with x-default", () => {
     expect(localizedPath("fr", "/")).toBe("/fr");
@@ -41,20 +41,42 @@ describe("plainSnippet", () => {
   it("handles empty input", () => expect(plainSnippet(undefined)).toBe(""));
 });
 
-describe("pageMetadata", () => {
+describe("buildHead", () => {
+  const meta = (tags: HeadTag[], key: string) => tags.find((t) => t.tag === "meta" && (t.attrs.name === key || t.attrs.property === key)) as { attrs: Record<string, string> } | undefined;
+  const links = (tags: HeadTag[], rel: string) => tags.filter((t) => t.tag === "link" && t.attrs.rel === rel).map((t) => (t as { attrs: Record<string, string> }).attrs);
   it("has one canonical per page, hreflang, Open Graph and Twitter", () => {
-    const m = pageMetadata({ locale: "ht", path: "/products/x", title: "X", description: "D", image: "https://img.example/x.jpg" }, ORIGIN);
-    expect(m.alternates?.canonical).toBe(`${ORIGIN}/ht/products/x`);
-    expect(m.alternates?.languages).toMatchObject({ fr: `${ORIGIN}/fr/products/x`, ht: `${ORIGIN}/ht/products/x`, "x-default": `${ORIGIN}/fr/products/x` });
-    expect(m.openGraph).toMatchObject({ title: "X", url: `${ORIGIN}/ht/products/x`, locale: "ht_HT", images: [{ url: "https://img.example/x.jpg" }] });
-    expect(m.twitter).toMatchObject({ card: "summary_large_image" });
-    expect(m.robots).toBeUndefined();
+    const tags = buildHead({ locale: "ht", path: "/products/x", title: "X", description: "D", image: "https://img.example/x.jpg", ogType: "product" }, ORIGIN);
+    expect(tags[0]).toEqual({ tag: "title", text: "X · Ana Dépôt" });
+    expect(links(tags, "canonical")).toEqual([{ rel: "canonical", href: `${ORIGIN}/ht/products/x` }]);
+    expect(links(tags, "alternate").map((a) => [a.hreflang, a.href])).toEqual([["fr", `${ORIGIN}/fr/products/x`], ["ht", `${ORIGIN}/ht/products/x`], ["x-default", `${ORIGIN}/fr/products/x`]]);
+    expect(meta(tags, "og:url")?.attrs.content).toBe(`${ORIGIN}/ht/products/x`);
+    expect(meta(tags, "og:locale")?.attrs.content).toBe("ht_HT");
+    expect(meta(tags, "og:type")?.attrs.content).toBe("product");
+    expect(meta(tags, "og:image")?.attrs.content).toBe("https://img.example/x.jpg");
+    expect(meta(tags, "twitter:card")?.attrs.content).toBe("summary_large_image");
+    expect(meta(tags, "robots")).toBeUndefined();
   });
-  it("omits absolute URLs without an origin and supports noindex", () => {
-    const m = pageMetadata({ locale: "fr", path: "/info/terms", title: "T", noindex: true }, null);
-    expect(m.alternates).toBeUndefined();
-    expect(m.robots).toEqual({ index: false, follow: true });
-    expect(m.twitter).toMatchObject({ card: "summary" });
+  it("omits absolute URLs without an origin and supports noindex (no canonical on a noindex page)", () => {
+    const tags = buildHead({ locale: "fr", path: "/info/terms", title: "T", noindex: true }, null);
+    expect(links(tags, "canonical")).toEqual([]);
+    expect(meta(tags, "robots")?.attrs.content).toBe("noindex, follow");
+    expect(meta(tags, "twitter:card")?.attrs.content).toBe("summary");
+    expect(JSON.stringify(tags)).not.toContain("http");
+  });
+  it("keeps the administration out of search engines, without social cards", () => {
+    const tags = buildHead({ locale: "fr", title: "Produits", area: "admin" }, ORIGIN);
+    expect(tags[0]).toEqual({ tag: "title", text: "Produits · Ana Dépôt Admin" });
+    expect(meta(tags, "robots")?.attrs.content).toBe("noindex, nofollow");
+    expect(tags.some((t) => t.tag === "meta" && t.attrs.property?.startsWith("og:"))).toBe(false);
+    expect(documentTitle({ area: "admin" })).toBe("Ana Dépôt · Admin");
+    expect(documentTitle({ title: "Ana Dépôt — Boutique", absoluteTitle: true })).toBe("Ana Dépôt — Boutique");
+  });
+  it("renders static HTML with escaped attributes, every tag marked data-seo", () => {
+    const html = renderHeadHtml(buildHead({ locale: "fr", path: "/", title: 'A "quoted" <b>', description: "x & y", jsonLd: [{ name: "</script>" }] }, ORIGIN));
+    expect(html).toContain("<title data-seo>A &quot;quoted&quot; &lt;b&gt; · Ana Dépôt</title>");
+    expect(html).toContain('content="x &amp; y"');
+    expect(html).not.toContain("</script><");
+    for (const line of html.split("\n")) expect(line).toContain("data-seo");
   });
 });
 
@@ -125,7 +147,7 @@ describe("JSON-LD", () => {
 
 describe("private paths (robots.txt)", () => {
   it("keeps account, auth, reservation, cart, search and payment pages out of crawling", () => {
-    for (const p of ["/admin", "/account", "/auth", "/reserve", "/reservations", "/cart", "/search", "/payment"]) expect(PRIVATE_PATHS).toContain(p);
+    for (const p of ["/admin", "/account", "/auth", "/reserve", "/reservations", "/cart", "/search", "/payment", "/embed"]) expect(PRIVATE_PATHS).toContain(p);
   });
 });
 

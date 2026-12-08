@@ -5,7 +5,7 @@
  * "Stripe" is `ana-depot-api/dev/fake-stripe.mjs` (a script that signs webhooks with the configured secret and serves a fake hosted page). It is NOT Stripe: nothing here proves
  * anything about Stripe's real API, hosted page, currency support for the real merchant account, or real card payments.
  *
- * Needs: web build with NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN=<fake stripe origin> (WEB_URL), the API (API_URL) with Stripe enabled against the fake, the fake (FAKE_STRIPE_URL),
+ * Needs: web build with VITE_CHECKOUT_TEST_ORIGIN=<fake stripe origin> (WEB_URL), the API (API_URL) with Stripe enabled against the fake, the fake (FAKE_STRIPE_URL),
  * a seeded catalog (product TAP-001 priced in HTG and USD) and the staff env of the other suites. Run on a SCRATCH database only.
  */
 import { admin, bodyText, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, sleep, uniqPhone } from "./lib.mjs";
@@ -75,12 +75,12 @@ try {
     await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
     check("pickup step: no card fields; the reservation is made without paying, and the card option is announced for when it is ready (the real capability answer says BOTH)", (await noCard(page)) && /Vous commandez sans payer maintenant\. Quand votre commande est prête, vous payez par carte en ligne ou au magasin/.test(await text(page)) && /Carte en ligne \(Stripe\)/.test(await text(page)));
     await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-    await page.getByRole("button", { name: /Envoyer la commande/ }).waitFor();
+    await page.getByRole("button", { name: /Passer la commande/ }).waitFor();
     const review = await text(page);
     check("review step: 'Payer au retrait' with the online option only announced; no card fields", /Payer au retrait/.test(review) && /payer en ligne par carte \(Stripe\) une fois votre commande prête/.test(review) && (await noCard(page)));
     await shot(page, "stripe-real-01-review-1280");
     await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await page.getByRole("button", { name: "Passer la commande" }).click();
     await page.waitForURL(/reserve\/confirmation\/ANA-/, { timeout: 20000 }); await settle(page);
     const ref = page.url().match(/ANA-[A-Z0-9]{6}/)[0];
     const row = (await admin("GET", `/admin/reservations?q=${ref}`)).body.items[0];

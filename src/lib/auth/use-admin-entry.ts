@@ -1,4 +1,3 @@
-"use client";
 
 import { canSeeAdminEntry } from "./authorization";
 import { useAppContext } from "./use-app-context";

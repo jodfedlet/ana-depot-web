@@ -1,4 +1,3 @@
-"use client";
 
 import { useState } from "react";
 import { useLocale, useT } from "@/i18n/provider";

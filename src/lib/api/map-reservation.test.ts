@@ -75,6 +75,13 @@ describe("toPickupView", () => {
     expect(v.status).toBe("available");
     if (v.status === "available") expect(v.location.schedule.map((d) => d.day)).toEqual([1]);
   });
+  it("F3: disabled pickup never carries the address, phone or instructions, even when an older API still sends them", () => {
+    const v = toPickupView({ ...pickupAvailable, status: "disabled", unavailableMessage: { fr: "Fermé", ht: "Fèmen" } });
+    expect(v.status).toBe("disabled");
+    expect(v).not.toHaveProperty("location");
+    expect(v).not.toHaveProperty("instructions");
+    expect(JSON.stringify(v)).not.toMatch(/addressLine|phone|instructions/);
+  });
   it("disabled shows only the owner's message; a bare not_configured shows nothing; partial details stay visible", () => {
     expect(toPickupView({ status: "disabled", unavailableMessage: { fr: "Fermé", ht: "Fèmen" }, location: null, instructions: null })).toEqual({ status: "disabled", message: { fr: "Fermé", ht: "Fèmen" }, location: undefined, instructions: undefined, openingHoursAreDefault: undefined });
     expect(toPickupView({ status: "not_configured", unavailableMessage: null, location: null, instructions: null })).toEqual({ status: "not_configured" });

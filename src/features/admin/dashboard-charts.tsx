@@ -1,4 +1,3 @@
-"use client";
 
 import { useT } from "@/i18n/provider";
 import type { ReservationsReport, SalesReport } from "@/lib/api/admin/dto";

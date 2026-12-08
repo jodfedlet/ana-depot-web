@@ -6,7 +6,7 @@
 #   the API (the built jar)     = verifies tokens issued by the hosted project; its customer e-mails are captured as files (mail mode "log")
 #   the web app (production build served locally), built with the hosted project's URL and PUBLISHABLE key
 # Required: Docker, Java 25 (JAVA_HOME), Node 24, the API jar (./mvnw -DskipTests package). Hosted configuration comes from the environment (node e2e/preflight.mjs says what is missing):
-#   SUPABASE_URL + SUPABASE_PUBLIC_KEY (or the NEXT_PUBLIC_* names the web app uses; also read from .env.local), E2E_HOSTED_SUPABASE_PROJECT, E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes,
+#   SUPABASE_URL + SUPABASE_PUBLIC_KEY (or the VITE_* names the web app uses; also read from .env.local), E2E_HOSTED_SUPABASE_PROJECT, E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes,
 #   STAFF_EMAIL + STAFF_PASSWORD (a dedicated staff identity of that project: the API's first administrator).
 # Without the staff identity the API starts with no administrator and only the public-surface suites can run. Writes $E2E_STATE_DIR/env.sh.
 set -euo pipefail
@@ -19,8 +19,8 @@ mkdir -p "${STATE}/mail"
 
 # --- hosted configuration: explicit variables first, then the web app's own .env.local (same names the application uses). Nothing is hardcoded.
 dotenv() { [ -f "${WEB_DIR}/.env.local" ] && sed -n "s/^$1=//p" "${WEB_DIR}/.env.local" | head -1 | sed -e 's/^["'\'']//' -e 's/["'\'']$//' || true; }
-SB_URL="${SUPABASE_URL:-${NEXT_PUBLIC_SUPABASE_URL:-$(dotenv NEXT_PUBLIC_SUPABASE_URL)}}"
-SB_KEY="${SUPABASE_PUBLIC_KEY:-${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-$(dotenv NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)}}"
+SB_URL="${SUPABASE_URL:-${VITE_SUPABASE_URL:-$(dotenv VITE_SUPABASE_URL)}}"
+SB_KEY="${SUPABASE_PUBLIC_KEY:-${VITE_SUPABASE_PUBLISHABLE_KEY:-$(dotenv VITE_SUPABASE_PUBLISHABLE_KEY)}}"
 [ -n "${SB_URL}" ] && [ -n "${SB_KEY}" ] || { echo "SUPABASE_URL / SUPABASE_PUBLIC_KEY are not set and not in .env.local: the hosted project must be named (nothing is assumed)"; exit 2; }
 case "${SB_KEY}" in sb_secret_*|*service_role*) echo "SUPABASE_PUBLIC_KEY holds a SECRET key: refusing (only the publishable key may reach the application)"; exit 2;; esac
 REF="$(printf '%s' "${SB_URL}" | sed -n 's#^https://\([a-z0-9]*\)\.supabase\.\(co\|in\)/*$#\1#p')"
@@ -76,12 +76,13 @@ for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://12
 curl -fs "http://127.0.0.1:${API_PORT}/actuator/health/readiness" >/dev/null || { echo "the API did not become ready; see ${STATE}/api.log"; exit 1; }
 
 echo "== web (production build) on :${WEB_PORT}, using the local API origin"
+# The API origin is fixed at BUILD time (VITE_API_BASE_URL); a production build accepts plain http only for a loopback API, and only with VITE_ALLOW_LOOPBACK_HTTP_API.
+# The build is served by the same static host as production (wrangler dev = Cloudflare static assets + dist/_redirects + dist/_headers).
 ( cd "${WEB_DIR}" \
-  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:${API_PORT}" \
-     NEXT_PUBLIC_TERMS_VERSION="verification-2026-11-17" NEXT_PUBLIC_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" \
+  && VITE_SUPABASE_URL="${SB_URL}" VITE_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" VITE_API_BASE_URL="http://127.0.0.1:${API_PORT}" VITE_ALLOW_LOOPBACK_HTTP_API=true \
+     VITE_SITE_URL="http://127.0.0.1:${WEB_PORT}" VITE_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" \
      npm run build > "${STATE}/web-build.log" 2>&1 \
-  && NEXT_PUBLIC_SUPABASE_URL="${SB_URL}" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:${API_PORT}" \
-     nohup npx next start -p "${WEB_PORT}" -H 127.0.0.1 > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
+  && nohup npx wrangler dev --config wrangler.dev.jsonc --port "${WEB_PORT}" --ip 127.0.0.1 > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
 for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_PORT}/fr")" = 200 ] && break; sleep 2; done
 curl -fs -o /dev/null "http://127.0.0.1:${WEB_PORT}/fr" || { echo "the web app did not start; see ${STATE}/web.log and web-build.log"; exit 1; }
 
@@ -91,8 +92,8 @@ export API_URL=http://127.0.0.1:${API_PORT} E2E_TARGET_CONFIRM=http://127.0.0.1:
 export SUPABASE_URL='${SB_URL%/}' SUPABASE_PUBLIC_KEY='${SB_KEY}'
 export E2E_HOSTED_SUPABASE_PROJECT='${E2E_HOSTED_SUPABASE_PROJECT:-}' E2E_SUPABASE_DEDICATED_TEST_PROJECT='${E2E_SUPABASE_DEDICATED_TEST_PROJECT:-}'
 export STAFF_EMAIL='${STAFF_EMAIL:-}' STAFF_PASSWORD='${STAFF_PASSWORD:-}'
+export E2E_ASSET_BASE_URL='http://127.0.0.1:${MINIO_PORT}/ana-e2e' E2E_LOOKUP_LIMIT=200
 export E2E_DB_CONTAINER=ana-e2e-pg E2E_WEBHOOK_SECRET='${WEBHOOK_SECRET}' E2E_MAIL_CAPTURE_DIR='${STATE}/mail' E2E_ARTIFACTS_DIR='${STATE}/artifacts'
-export NEXT_PUBLIC_TERMS_VERSION=verification-2026-11-17
 ENV
 chmod 600 "${STATE}/env.sh"
 echo "ready. source ${STATE}/env.sh"

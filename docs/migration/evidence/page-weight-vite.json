@@ -1,0 +1,175 @@
+{
+ "app": "Vite SPA (static build on wrangler static assets, same dev API configuration, same script and paths)",
+ "runs": [
+  {
+   "path": "/fr",
+   "requests": 30,
+   "scripts": 14,
+   "jsBytes": 285726,
+   "cssBytes": 14924,
+   "docBytes": 1975,
+   "fontBytes": 98554,
+   "totalBytes": 401179,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 67,
+   "load": 67,
+   "fcp": 108,
+   "networkIdleMs": 1617
+  },
+  {
+   "path": "/fr/products",
+   "requests": 33,
+   "scripts": 17,
+   "jsBytes": 291472,
+   "cssBytes": 14916,
+   "docBytes": 1799,
+   "fontBytes": 98554,
+   "totalBytes": 406741,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 60,
+   "load": 60,
+   "fcp": 100,
+   "networkIdleMs": 1418
+  },
+  {
+   "path": "/fr/products/x",
+   "requests": 35,
+   "scripts": 19,
+   "jsBytes": 294443,
+   "cssBytes": 14916,
+   "docBytes": 1502,
+   "fontBytes": 98554,
+   "totalBytes": 409415,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 63,
+   "load": 63,
+   "fcp": 100,
+   "networkIdleMs": 1571
+  },
+  {
+   "path": "/fr/auth/login",
+   "requests": 34,
+   "scripts": 19,
+   "jsBytes": 294349,
+   "cssBytes": 14916,
+   "docBytes": 1521,
+   "fontBytes": 98554,
+   "totalBytes": 410180,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 75,
+   "load": 75,
+   "fcp": 120,
+   "networkIdleMs": 1688
+  },
+  {
+   "path": "/fr/admin/dashboard",
+   "requests": 38,
+   "scripts": 23,
+   "jsBytes": 330478,
+   "cssBytes": 14916,
+   "docBytes": 1521,
+   "fontBytes": 98554,
+   "totalBytes": 446306,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 65,
+   "load": 65,
+   "fcp": 116,
+   "networkIdleMs": 1559
+  },
+  {
+   "path": "/fr",
+   "requests": 30,
+   "scripts": 14,
+   "jsBytes": 285719,
+   "cssBytes": 14924,
+   "docBytes": 1975,
+   "fontBytes": 98554,
+   "totalBytes": 401172,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 55,
+   "load": 56,
+   "fcp": 92,
+   "networkIdleMs": 1497
+  },
+  {
+   "path": "/fr/products",
+   "requests": 33,
+   "scripts": 17,
+   "jsBytes": 291468,
+   "cssBytes": 14916,
+   "docBytes": 1799,
+   "fontBytes": 98554,
+   "totalBytes": 406737,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 61,
+   "load": 61,
+   "fcp": 100,
+   "networkIdleMs": 1495
+  },
+  {
+   "path": "/fr/products/x",
+   "requests": 35,
+   "scripts": 19,
+   "jsBytes": 294462,
+   "cssBytes": 14916,
+   "docBytes": 1502,
+   "fontBytes": 98554,
+   "totalBytes": 409434,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 91,
+   "load": 91,
+   "fcp": 152,
+   "networkIdleMs": 4620
+  },
+  {
+   "path": "/fr/auth/login",
+   "requests": 34,
+   "scripts": 19,
+   "jsBytes": 294374,
+   "cssBytes": 14916,
+   "docBytes": 1521,
+   "fontBytes": 98554,
+   "totalBytes": 410202,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 62,
+   "load": 62,
+   "fcp": 96,
+   "networkIdleMs": 1519
+  },
+  {
+   "path": "/fr/admin/dashboard",
+   "requests": 38,
+   "scripts": 23,
+   "jsBytes": 330463,
+   "cssBytes": 14916,
+   "docBytes": 1521,
+   "fontBytes": 98554,
+   "totalBytes": 446295,
+   "apiOrigins": [
+    "https://ana-depot-api-671ab563217a.herokuapp.com"
+   ],
+   "domContentLoaded": 66,
+   "load": 66,
+   "fcp": 112,
+   "networkIdleMs": 146359
+  }
+ ]
+}

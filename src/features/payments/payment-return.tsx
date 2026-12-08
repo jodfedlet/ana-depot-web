@@ -1,7 +1,6 @@
-"use client";
 
 import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "react-router";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -24,7 +23,7 @@ import { PaymentBalances } from "@/features/reservations/shared";
  */
 export function PaymentReturnView() {
   const t = useT();
-  const params = useSearchParams();
+  const [params] = useSearchParams();
   const reference = normalizeReference(params.get("reference") ?? "");
   const attemptId = params.get("attempt") ?? undefined;
   if (!isReferenceShape(reference)) return <Alert tone="warning" live="polite">{t("onlinePay.return.missingReference")}</Alert>;

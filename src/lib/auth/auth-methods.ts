@@ -7,7 +7,7 @@ import { type OAuthProviderId, configuredOAuthProviders, discoverEnabledProvider
  * e-mail / phone switches) to a boolean, and `disable_signup`. Nothing secret is in it and the publishable key is enough.
  *
  * It tells the screens: which OAuth providers are enabled (any of them: nothing here is provider-specific), whether the e-mail provider is enabled, whether account creation is open.
- * How the OAuth list is combined with the owner's list (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS`): lib/auth/oauth-providers.ts, `resolveProviders`. docs/authentication.md, "Which methods are offered".
+ * How the OAuth list is combined with the owner's list (`VITE_AUTH_OAUTH_PROVIDERS`): lib/auth/oauth-providers.ts, `resolveProviders`. docs/authentication.md, "Which methods are offered".
  */
 export interface AuthSettings {
   /** OAuth providers enabled in the project (valid provider ids only, default order). */
@@ -78,36 +78,27 @@ export function resolveAuthMethods(settings: AuthSettings | null, configured: re
   };
 }
 
-// One read per minute per server instance (a failure is remembered for 15 s so a Supabase outage is not hammered by every page view).
-// AUTH_SETTINGS_TTL_SECONDS (server-only, optional) changes the minute; 0 = read on every request (the browser test suites use it).
-const DEFAULT_TTL_MS = 60_000;
-const FAILURE_TTL_MS = 15_000;
-function ttlMs(): { ok: number; failure: number } {
-  const raw = process.env.AUTH_SETTINGS_TTL_SECONDS?.trim();
-  const seconds = raw === undefined || raw === "" ? NaN : Number(raw);
-  if (!Number.isFinite(seconds) || seconds < 0) return { ok: DEFAULT_TTL_MS, failure: FAILURE_TTL_MS };
-  return { ok: seconds * 1000, failure: Math.min(seconds * 1000, FAILURE_TTL_MS) };
-}
+// One read per minute per browser tab (a failure is remembered for 15 s so a Supabase outage is not hammered by every screen that asks). A page reload reads again.
+const TTL_MS = { ok: 60_000, failure: 15_000 };
 let cached: { at: number; settings: AuthSettings | null } | null = null;
 let warned = false;
 let warnedProviders = false;
 
-/** Server-side: the methods offered on this deployment right now. `null` configuration (auth unavailable) is handled by the caller before this is used. */
+/** The methods offered on this deployment right now (read from the browser; GoTrue's settings endpoint is public and CORS-enabled). `null` configuration (auth unavailable) is handled by the caller before this is used. */
 export async function getAuthMethods(now: () => number = Date.now): Promise<AuthMethods> {
   const config = getSupabaseConfig();
   const configured = configuredOAuthProviders();
   if (configured.rejected.length > 0 && !warnedProviders) {
     warnedProviders = true;
-    console.error(`[auth] NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS contains identifiers this application cannot start and will ignore: ${configured.rejected.join(", ")}.`);
+    console.error(`[auth] VITE_AUTH_OAUTH_PROVIDERS contains identifiers this application cannot start and will ignore: ${configured.rejected.join(", ")}.`);
   }
   if (!config) return resolveAuthMethods(null, configured.ids);
   const t = now();
-  const ttl = ttlMs();
-  if (!cached || ttl.ok === 0 || t - cached.at > (cached.settings ? ttl.ok : ttl.failure)) {
+  if (!cached || t - cached.at > (cached.settings ? TTL_MS.ok : TTL_MS.failure)) {
     const settings = await fetchAuthSettings({ config });
     if (!settings && !warned) {
       warned = true;
-      console.error("[auth] The sign-in settings of the Supabase project could not be read (GET /auth/v1/settings); falling back to the build-time defaults (NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS).");
+      console.error("[auth] The sign-in settings of the Supabase project could not be read (GET /auth/v1/settings); falling back to the build-time defaults (VITE_AUTH_OAUTH_PROVIDERS).");
     }
     if (settings) warned = false;
     cached = { at: t, settings };

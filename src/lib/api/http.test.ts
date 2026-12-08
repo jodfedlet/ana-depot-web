@@ -20,7 +20,7 @@ async function fail(call: Promise<unknown>): Promise<ApiError> {
 describe("API client (mocked fetch)", () => {
   it("sends browser requests directly to the configured backend origin", async () => {
     vi.stubGlobal("window", { location: { origin: "https://shop.example" } });
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://ana-depot-api-671ab563217a.herokuapp.com");
+    vi.stubEnv("VITE_API_BASE_URL", "https://ana-depot-api-671ab563217a.herokuapp.com");
     const fetchImpl = vi.fn(async () => json(200, { staff: true }));
     const api = browserApiClient({
       fetchImpl: fetchImpl as unknown as typeof fetch,

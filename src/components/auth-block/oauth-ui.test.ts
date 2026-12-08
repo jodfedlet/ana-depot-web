@@ -1,13 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
 import { fr } from "@/i18n/messages/fr";
 import { ht } from "@/i18n/messages/ht";
 import { I18nProvider } from "@/i18n/provider";
 import type { OAuthProviderId } from "@/lib/auth/oauth-providers";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }), usePathname: () => "/fr/auth/login" }));
-vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never) }));
 
 const { LoginForm } = await import("./login-form");
 const { SignUpForm } = await import("./sign-up-form");
@@ -15,8 +14,8 @@ const { OAuthProviderButtons } = await import("./oauth-provider-buttons");
 
 type Locale = "fr" | "ht";
 const dictionaries = { fr, ht };
-// eslint-disable-next-line react/no-children-prop -- the provider's props are typed with `children` required; createElement's overloads cannot express it as a 3rd argument here
-const render = (locale: Locale, node: React.ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { locale, messages: dictionaries[locale] as never, children: node }));
+const render = (locale: Locale, node: React.ReactElement) =>
+  renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/${locale}/auth/login`] }, createElement(I18nProvider, { locale, messages: dictionaries[locale] as never, children: node })));
 const buttons = (html: string) => [...html.matchAll(/data-provider="([^"]+)"/g)].map((m) => m[1]);
 const cards = (html: string) => (html.match(/data-slot="card"/g) ?? []).length;
 const DIVIDER = { fr: "Ou continuer avec", ht: "Oswa kontinye ak" };

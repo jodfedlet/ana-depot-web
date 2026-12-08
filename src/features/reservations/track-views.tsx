@@ -1,7 +1,6 @@
-"use client";
 
 import { Lock, PackageSearch } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "react-router";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
@@ -120,7 +119,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
   const t = useT();
   const fmt = useFormat();
   const { session } = useSession();
-  const mineId = useSearchParams().get("mine") ?? undefined;
+  const mineId = useSearchParams()[0].get("mine") ?? undefined;
   const ref = normalizeReference(reference);
   const { outcome, loading, error, reload, verify } = useTrackedReservation(ref, mineId);
   const payAccess = usePayerAccess(ref, !!mineId);

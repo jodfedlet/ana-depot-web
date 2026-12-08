@@ -1,4 +1,3 @@
-"use client";
 
 import { CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
 import { Link } from "@/i18n/link";

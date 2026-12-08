@@ -24,13 +24,12 @@ deprecated and must not be added). There are **no custom auth forms** any more a
 | `/auth/forgot-password` | `ForgotPasswordForm` | neutral confirmation for known and unknown addresses |
 | `/auth/update-password` | `UpdatePasswordForm` | needs the recovery session created by the e-mailed link; without one Supabase answers "session missing", shown as "link invalid or expired" |
 | `/auth/error` | (block "error" page) | failed e-mail link; shows no inputs and never says why |
-| `/auth/callback` | the block's `confirm` route + the social block's `oauth` route, merged under `[locale]` | exchanges `code` (PKCE, OAuth) **or** `token_hash`+`type` (e-mail links) for the cookie session; relative redirects; failures and OAuth cancellation go to `/auth/error` |
+| `/auth/callback` | the block's `confirm` route + the social block's `oauth` route, merged under `/{locale}/auth/callback` | exchanges `code` (PKCE, OAuth) **or** `token_hash`+`type` (e-mail links) for the cookie session; relative redirects; failures and OAuth cancellation go to `/auth/error` |
 | `LogoutButton` | block `LogoutButton` | bound to the shared session store; used by the account menu |
 | (inside the login and sign-up cards, only when there are providers) | `social-auth-nextjs` `LoginForm`, as `OAuthProviderButtons` | a divider and one button per OAuth provider (see "Which methods are offered"); NOT a card of its own |
 
-How the block was adapted (and why it was not installed with the registry CLI as-is): the CLI would also write the block's `middleware.ts` (Next 16 refuses it next to our `proxy.ts`, and it redirects every public page to the login, which is unusable for a storefront),
-a second set of Supabase clients (`client.ts`/`server.ts`/`middleware.ts`; the app already has the same `@supabase/ssr` clients in `lib/auth/supabase-browser.ts`, `supabase-server.ts` and `proxy.ts`) and `app/auth/*` pages outside `[locale]`.
-So the block's forms, pages, logout button and confirm route were copied as source and adapted; there is **one** Supabase client and one cookie session.
+How the block was adapted (and why it was not installed with the registry CLI as-is): the registry block targets Next.js (a `middleware.ts` that redirects every public page to the login, which is unusable for a storefront, server clients and `app/auth/*` route files), and this app is a static React SPA with a single `@supabase/ssr` browser client (`lib/auth/supabase-browser.ts`).
+So the block's forms, pages, logout button and confirm route were copied as source and adapted (the confirm route became the browser module `lib/auth/callback.ts`); there is **one** Supabase client and one cookie session.
 
 **The block's UI primitives are the registry's own shadcn components.** `button`, `card`, `input` and `label` are the registry dependencies of `password-based-auth-nextjs`; they are copied verbatim from
 `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json` into `src/components/auth-block/ui/` (each file names its source). They bring `radix-ui`, `class-variance-authority`, `clsx` and `tailwind-merge`, and `src/lib/utils.ts` (shadcn's `cn`).
@@ -46,16 +45,16 @@ Do not re-run `npx shadcn add` for these four (it rewrites `globals.css`); updat
 | `auth-block/forgot-password-form.tsx` | same, `components/forgot-password-form.tsx` | i18n; `redirectTo` through the locale callback |
 | `auth-block/update-password-form.tsx` | same, `components/update-password-form.tsx` | i18n; `/account`; "session missing" shown as "link invalid or expired" |
 | `auth-block/sign-up-success.tsx` | same, `app/auth/sign-up-success/page.tsx` | translated; **gap filled:** resend (`supabase.auth.resend({ type: "signup" })`) |
-| `(store)/auth/error/page.tsx` | same, `app/auth/error/page.tsx` | never prints the raw error (no "why"); two next-step links |
+| `app/pages/auth/error.tsx` | same, `app/auth/error/page.tsx` | never prints the raw error (no "why"); two next-step links |
 | `auth-block/logout-button.tsx` | same, `components/logout-button.tsx` | goes through the app's session store (`supabase.auth.signOut` on the shared client + client state), then the localized login page |
 | `auth-block/oauth-provider-buttons.tsx` (+ `provider-icon.tsx`, `lib/auth/oauth-providers.ts`) | `social-auth-nextjs`, `components/login-form.tsx` | the same `signInWithOAuth({ provider, options: { redirectTo } })` call, but the provider is a variable (one list-driven component for every provider, labels/marks from ONE metadata table), it renders inside the sign-in/sign-up card after a divider instead of as a card of its own, nothing renders for an empty list, i18n, redirect through the locale callback with the official `safeNextPath` |
 | `auth-block/sign-up-closed.tsx` | (none: a notice, no inputs) | shown instead of the sign-up form when the project has `disable_signup` on |
-| `[locale]/auth/callback/route.ts` | `password-based-auth-nextjs` `app/auth/confirm/route.ts` + `social-auth-nextjs` `app/auth/oauth/route.ts` | one route under `[locale]`; `code` or `token_hash`; relative redirect |
+| `lib/auth/callback.ts` + `app/pages/auth/callback.tsx` | `password-based-auth-nextjs` `app/auth/confirm/route.ts` + `social-auth-nextjs` `app/auth/oauth/route.ts` | one page under `/{locale}/auth/callback`, run in the browser; `code` (PKCE) or `token_hash`, exchanged once per load; continues to a locale-less, same-origin `next` |
 | `lib/safe-next-path.ts` | `safe-next-path` | **verbatim** |
 | `auth-block/password-input.tsx` | (none: a gap of the block) | the block's `Input` plus a show/hide button (`aria-pressed`, `aria-controls`, fr/ht labels `auth.showPassword`/`hidePassword`); presentation only — id, name, value and `autocomplete` are the caller's, it validates and stores nothing, and the field starts hidden on every mount. Used by the sign-in, sign-up and update-password forms |
 | `auth-block/shell.tsx` | the block's page wrapper (`flex min-h-svh items-center justify-center`) | Ana branding AROUND the card, never inside it: a deep-teal panel beside the card on large screens (below it on phones, so the form comes first) listing only real account features. Static text, no inputs, no auth logic |
 | `auth-block/ui/{button,card,input,label}.tsx` | shadcn registry dependencies of the block | branding edits only (see below) |
-| `lib/auth/supabase-browser.ts`, `supabase-server.ts`, `proxy.ts` | `supabase-client-nextjs` and the block's `middleware.ts` | the app's own `@supabase/ssr` clients (same library); the block's files were **not** copied |
+| `lib/auth/supabase-browser.ts` | `supabase-client-nextjs` (`client.ts`) | the app's one `@supabase/ssr` `createBrowserClient` (cookie storage, PKCE, `detectSessionInUrl: false` because the callback page exchanges the code itself); there is no server client or middleware |
 
 **There is no authentication abstraction layer.** The forms call `supabase.auth.signInWithPassword`, `signUp`, `resend`, `resetPasswordForEmail`, `updateUser` and `signInWithOAuth` directly, as the registry source does. The only application code around them
 is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the localization of error text, nothing else), the session store (`lib/auth/auth-store.ts`, `use-session.ts`: client-side mirror of the Supabase session) and client-side route gates. There is no custom validation: the block's own
@@ -70,15 +69,15 @@ is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the l
 - **Branding edits of the registry primitives** (each file's header lists them): card = `rounded-panel` + `shadow-raised` with roomier padding and an `text-h1` title; input = 48px, 16px text at every width (no iOS zoom), hover border; button = 48px default, semibold, `outline` hovering to the brand border on the warm muted surface. Errors and notices inside the forms are tinted boxes (`role="alert"` / `role="status"` unchanged).
 
 ### Which methods are offered (run-time discovery + the owner's list)
-`lib/auth/auth-methods.ts` reads `GET <project url>/auth/v1/settings` (GoTrue's public settings document: `external` maps every provider, and the e-mail/phone switches, to a boolean, plus `disable_signup`; the publishable key is enough; verified against a real local GoTrue v2.184) on the server, keeps the answer for `AUTH_SETTINGS_TTL_SECONDS` (default 60; `0` = every request) and decides with `resolveAuthMethods`:
+`lib/auth/auth-methods.ts` reads `GET <project url>/auth/v1/settings` (GoTrue's public settings document: `external` maps every provider, and the e-mail/phone switches, to a boolean, plus `disable_signup`; the publishable key is enough; verified against a real local GoTrue v2.184) from the browser, keeps the answer for 60 s per tab (a failure for 15 s; a page reload reads again) and decides with `resolveAuthMethods`:
 
 | Input | Effect on the screens |
 |---|---|
 | any provider enabled in `external` (and valid for the installed Supabase SDK: `lib/auth/oauth-providers.ts` is the one table; keys such as `email`, `phone`, `anonymous_users` and providers the SDK cannot start are ignored) | one button per provider, inside the sign-in AND the sign-up card, after the e-mail form and a localized divider; nothing at all when there are none |
-| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` (build time, optional; normalized: trimmed, lowercased, de-duplicated, `microsoft` = `azure`, `-` = `_`; `custom:<name>` accepted) | allow-list AND display order. Readable settings: only listed providers that are also enabled in Supabase (never a dead-end button). Unreadable settings: the list as written. Unsupported names: skipped, logged once on the server. Empty list: every enabled provider in the default order |
+| `VITE_AUTH_OAUTH_PROVIDERS` (build time, optional; normalized: trimmed, lowercased, de-duplicated, `microsoft` = `azure`, `-` = `_`; `custom:<name>` accepted) | allow-list AND display order. Readable settings: only listed providers that are also enabled in Supabase (never a dead-end button). Unreadable settings: the list as written. Unsupported names: skipped, logged once on the server. Empty list: every enabled provider in the default order |
 | `external.email` off | the e-mail forms disappear; OAuth buttons remain (sign-in card with buttons only) |
 | `disable_signup` on | `/auth/sign-up` shows `SignUpClosed` (a notice, no form, no buttons) instead of a form Supabase would refuse |
-| settings unreadable (network, non-200, unexpected body) | e-mail forms offered, OAuth = the owner's list as written (none if empty); one server log line, never a user-visible guess |
+| settings unreadable (network, non-200, unexpected body) | e-mail forms offered, OAuth = the owner's list as written (none if empty); one diagnostic log line, never a user-visible guess |
 
 **Limits, stated plainly.** (1) The discovery document says a provider is *enabled*, not that its client id/secret are *correct*: a provider enabled with wrong credentials still fails at the provider, and the app then ends on `/auth/error?reason=oauth` (provider-neutral wording). (2) The owner's list is read at build time while discovery is read at run time: adding a provider to the dashboard shows it immediately only when no list is set (or after the list is edited and the site rebuilt). (3) `custom:<name>` providers cannot be discovered; the list is their only input. (4) Client ids and secrets live only in the Supabase dashboard; nothing here ever holds one.
 
@@ -91,9 +90,9 @@ is `lib/auth/errors.ts` (maps a Supabase error `code` to a dictionary key: the l
 
 **What has to be done by hand to turn it on for a Supabase project (nothing of this has been done: no hosted project, Google client or Cloudflare access was available to the person who wrote this):**
 1. *Google Cloud console > Google Auth Platform* (consent screen first: app name, support e-mail, scopes `openid`, `email`, `profile`; in "Testing" mode add the test accounts) > Clients > **Create client** > type **Web application**. Authorized JavaScript origins: `https://dev.anadepot.com` (later the production origin; `http://127.0.0.1:3100` only for local work). Authorized redirect URIs: **exactly** the "Callback URL (for OAuth)" shown in Supabase under the Google provider, `https://<project-ref>.supabase.co/auth/v1/callback`, and nothing else. Copy the Client ID and Client secret.
-2. *Supabase dashboard (the development project) > Authentication > Sign In / Providers > Google*: enable, paste Client ID and Client secret (the secret lives only here, never in Git, a chat, a Cloudflare variable or any `NEXT_PUBLIC_*`), save. Leave "Skip nonce checks" off.
+2. *Supabase dashboard (the development project) > Authentication > Sign In / Providers > Google*: enable, paste Client ID and Client secret (the secret lives only here, never in Git, a chat, a Cloudflare variable or any `VITE_*`), save. Leave "Skip nonce checks" off.
 3. *Supabase dashboard > Authentication > URL Configuration*: **Site URL** `https://dev.anadepot.com`; **Redirect URLs**: `https://dev.anadepot.com/fr/auth/callback` and `https://dev.anadepot.com/ht/auth/callback` (the query string `?next=` is not part of the match; no wildcard is needed). Add `http://127.0.0.1:3100/fr/auth/callback` and `/ht/auth/callback` only if you test locally against that project.
-4. **Nothing to do on Cloudflare.** The sign-in pages read the project's settings at run time: within `AUTH_SETTINGS_TTL_SECONDS` (default 60 s) of step 2 the Google card appears, with no build variable and no rebuild. (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google` remains only as a fallback used while the settings cannot be read.)
+4. **Nothing to do on Cloudflare.** The sign-in pages read the project's settings at run time: within a minute of step 2 (at once after a page reload) the Google card appears, with no build variable and no rebuild. (`VITE_AUTH_OAUTH_PROVIDERS=google` remains only as a fallback used while the settings cannot be read.)
 5. Local work: Supabase CLI projects need `[auth.external.google]` (`enabled = true`, `client_id`, `secret = "env(...)"`) in `config.toml`, then restart the Auth container.
 
 **Real test to run after step 2 (the part that could not be run here):** open `https://dev.anadepot.com/fr/auth/login` and `/ht/auth/login` (Google card visible) -> "Continuer avec Google" / "Kontinye ak Google" -> Google consent -> back on the site, signed in at `?next=` or `/account` -> in Supabase > Authentication > Users the user shows provider `google` -> `GET /api/v1/me` with that session returns the same `userId` as the Supabase user id and the customer profile after the first save -> cancel at the consent screen: `/auth/error?reason=oauth` -> sign in again with an existing e-mail/password account that has the same verified address: Supabase links the identities to one user (check Authentication > Providers > "Allow manual linking"/automatic linking behavior for the project before launch). **Account linking is a product/security setting of the Supabase project, not of this code.**
@@ -121,17 +120,16 @@ Copy `.env.example` to `.env.local`:
 
 | Variable | Where | Meaning |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Project URL (`https://<ref>.supabase.co`, or `http://127.0.0.1:54321` for the local CLI) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` **or** `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | The project's **public** key. Use whichever name your project uses; the publishable one wins if both are set |
-| `NEXT_PUBLIC_API_BASE_URL` | build time, public | The one Spring Boot API origin used by all browser business requests. It is inlined into the browser bundle and must not contain credentials or a path. |
-| `AUTH_SETTINGS_TTL_SECONDS` | server only (optional) | How long the server remembers which sign-in methods the Supabase project offers (default 60; `0` = ask on every request) |
-| `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` | build time (optional) | Allow-list and order of the OAuth providers shown (comma-separated, e.g. `google,apple,facebook`); empty = every provider Supabase reports as enabled. See "Which methods are offered" |
+| `VITE_SUPABASE_URL` | build time, public | Project URL (`https://<ref>.supabase.co`, or `http://127.0.0.1:54321` for the local CLI) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` **or** `VITE_SUPABASE_ANON_KEY` | build time, public | The project's **public** key. Use whichever name your project uses; the publishable one wins if both are set |
+| `VITE_API_BASE_URL` | build time, public | The one Spring Boot API origin used by all browser business requests. It is inlined into the browser bundle and must not contain credentials or a path. |
+| `VITE_AUTH_OAUTH_PROVIDERS` | build time (optional) | Allow-list and order of the OAuth providers shown (comma-separated, e.g. `google,apple,facebook`); empty = every provider Supabase reports as enabled. See "Which methods are offered" |
 
-**`NEXT_PUBLIC_*` variables are inlined at BUILD time**: changing them requires a rebuild (`npm run build`), not just a restart.
+**`VITE_*` variables are inlined at BUILD time**: changing them requires a rebuild (`npm run build`), not just a restart.
 
 Which calls are made from where: **browser -> Supabase Auth** (sign-in/up, recovery, refresh) and **browser -> Spring Boot API** through `browserApiClient()`
-(bearer token read from the current Supabase session on every call; never logged), including `GET /api/v1/me` for the application context. The Next.js server makes no Spring Boot business API calls. The Supabase callback route remains server-side to exchange the OAuth/verification code for the session.
-`NEXT_PUBLIC_*` values are inlined at **build** time: change them and rebuild.
+(bearer token read from the current Supabase session on every call; never logged), including `GET /api/v1/me` for the application context. There is no web server: the site is static files, and the Supabase callback page exchanges the OAuth/verification code for the session in the browser.
+`VITE_*` values are inlined at **build** time: change them and rebuild.
 
 The **service-role key is not used by this app** and must never be added to the web project or exposed to the browser. Never commit real values
 (`.env*` is git-ignored; only `.env.example` with placeholders is tracked). If the two Supabase variables are missing, every auth screen
@@ -139,10 +137,10 @@ says "not configured" and `/admin` is denied — nothing pretends to work.
 
 ### Supabase project settings (dashboard → Authentication)
 - **Email provider** enabled with **Confirm email** ON (the UI assumes verification is required; if it is off, sign-up signs the user in directly and the UI handles that).
-- **E-mail templates** (Authentication -> Emails): use the **server-side token_hash links**, not the default links. Confirm signup:
+- **E-mail templates** (Authentication -> Emails): use the **token_hash links**, not the default links. Confirm signup:
   `<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup">...</a>`; Reset password: same with `type=recovery`. `{{ .RedirectTo }}` is the
   `/{locale}/auth/callback?next=...` URL this app sends. Reference templates (fr/ht, selected by `{{ .Data.locale }}`) are in `../ana-depot-api/dev/supabase/templates/`.
-  **Why:** the default confirmation link of a *resent* verification e-mail uses the implicit flow (tokens in the URL fragment, which a server route cannot read) so the person
+  **Why:** the default confirmation link of a *resent* verification e-mail uses the implicit flow (tokens in the URL fragment, which the callback does not accept: `detectSessionInUrl` is off) so the person
   sees "invalid link" although the address was verified; token_hash links work for sign-up, resend and recovery, and in any browser/device (no PKCE verifier cookie needed).
 - **Site URL** = the deployed origin; **Redirect URLs** must include `https://<origin>/fr/auth/callback`, `https://<origin>/ht/auth/callback` (and `http://localhost:3000/...` for dev).
 - Auth e-mails use PKCE links that return to `/{locale}/auth/callback?code=…&next=…`. Open the link in the **same browser** that requested it
@@ -153,7 +151,7 @@ says "not configured" and `/admin` is denied — nothing pretends to work.
 ### Checklist for a HOSTED project (nothing of this was performed: no hosted project exists yet; the local project already satisfies it)
 Authentication > Sign In / Providers: Email enabled, **Confirm email ON**, minimum password length set (the local project uses 8); other providers off unless configured.
 Authentication > URL Configuration: **Site URL** = the deployed origin; **Redirect URLs** = `https://<origin>/fr/auth/callback`, `https://<origin>/ht/auth/callback` (plus the `workers.dev` origin of a development Worker). Authentication > Emails: the confirmation and recovery templates of `../ana-depot-api/dev/supabase/templates/` (token-hash links, fr/ht).
-Separate hosted projects for development and production, each with its own URL, publishable key and redirect list; the web build variables (`NEXT_PUBLIC_SUPABASE_*`) select the project. SMTP: the built-in sender is not for production. Never put the service-role key in the web app.
+Separate hosted projects for development and production, each with its own URL, publishable key and redirect list; the web build variables (`VITE_SUPABASE_*`) select the project. SMTP: the built-in sender is not for production. Never put the service-role key in the web app.
 
 ### Local development with the Supabase CLI
 A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) lives in `../ana-depot-api/dev/supabase`; start/stop/reset and findings are in
@@ -161,14 +159,14 @@ A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) 
 
 ## How sessions work
 - `@supabase/ssr` stores the session in **cookies** (chunked), not in `localStorage`; no password is ever stored by this app.
-- `src/proxy.ts` keeps the locale redirect **and** refreshes the session for visitors that have an auth cookie (`getClaims()` verifies the token and rotates it
-  when needed). It is **not** an authorization layer.
-- Server Components use `createServerSupabase()` + `getUser()` (token verified by Supabase) — never the unverified cookie contents.
+- The browser client refreshes the session itself (`autoRefreshToken`) and writes the rotated tokens back to the same cookies. There is no server and no
+  middleware; nothing reads the cookie outside the Supabase client, and the tokens are never copied to `localStorage`/`sessionStorage` (`check:architecture` fails CI).
+- Cookies are first-party to the site origin; the API never receives them: it gets the access token as a bearer header from `http.ts`.
 - The browser mirror (`src/lib/auth/auth-store.ts`, `useSession()`) starts as `loading` and becomes `signed_in` only after `getUser()` succeeds; it follows
   `onAuthStateChange` (sign-out in another tab, revoked/expired session ⇒ `signed_out`; the admin shell then returns to `/auth/login?status=expired&next=/admin`).
 
-## Admin protection (server-side, deny by default)
-`app/[locale]/admin/(app)/layout.tsx` → `AdminGate` (`features/admin/admin-gate.tsx`) runs **before any admin UI renders** (inside `<Suspense>` because it reads cookies):
+## Admin protection (deny by default; the API is the authority)
+`app/layouts/admin-layout.tsx` → `AdminGate` (`features/admin/admin-gate.tsx`) runs **before any admin UI renders**: nothing of the administration is shown until the browser has confirmed the Supabase identity and the backend's `/me` answer. The static host serves the same public shell to everyone; it contains no administrative data, and every admin request is authorized by the API:
 
 | Situation | Result |
 |---|---|
@@ -179,25 +177,25 @@ A ready local stack (real GoTrue, ES256 signing keys, Mailpit, templates above) 
 | Backend unreachable / malformed answer | "Cannot verify your permissions": **denied** |
 | Signed in, `staff: true` | admin shell renders |
 
-**Entry point.** `/admin` (also reached from the bare, language-less URL through the proxy) is the one place to start: it sits behind this gate and, for a verified team member, redirects to `/{locale}/admin/dashboard`.
+**Entry point.** `/admin` (also reached from the bare, language-less URL, which the app redirects to a language) is the one place to start: it sits behind this gate and, for a verified team member, redirects to `/{locale}/admin/dashboard`.
 After signing in through `/auth/login?next=/admin` the same gate runs again, so an administrator lands on the dashboard and a customer gets "Access denied". There is no separate admin sign-in, no admin sign-up and no second account:
 an administrator is an ordinary Supabase account that also has a `staff_members` row in the backend. Administrators are Supabase users with a trusted `app_metadata.roles` (synchronized by the backend on sign-in; further staff by invitation codes): see `../ana-depot-api/docs/auth.md`.
 Browser check: `npm run e2e:admin-entry` (stub stack; what the backend refuses per endpoint and role is proven by the API's `AdminAccessMatrixIntegrationTest`).
 
-Caveat: layouts do not re-run on client-side navigations. The real protection for data is the backend, which
+Caveat: the gate is display state. The real protection for data is the backend, which
 authorizes every `/api/v1/admin/**` request from the bearer token; the gate decides what the first render shows. Hiding links is never the mechanism.
 
 ## Store Owner Setup
-The step-by-step guide for the business owner (create the account, find the account ID, enable social sign-in and account creation, give the account the administrator role in Supabase, open `/admin`, invite staff, what to do when access is denied, local and production) is **[README section 6](../README.md#6-store-owner-setup)**. This is the developer summary of what exists and where it lives.
+The step-by-step guide for the business owner (create the account, find it in Supabase (User UID), enable social sign-in and account creation, give the account the administrator role in Supabase, open `/admin`, invite staff, what to do when access is denied, local and production) is **[README section 6](../README.md#6-store-owner-setup)**. This is the developer summary of what exists and where it lives.
 
 | Need | Mechanism | Where |
 |---|---|---|
 | An account that can become the administrator | an ordinary Supabase account: `/auth/sign-up` (if account creation is open), an OAuth provider, or *Authentication > Users > Add user* in the dashboard | the auth block / Supabase |
 | Administrator | the account's trusted `app_metadata.roles` in Supabase (`admin` = Owner), synchronized by the API on sign-in. **No web screen, no public endpoint and no API variable**, by design: any such page would be a way to ask for staff rights | `../ana-depot-api/docs/auth.md#store-owner-setup` |
 | Further staff | one-time invitation codes: *Administration > Équipe*, redeemed at `/account/join-team` | `features/admin/team.tsx`, `features/account/join-team.tsx` |
-| Finding the administration | `/admin` (permanent entry point, locale-aware: `/fr/admin`, `/ht/admin`, bare `/admin` through the proxy); footer link on every storefront page; **Account > Administration** and the mobile menu for team members only (`lib/auth/use-admin-entry.ts`: one `GET /me` per signed-in user per page load, none for guests; `canSeeAdminEntry` = staff or second factor pending) | `components/layout/footer.tsx`, `features/account/account-views.tsx`, `components/layout/mobile-nav.tsx` |
+| Finding the administration | `/admin` (permanent entry point, locale-aware: `/fr/admin`, `/ht/admin`, bare `/admin` redirected by the app); footer link on every storefront page; **Account > Administration** and the mobile menu for team members only (`lib/auth/use-admin-entry.ts`: one `GET /me` per signed-in user per page load, none for guests; `canSeeAdminEntry` = staff or second factor pending) | `components/layout/footer.tsx`, `features/account/account-views.tsx`, `components/layout/mobile-nav.tsx` |
 
-Showing or hiding a link is never the protection: `/admin` is gated on the server for everyone and the backend authorizes every call. The "Accès refusé" page contains the person's own account ID, a pointer to the setup guide and the join-the-team link, and no administrative data.
+Showing or hiding a link is never the protection: `/admin` is gated for everyone and the backend authorizes every call. The "Accès refusé" page contains a pointer to the setup guide and the join-the-team link, and no administrative data.
 Not verified: any of this against a hosted Supabase project.
 
 ## Team and second factor (after the first administrator)
@@ -212,8 +210,7 @@ Guests are never asked to register: browsing, cart, guest reservation and tracki
 ## Security decisions
 - No custom password/session code; Supabase owns credentials and refresh-token rotation.
 - Signed-in state is shown only after Supabase confirms; failures are returned as codes and translated, never as simulated success.
-- Open-redirect protection on `?next=` (the official `safe-next-path` item) and in the callback route. The callback redirects with a **relative** `Location`: `request.nextUrl.origin` is the
-  server's own hostname (`localhost` under `next start`), and redirecting to another host than the browser used drops the session cookie (found against the real stack).
+- Open-redirect protection on `?next=` (the official `safe-next-path` item) and in the callback page: it only continues to a same-origin, locale-less path (`safeNextPath`), so a link cannot send a fresh session to another host.
 - `user_metadata` (first name) is used for **display only**; it is user-editable and never used for authorization.
 - **Account enumeration (privacy).** Our screens never say whether an address has an account: sign-up shows the same "if this address can be used, a message was sent" screen for new and
   existing addresses (`user_already_exists`/`email_exists`/no-identities are all treated as success); sign-in answers wrong password and unknown address with the same message;

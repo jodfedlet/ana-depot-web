@@ -1,11 +1,12 @@
-"use client";
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError } from "../http";
-import { useApiResource } from "../use-resource";
+import { type Resource, useApiResource } from "../use-resource";
 
-/** A staff screen's data: same abort-safe loader as the storefront, so a stale answer can never overwrite a newer one. */
-export const useAdminResource = useApiResource;
+/** A staff screen's data: the same TanStack Query loader as the storefront, in its own `admin` key namespace. */
+export function useAdminResource<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>): Resource<T> {
+  return useApiResource(key, load, "admin");
+}
 
 export type ActionResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
 

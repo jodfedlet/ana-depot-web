@@ -1,4 +1,3 @@
-"use client";
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useLocale } from "@/i18n/provider";
@@ -39,7 +38,6 @@ export function useAdminSession() {
     signOut: async () => {
       await authStore.signOut();
       // Unmount the client gate before its signed-out redirect can race this explicit destination.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(`/${locale}/auth/login?status=signed_out`);
     },
   };

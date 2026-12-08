@@ -1,7 +1,6 @@
-"use client";
 
 import { WifiOff, X } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { useLocation } from "react-router";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
@@ -69,10 +68,12 @@ export function PwaRuntime() {
 
 /** A page change is a safe moment to apply a waiting deployment (the page that was being edited is already gone). Renders nothing. */
 function UpdateOnRouteChange() {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    // A new page loads its own data: the saved-data notice of the previous page is over (the worker flags it again if this page is answered from a saved copy).
+    if (navigator.onLine) setPwaState({ savedData: false });
     notifyRouteChange();
   }, [pathname]);
   return null;
@@ -81,7 +82,7 @@ function UpdateOnRouteChange() {
 function Card({ title, text, children, testId, onClose }: { title: string; text: string; children: ReactNode; testId: string; onClose?: () => void }) {
   const t = useT();
   return (
-    <section role="region" aria-label={title} data-testid={testId} className="pointer-events-auto relative w-full max-w-md rounded-card border border-line bg-surface p-4 shadow-float">
+    <section aria-label={title} data-testid={testId} className="pointer-events-auto relative w-full max-w-md rounded-card border border-line bg-surface p-4 shadow-float">
       {onClose && (
         <button type="button" onClick={onClose} aria-label={t("pwa.dismiss")} className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-control text-ink-soft hover:bg-sand-100">
           <X aria-hidden className="size-4" />
@@ -113,7 +114,7 @@ const dismissedNow = () => parseStamp(read(INSTALL_DISMISSED_KEY));
 /** Non-intrusive: not on the first visit, not while reserving/signing in/administrating, never again for 60 days after "not now", never when already installed. */
 function InstallGuidance() {
   const t = useT();
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const standalone = useSyncExternalStore(noopSubscribe, standaloneNow, () => true);
   const ios = useSyncExternalStore(noopSubscribe, () => isIosSafari(navigator.userAgent, navigator.maxTouchPoints, navigator.platform), () => false);
   const visits = useSyncExternalStore(subscribeMeta, visitsNow, () => 0);

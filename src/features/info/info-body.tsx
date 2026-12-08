@@ -1,4 +1,3 @@
-"use client";
 
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";

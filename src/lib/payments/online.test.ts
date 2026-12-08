@@ -20,7 +20,7 @@ describe("checkout redirect target (defence in depth before window.location.assi
   });
 });
 
-describe("local-verification switch NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN", () => {
+describe("local-verification switch VITE_CHECKOUT_TEST_ORIGIN", () => {
   const fake = "http://127.0.0.1:9199";
   it("additionally allows exactly that origin", () => {
     expect(isSafeCheckoutUrl("http://127.0.0.1:9199/pay/cs_fake_1", fake)).toBe(true);

@@ -1,4 +1,3 @@
-"use client";
 
 import { ChevronDown, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -201,7 +200,7 @@ export function ReserveFlow() {
                 <h3 id="loc-title" className="text-h3">{t("reserve.pickup.locationTitle")}</h3>
                 {pickup.error != null && <ApiErrorState className="py-6" error={pickup.error} onRetry={pickup.reload} />}
                 {pickup.error == null && !view && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-40 w-full" /></div>}
-                {view?.location?.addressLine && view.instructions && (
+                {view?.status === "available" && view.location.addressLine && (
                   <div className="rounded-card border border-line bg-sand-50/70 p-4"><PickupInfo location={view.location} instructions={view.instructions} /></div>
                 )}
                 {view?.status === "disabled" && (

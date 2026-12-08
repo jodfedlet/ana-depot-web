@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { locales } from "@/i18n/config";
@@ -48,23 +48,26 @@ describe("the way into the administration is discoverable and stays safe", () =>
   });
 
   it("no public admin sign-up or sign-in route exists in the app tree", () => {
-    const adminDir = path.resolve(import.meta.dirname, "../../app/[locale]/admin");
-    const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(path.join(dir, n)).isDirectory() ? [n, ...walk(path.join(dir, n))] : []));
-    const folders = walk(adminDir).map((n) => n.toLowerCase());
-    for (const forbidden of ["sign-up", "signup", "register", "login", "sign-in", "invite", "bootstrap", "setup"]) expect(folders).not.toContain(forbidden);
+    const pages = readdirSync(path.resolve(import.meta.dirname, "../../app/pages/admin")).map((n) => n.replace(/\.tsx$/, "").toLowerCase());
+    const routes = read("app/router/routes.tsx");
+    const adminRoutes = routes.slice(routes.indexOf('path: "admin"'));
+    for (const forbidden of ["sign-up", "signup", "register", "login", "sign-in", "invite", "bootstrap", "setup"]) {
+      expect(pages).not.toContain(forbidden);
+      expect(adminRoutes, forbidden).not.toMatch(new RegExp(`path: "${forbidden}"`));
+    }
   });
 });
 
 describe("the sign-in screens follow the project's real configuration", () => {
   it("login and sign-up read the methods at run time instead of the build variable", () => {
-    for (const file of ["app/[locale]/(store)/auth/login/page.tsx", "app/[locale]/(store)/auth/sign-up/page.tsx"]) {
+    for (const file of ["app/pages/auth/login.tsx", "app/pages/auth/sign-up.tsx"]) {
       const src = read(file);
-      expect(src, file).toContain("getAuthMethods");
+      expect(src, file).toContain("useAuthMethods()");
       expect(src, file).not.toMatch(/enabledOAuthProviders|SocialLoginForm/);
     }
   });
   it("a closed registration shows a notice and no form", () => {
-    const src = read("app/[locale]/(store)/auth/sign-up/page.tsx");
+    const src = read("app/pages/auth/sign-up.tsx");
     expect(src).toMatch(/methods\.signUp\s*\?\s*<SignUpForm providers=\{methods\.providers\} \/>[\s\S]*<SignUpClosed/);
   });
 });

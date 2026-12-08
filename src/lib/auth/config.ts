@@ -1,9 +1,10 @@
+import { appEnv } from "../../core/config/env.ts";
+
 /**
  * Supabase Auth configuration: read AND validated in this one place. Both values are PUBLIC by design (the publishable/anon key is
  * safe in the browser; data access is governed by the backend, not by this key). The service-role/secret key is never read,
  * referenced or required by this app - and a configuration that smells like one is REJECTED so it can never be shipped to a browser.
- * `NEXT_PUBLIC_*` variables must be referenced literally so Next can inline them into the browser bundle; they are inlined at BUILD
- * time, so changing them requires a rebuild.
+ * The `VITE_SUPABASE_*` variables are read through src/core/config/env.ts and inlined at BUILD time, so changing them requires a rebuild.
  */
 export interface SupabaseConfig {
   url: string;
@@ -74,18 +75,16 @@ let logged = false;
 
 /**
  * The validated configuration, or null when authentication is unavailable (screens then render the localized "unavailable" state with no inputs).
- * The reason is logged ONCE on the server as problem codes only (never values). The public key is read from the publishable variable first,
+ * The reason is logged ONCE as problem codes only (never values). The public key is read from the publishable variable first,
  * then from the legacy anon variable.
  */
 export function getSupabaseConfig(): SupabaseConfig | null {
-  const result = validateSupabaseConfig({
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  });
+  const env = appEnv();
+  const result = validateSupabaseConfig({ url: env.supabaseUrl, anonKey: env.supabaseKey });
   if (result.ok) return result.config;
-  if (typeof window === "undefined" && !logged) {
+  if (!logged) {
     logged = true;
-    console.error(`[auth] Supabase configuration rejected (${result.problems.join(", ")}). Authentication is unavailable. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY); they are inlined at build time.`);
+    console.error(`[auth] Supabase configuration rejected (${result.problems.join(", ")}). Authentication is unavailable. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY); they are inlined at build time.`);
   }
   return null;
 }

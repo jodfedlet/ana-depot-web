@@ -1,4 +1,3 @@
-"use client";
 
 import { ChevronRight, LogIn, PackageOpen } from "lucide-react";
 import { useState } from "react";

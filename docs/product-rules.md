@@ -6,7 +6,7 @@ How Ana Dépôt behaves for a customer and for the person running the shop. This
 
 The shop is two programs that talk over HTTP:
 
-- **ana-depot-web** — Next.js storefront and administration, French and Haitian Creole (`Kreyòl` in the language switcher).
+- **ana-depot-web** — static React (Vite) storefront and administration, French and Haitian Creole (`Kreyòl` in the language switcher).
 - **ana-depot-api** — Spring Boot modular monolith. `core` holds business rules. `infra` holds JPA, HTTP, mail, and object storage. PostgreSQL is the database (Flyway migrations). Money movements are an append-only ledger. Email is written to a transactional outbox and retried. Supabase Auth issues the session; the API checks the JWT and then its own `staff_members` table. Product images go through the object-storage port (Cloudflare R2 in a real shop, any S3-compatible store locally).
 
 The application does not contain a cloud provider's SDK or deployment scripts. Configuration is environment variables.

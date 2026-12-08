@@ -32,7 +32,7 @@ export function createT(messages: Messages, locale: Locale): TFunction {
       const singular = locale === "fr" ? count === 0 || count === 1 : count === 1;
       return interpolate(singular ? leaf.one : leaf.other, vars);
     }
-    if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing message: ${key} (${locale})`);
+    if (import.meta.env.DEV) console.warn(`[i18n] missing message: ${key} (${locale})`);
     return key;
   };
 }

@@ -69,8 +69,8 @@ describe("resolveAuthMethods", () => {
   });
 });
 
-describe("getAuthMethods (server)", () => {
-  const env = () => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", config.url); vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", config.anonKey); };
+describe("getAuthMethods (browser tab cache)", () => {
+  const env = () => { vi.stubEnv("VITE_SUPABASE_URL", config.url); vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", config.anonKey); };
 
   it("reads the project once per minute, not once per page view", async () => {
     env();
@@ -103,34 +103,23 @@ describe("getAuthMethods (server)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("AUTH_SETTINGS_TTL_SECONDS=0 reads the project on every request", async () => {
+  it("identifiers in VITE_AUTH_OAUTH_PROVIDERS that cannot be started are ignored and reported once", async () => {
     env();
-    vi.stubEnv("AUTH_SETTINGS_TTL_SECONDS", "0");
-    const f = reply(settingsBody());
-    vi.stubGlobal("fetch", f);
-    await getAuthMethods(() => 1);
-    await getAuthMethods(() => 1);
-    expect(f).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
-  });
-
-  it("identifiers in NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS that cannot be started are ignored and reported once", async () => {
-    env();
-    vi.stubEnv("NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS", "Google, nope ,microsoft");
+    vi.stubEnv("VITE_AUTH_OAUTH_PROVIDERS", "Google, nope ,microsoft");
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", reply(settingsBody({ google: true, on: ["azure"] })));
     expect((await getAuthMethods(() => 1)).providers).toEqual(["google", "azure"]);
     await getAuthMethods(() => 2);
-    expect(err.mock.calls.filter((c) => String(c[0]).includes("NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS"))).toHaveLength(1);
+    expect(err.mock.calls.filter((c) => String(c[0]).includes("VITE_AUTH_OAUTH_PROVIDERS"))).toHaveLength(1);
     expect(String(err.mock.calls[0][0])).toContain("nope");
     err.mockRestore();
     vi.unstubAllGlobals();
   });
 
   it("without a valid Supabase configuration nothing is fetched", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "");
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const f = vi.fn();
     vi.stubGlobal("fetch", f);

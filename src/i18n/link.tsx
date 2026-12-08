@@ -1,34 +1,22 @@
-"use client";
-
-import NextLink from "next/link";
-import { useRouter } from "next/navigation";
-import type { ComponentProps, FocusEvent, MouseEvent, TouchEvent } from "react";
+import { type ComponentProps, forwardRef } from "react";
+import { Link as RouterLink } from "react-router";
 import { localizeHref } from "./navigation";
 import { useLocale } from "./provider";
 
-/**
- * Routes that belong to one person (administration, account, sign-in flows, reservation tracking, payment return) are dynamic and often never opened by visitors. Prefetching every
- * such link on viewport entry creates an RSC request and render per link (previously measured at ~60 `_rsc` requests on one storefront page and ~30 on the administration dashboard).
- * They are prefetched on intent instead: hovering, focusing or touching the link. Catalog and static pages keep Next's default viewport prefetch.
- */
-const INTENT_ONLY = /^\/(admin|account|auth|reservations|payment)(\/|\?|#|$)/;
-export const prefetchesOnIntentOnly = (href: string): boolean => INTENT_ONLY.test(href);
+type Props = Omit<ComponentProps<typeof RouterLink>, "to" | "prefetch"> & {
+  href: string;
+  /** Accepted for call-site compatibility and ignored: there is no server render to prefetch; route code chunks load on navigation. */
+  prefetch?: boolean;
+  /** `false` keeps the scroll position (same as react-router's `preventScrollReset`). */
+  scroll?: boolean;
+};
 
-/** Drop-in replacement for next/link: pass locale-less hrefs ("/products"); the current locale is added. */
-export function Link({ href, prefetch, onMouseEnter, onFocus, onTouchStart, ...props }: Omit<ComponentProps<typeof NextLink>, "href"> & { href: string }) {
+/** Locale-aware link: pass locale-less hrefs ("/products"); the current locale is added. External, hash, mailto: and tel: hrefs are plain anchors. */
+export const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, prefetch: _prefetch, scroll, ...props }, ref) {
   const locale = useLocale();
-  const router = useRouter();
-  const target = localizeHref(href, locale);
-  const onIntent = prefetch === undefined && prefetchesOnIntentOnly(href);
-  const warm = () => { if (onIntent) router.prefetch(target); };
-  return (
-    <NextLink
-      href={target}
-      prefetch={onIntent ? false : prefetch}
-      onMouseEnter={(e: MouseEvent<HTMLAnchorElement>) => { onMouseEnter?.(e); warm(); }}
-      onFocus={(e: FocusEvent<HTMLAnchorElement>) => { onFocus?.(e); warm(); }}
-      onTouchStart={(e: TouchEvent<HTMLAnchorElement>) => { onTouchStart?.(e); warm(); }}
-      {...props}
-    />
-  );
-}
+  if (!href.startsWith("/") || href.startsWith("//")) {
+    const { replace: _replace, state: _state, reloadDocument: _reload, preventScrollReset: _psr, relative: _relative, viewTransition: _vt, discover: _discover, ...anchor } = props;
+    return <a ref={ref} href={href} {...anchor} />;
+  }
+  return <RouterLink ref={ref} to={localizeHref(href, locale)} preventScrollReset={scroll === false || undefined} {...props} />;
+});

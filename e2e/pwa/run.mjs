@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { check, env, launch, newPage, pageErrors, section, settle, shot, sleep, overflow, publicApi, bodyText } from "../storefront/lib.mjs";
 
-const chromiumExe = process.env.CHROMIUM_PATH ?? (() => { const base = `${os.homedir()}/.cache/ms-playwright`; return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`; })();
+const chromiumExe = process.env.CHROMIUM_PATH ?? (() => { const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`); return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`; })();
 const browser = await launch();
 const ENV_VERSION = process.env.PWA_EXPECT_VERSION ?? "v1";
 const cspErrors = [];
@@ -22,6 +22,14 @@ const cacheDump = (page) => page.evaluate(async () => {
   }
   return out;
 });
+/** The saved catalog answer for an API URL: when the worker received it (x-ana-cached-at) or null. */
+const catalogEntry = (page, url) => page.evaluate(async ([u, name]) => { const c = await caches.open(name); const r = await c.match(u); return r ? Number(r.headers.get("x-ana-cached-at")) : null; }, [url, `ana-${ENV_VERSION}-api`]);
+/** Makes a saved catalog answer look `ageMs` old (same body), to test expiry in a real browser without waiting 24 hours. */
+const ageCatalogEntry = (page, url, ageMs) => page.evaluate(async ([u, name, age]) => {
+  const c = await caches.open(name); const r = await c.match(u); if (!r) return false;
+  const h = new Headers(r.headers); h.set("x-ana-cached-at", String(Date.now() - age));
+  await c.put(u, new Response(await r.blob(), { status: 200, headers: h })); return true;
+}, [url, `ana-${ENV_VERSION}-api`, ageMs]);
 const allEntries = (dump) => Object.entries(dump).flatMap(([name, list]) => list.map((e) => ({ ...e, name })));
 const controlled = (page) => page.evaluate(() => !!navigator.serviceWorker.controller);
 async function waitControlled(page) {
@@ -35,6 +43,10 @@ async function waitControlled(page) {
 const simple = (await publicApi("/products?size=50&inStock=true")).items.find((p) => !(p.variants ?? []).length && (p.prices ?? []).length);
 if (!simple) { console.error("No in-stock product without variants: seed one (e2e/storefront/seed.py)."); process.exit(2); }
 const slug = simple.slug;
+const category = (await publicApi("/categories")).find((c) => c.productCount > 0) ?? (await publicApi("/categories"))[0];
+const productApiUrl = `${new URL(env.API).origin}/api/v1/products/${slug}`;
+const pickupName = (await publicApi("/store/pickup"))?.location?.storeName ?? null;
+const categoryApiUrl = `${new URL(env.API).origin}/api/v1/categories/${category.slug}`;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 section("A. Manifest and icons");
@@ -65,7 +77,7 @@ section("A. Manifest and icons");
   check("/sw.js: JavaScript, never cached by the browser, whole-origin scope", /javascript/.test(sw.headers.get("content-type") ?? "") && /no-cache|no-store|max-age=0/.test(sw.headers.get("cache-control") ?? "") && sw.headers.get("service-worker-allowed") === "/", sw.headers.get("cache-control"));
   check("/sw.js carries the build version", swText.includes(`"version":"${ENV_VERSION}"`), swText.match(/"version":"[^"]+"/)?.[0]);
   check("/sw.js carries no secret-looking values", !/(secret|service_role|eyJ[A-Za-z0-9_-]{20,}|sb_secret)/i.test(swText));
-  const css = await fetch(`${env.WEB}/offline.html`);
+  const css = await fetch(`${env.WEB}/offline`);
   check("offline page is static, noindex, bilingual", css.ok && /noindex/.test(await css.clone().text()) && /Hors connexion/.test(await css.text()));
 }
 
@@ -102,14 +114,20 @@ check("registration scope is the origin, script is /sw.js", reg.scope === `${env
 await page.goto(`${env.WEB}/fr/products`); await settle(page, 1200);
 await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page, 1500);
 const productName = (await page.locator("h1").first().innerText()).trim();
+// F5 online retrieval: the live answer is used and its availability is presented as current
+check("online: the product page shows the API's current availability (not the 'unchecked' label)", /Disponible|Peu de stock/.test(await page.locator("main").innerText()) && (await page.getByTestId("availability-unchecked").count()) === 0);
+await page.goto(`${env.WEB}/fr/categories/${category.slug}`); await settle(page, 1500);
+const categoryName = category.name.fr;
 await page.goto(`${env.WEB}/ht`); await settle(page, 1200);
 await page.goto(`${env.WEB}/fr`); await settle(page, 1200);
 let dump = await cacheDump(page);
 const names = Object.keys(dump);
 check("caches are versioned (ana-<version>-<kind>) and only this version exists", names.length > 0 && names.every((n) => n.startsWith(`ana-${ENV_VERSION}-`)), names.join(", "));
 const urls = allEntries(dump).map((e) => e.url);
-check("offline notice files, home, catalog, the visited product and hashed assets are stored", ["/offline.html", "/fr", "/fr/products", `/fr/products/${slug}`, "/_next/static/"].every((p) => urls.some((u) => u.includes(p))), `${urls.length} entries`);
+check("offline notice files, home, catalog, the visited product and hashed assets are stored", ["/offline", "/fr", "/fr/products", `/fr/products/${slug}`, "/assets/"].every((p) => urls.some((u) => u.includes(p))), `${urls.length} entries`);
 check("the public catalog JSON read for the product page is stored in the api cache", (dump[`ana-${ENV_VERSION}-api`] ?? []).some((e) => /\/api\/v1\/(products|categories)/.test(e.url)));
+check("F5: the product and category answers are saved with the time they were received", (await catalogEntry(page, productApiUrl)) > Date.now() - 600000 && (await catalogEntry(page, categoryApiUrl)) > Date.now() - 600000, `${productApiUrl} ${categoryApiUrl}`);
+check("F5: only public catalog reads are in the api cache (no pickup, reservation, me or admin answer)", (dump[`ana-${ENV_VERSION}-api`] ?? []).every((e) => /\/api\/v1\/(products|categories)(\/[^/?]+)?(\?|$)/.test(new URL(e.url).pathname + new URL(e.url).search) && !e.auth), (dump[`ana-${ENV_VERSION}-api`] ?? []).map((e) => e.url).join(" | ").slice(0, 300));
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 section("C. Offline behaviour (public pages, cart estimate, transactions)");
@@ -126,13 +144,30 @@ let t = await bodyText(page);
 check("offline: the cart still opens with its lines (saved on this device)", t.includes(productName), t.slice(0, 80));
 check("offline: the cart says prices and availability were not refreshed (estimate)", /estimation/i.test(t) && /pas été actualisés/.test(t));
 check("offline: the offline strip is visible", await page.getByTestId("offline-strip").isVisible());
-check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("link", { name: /Commander/ }).first().getAttribute("aria-disabled")) === "true" && /Commander nécessite une connexion/.test(t));
+// Changed (F4): since 327b2d5 (2026-11-29) a blocked reserve control is a natively DISABLED button, not an aria-disabled link: same requirement, stricter (no href to /reserve).
+check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0 && /Commander nécessite une connexion/.test(t));
 await shot(page, "pwa-offline-cart-desktop");
 await page.goto(`${env.WEB}/fr`); await settle(page, 800);
 t = await bodyText(page);
 check("offline: the home page opens from the saved copy", t.length > 200 && !/Vous n'avez pas de connexion/.test(t) && await page.getByTestId("offline-strip").isVisible());
 await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page, 800);
 check("offline: a product page visited before opens, with its name", (await bodyText(page)).includes(productName));
+{
+  // F5: what an offline product page may and may not claim
+  const main = await page.locator("main").innerText();
+  check("offline: the product's availability is labelled 'not checked (saved data)', never as current stock", (await page.getByTestId("availability-unchecked").first().isVisible().catch(() => false)) && !/Disponible|Peu de stock|\d+ pièces? disponibles?/.test(main), main.slice(0, 120));
+  check("offline: the offline strip marks the page as saved data", await page.getByTestId("offline-strip").isVisible());
+  const body = await bodyText(page);
+  check("offline: the product page claims no pickup place or online payment (pickup data is never saved)", !!pickupName && !body.includes(pickupName) && !/Payer en ligne/.test(body), pickupName ?? "the API publishes no pickup place: cannot be checked");
+  await page.goto(`${env.WEB}/fr/categories/${category.slug}`); await settle(page, 800);
+  const cat = await bodyText(page);
+  check("offline: a category page visited before opens, with its name and products", cat.includes(categoryName) && (await page.locator("main article").count()) > 0, cat.slice(0, 80));
+  check("offline: category product cards do not present stock as current", !/Disponible|Peu de stock/.test(await page.locator("main").innerText()));
+  // expiry: a saved answer older than 24 h is never shown (made old in place, same body)
+  check("F5 expiry: the saved product answer can be aged for the test", await ageCatalogEntry(page, productApiUrl, 25 * 60 * 60 * 1000));
+  await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page, 1500);
+  check("offline: a product answer older than 24 hours is NOT shown (no stale product presented)", !(await bodyText(page)).includes(productName) && (await page.locator("h1", { hasText: productName }).count()) === 0);
+}
 // pages never visited, and every transactional/private page: the notice, with HTTP 503, never a stale page
 for (const [label, path] of [["never-visited public page", "/fr/info/never-visited"], ["reservation form", "/fr/reserve"], ["tracking", "/fr/reservations"], ["administration", "/fr/admin"], ["account", "/fr/account"], ["sign-in", "/fr/auth/login"]]) {
   const visit = () => page.goto(`${env.WEB}${path}`).catch((e) => { console.log("   goto error:", String(e).slice(0, 160)); return null; });
@@ -153,6 +188,13 @@ await ctx.setOffline(false);
 await page.goto(`${env.WEB}/fr/cart`).catch(() => sleep(1500).then(() => page.goto(`${env.WEB}/fr/cart`))); await settle(page, 1500);
 t = await bodyText(page);
 check("back online: the offline strip and the estimate notice are gone", !(await page.getByTestId("offline-strip").isVisible().catch(() => false)) && !/estimation enregistrée/.test(t));
+{
+  // F5 revalidation: online again, the API answers and replaces the expired saved copy; the page presents live availability again
+  await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page, 1500);
+  const at = await catalogEntry(page, productApiUrl);
+  check("back online: the product answer is re-read from the API and the saved copy replaced (fresh receive time)", !!at && Date.now() - at < 120000, String(at && Date.now() - at));
+  check("back online: the product page shows current availability again", (await bodyText(page)).includes(productName) && (await page.getByTestId("availability-unchecked").count()) === 0 && /Disponible|Peu de stock/.test(await page.locator("main").innerText()));
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 section("D. Cache isolation: signed-in staff traffic is never stored");
@@ -167,7 +209,10 @@ await page.goto(`${env.WEB}/fr/admin`); await settle(page, 1200);
 check("signed-in staff sees the dashboard (worker did not break the gate)", /Tableau de bord/.test(await bodyText(page)));
 dump = await cacheDump(page);
 const entries = allEntries(dump);
-const bad = entries.filter((e) => /\/admin|\/account|\/auth\/|\/reserve|\/reservations|supabase|:54321|\/api\/v1\/(me|admin|reservations|uploads)|token|\/api\/v1\/.*\?.*(phone|reference)/i.test(e.url) || e.auth);
+// Changed (F4): hashed build files of this origin (/assets/<chunk>-<hash>.js|css) are public code, identical for every visitor; their chunk NAMES
+// (vendor-supabase, reservations) matched this pattern and were reported as private data. Every other URL is still checked, and the auth flag on all entries.
+const isHashedAsset = (u) => { const x = new URL(u); return x.origin === new URL(env.WEB).origin && /^\/assets\/[A-Za-z0-9._-]+-[A-Za-z0-9_-]{6,}\.(js|css)$/.test(x.pathname); };
+const bad = entries.filter((e) => (!isHashedAsset(e.url) && /\/admin|\/account|\/auth\/|\/reserve|\/reservations|supabase|:54321|\/api\/v1\/(me|admin|reservations|uploads|store)|token|\/api\/v1\/.*\?.*(phone|reference)/i.test(e.url)) || e.auth);
 check("no cache entry is an admin/account/auth/reservation/Supabase/me URL or carries Authorization", bad.length === 0, bad.map((b) => b.url).join(" | "));
 check("only the expected cache kinds exist", Object.keys(dump).every((n) => /^ana-[^-]+-(shell|static|pages|api|images)$/.test(n)), Object.keys(dump).join(","));
 await ctx.setOffline(true);

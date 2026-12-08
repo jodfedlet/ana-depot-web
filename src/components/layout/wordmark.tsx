@@ -1,4 +1,3 @@
-"use client";
 
 import { Link } from "@/i18n/link";
 import { useT } from "@/i18n/provider";

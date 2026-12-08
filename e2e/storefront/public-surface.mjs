@@ -307,8 +307,18 @@ await run("recovery", async () => {
   await page.goto(`${env.WEB}/fr/search?q=zzzz-aucun-produit-9`, { waitUntil: "networkidle" });
   await settle(page, 600);
   check("a search with no result shows an explicit empty state, not a blank page", /Aucun|aucun résultat|Pas de résultat/i.test(await bodyText(page)));
-  const missing = await page.goto(`${env.WEB}/fr/products/does-not-exist-xyz`);
-  check("a missing product is a real 404 with a way back", missing?.status() === 404 && /introuvable|n'existe pas|trouvé/i.test(await bodyText(page)));
+  // Changed expectation (F1, owner decision of this phase: keep the static SPA, no SSR): a product slug is only known to the API, so the static host serves the
+  // app shell with HTTP 200 (docs/seo.md "Unknown product URLs"). The old "HTTP 404" assertion is replaced by what a crawler and a visitor must get instead.
+  const missing = await page.goto(`${env.WEB}/fr/products/does-not-exist-xyz`, { waitUntil: "networkidle" });
+  const missingHead = await page.evaluate(() => ({
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",
+    canonical: document.querySelectorAll('link[rel="canonical"]').length,
+    jsonLd: document.querySelectorAll('script[type="application/ld+json"]').length,
+    ogType: document.querySelector('meta[property="og:type"]')?.getAttribute("content") ?? "",
+  }));
+  check("a missing product shows the localized not-found view with a way back", /introuvable|n'existe pas|trouvé/i.test(await bodyText(page)) && (await page.getByRole("link", { name: /Parcourir|produits/i }).count()) > 0);
+  check("a missing product is noindex with no canonical, no JSON-LD and no product Open Graph", /noindex/.test(missingHead.robots) && missingHead.canonical === 0 && missingHead.jsonLd === 0 && missingHead.ogType !== "product", JSON.stringify({ status: missing?.status(), ...missingHead }));
+  check("a missing product is not in the sitemap", !(await (await fetch(`${env.WEB}/sitemap.xml`)).text()).includes("does-not-exist-xyz"));
   const unknown = await page.goto(`${env.WEB}/fr/no-such-page-xyz`);
   check("an unknown page is a 404 without a stack trace", unknown?.status() === 404 && !/at .*\(.*:\d+:\d+\)|Error:/.test(await bodyText(page)));
 

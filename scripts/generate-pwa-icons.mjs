@@ -4,7 +4,7 @@
  *
  *   node scripts/generate-pwa-icons.mjs <path-to-Fraunces-latin.woff2>
  *
- * The font file is the one `next/font` emitted for Fraunces (`.next/static/media/*.woff2`, the file whose @font-face has the basic-latin unicode-range).
+ * The font file: Fraunces basic latin from the self-hosted font package, e.g. `node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2`.
  * Output: public/icons/icon-192.png, icon-512.png, icon-maskable-512.png and src/app/apple-icon.png (180px, full bleed; iOS rounds the corners itself).
  * Colours are the design tokens `--color-brand-700` / white (CSS variables are not available to a rasteriser).
  */
@@ -25,9 +25,9 @@ html,body{margin:0;background:transparent}
 font:600 ${size * glyph}px/1 F,serif;letter-spacing:-0.02em;font-variation-settings:"opsz" 72}
 </style><div id="i">AD</div>`;
 
-const base = `${os.homedir()}/.cache/ms-playwright`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
 const dir = fs.readdirSync(base).find((d) => d.startsWith("chromium-"));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? `${base}/${dir}/chrome-linux64/chrome`, args: ["--no-sandbox"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? `${base}/${dir}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`, args: ["--no-sandbox"] });
 const jobs = [
   ["public/icons/icon-192.png", 192, 0.22, 0.42],
   ["public/icons/icon-512.png", 512, 0.22, 0.42],

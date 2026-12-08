@@ -65,11 +65,13 @@ await run("dashboard", async () => {
   check("the missing outstanding-balance aggregate is stated, not invented", /ne fournit pas de total des soldes/.test(t));
   check("stock counts come from the server", new RegExp(`Stock bas\\s*\\n?\\s*${ov.stock.low}`).test(t));
   await shot(page, "admin-01-dashboard-1280");
-  await page.goto(`${env.WEB}/fr/admin?from=2020-01-01&to=2020-12-31`);
+  // Changed expectation (F4): the dashboard moved from /admin to /admin/dashboard in 872499d (2026-11-23; /admin became the entry point that redirects
+  // there, as at b195ad6). The filter is the dashboard's own query; the assertions are unchanged.
+  await page.goto(`${env.WEB}/fr/admin/dashboard?from=2020-01-01&to=2020-12-31`);
   await settle(page, 1000);
   t = await bodyText(page);
   check("a date filter re-queries the server (empty past period)", /2020-01-01/.test(t) && /Aucune vente retirée/.test(t));
-  await page.goto(`${env.WEB}/fr/admin?from=2026-12-31&to=2026-01-01`);
+  await page.goto(`${env.WEB}/fr/admin/dashboard?from=2026-12-31&to=2026-01-01`);
   await settle(page, 1000);
   check("an invalid period shows the server's translated validation message", /date de fin doit être postérieure|Vérifiez les informations/.test(await bodyText(page)));
   for (const tab of ["sales", "payments", "products", "reservations", "stock"]) {
@@ -211,9 +213,12 @@ await run("products", async () => {
   await page.waitForFunction(() => document.querySelectorAll("section#sec-images ul li img").length >= 2, null, { timeout: 20000 });
   await sleep(500);
   p = (await admin("GET", `/admin/products/${state.prodId}`)).body;
-  check("two images were uploaded DIRECTLY to the object store and attached by the backend", p.images.length === 2 && p.images.every((i) => /:9000\/ana-images\/product-images\//.test(i.url)), JSON.stringify(p.images.map((i) => i.url.slice(0, 60))));
+  check("two images were uploaded DIRECTLY to the object store and attached by the backend", p.images.length === 2 && !!env.ASSET_BASE && p.images.every((i) => i.url.startsWith(`${env.ASSET_BASE}/product-images/`)) /* F4: was a hard-coded ":9000/ana-images" (older stack) */, JSON.stringify(p.images.map((i) => i.url.slice(0, 60))));
   const imgRes = await fetch(p.images[0].url);
-  check("the stored object is publicly readable at the configured asset URL (MinIO standing in for R2)", imgRes.status === 200 && imgRes.headers.get("content-type") === "image/png");
+  // Changed expectation (F4): since be01961 (2026-11-29) the API re-encodes every product photo as a metadata-free JPEG (ImageIoSanitizer: EXIF/GPS dropped), so the
+  // uploaded PNG is served as image/jpeg. Asserted on the bytes too (JPEG SOI marker), not only on the header.
+  const imgBytes = new Uint8Array(await imgRes.clone().arrayBuffer());
+  check("the stored object is publicly readable at the configured asset URL (MinIO standing in for R2)", imgRes.status === 200 && imgRes.headers.get("content-type") === "image/jpeg" && imgBytes[0] === 0xff && imgBytes[1] === 0xd8);
   const first = p.images[0].id;
   await page.getByRole("button", { name: "Déplacer après" }).first().click();
   await sleep(1200);
@@ -233,8 +238,12 @@ await run("products", async () => {
   const web = await newPage(browser);
   await web.page.goto(`${env.WEB}/fr/products/${state.slug}`);
   await settle(web.page, 1200);
+  // Changed (F4): one currency is displayed at a time since 327b2d5 (header switch HTG | USD); both of the product's own prices are checked through it.
+  const wtHtg = await bodyText(web.page);
+  await web.page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: "USD", exact: true }).click(); await sleep(300);
   const wt = await bodyText(web.page);
-  check("the storefront page shows the name, both currency prices and the Épuisé state", wt.includes(E2E.prodFr) && wt.includes(money(1500, "HTG")) && wt.includes(money(10.5, "USD")) && /Épuisé/.test(wt));
+  await web.page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: "HTG", exact: true }).click();
+  check("the storefront page shows the name, both currency prices and the Épuisé state", wtHtg.includes(E2E.prodFr) && wtHtg.includes(money(1500, "HTG")) && wt.includes(money(10.5, "USD")) && /Épuisé/.test(wtHtg));
   await web.ctx.close();
 
   // edit price: storefront reflects it, images preserved
@@ -341,7 +350,9 @@ await run("inventory", async () => {
   const s0 = await positionOf(skuS), m0 = await positionOf(skuM);
   check("stock was registered per variant in the backend (one record per variant, shared by HTG/USD)", s0?.onHand === 5 && s0.lowStockThreshold === 2 && m0?.onHand === 3, JSON.stringify([s0?.onHand, m0?.onHand]));
   let pa = await publicAvail();
-  check("the public API now shows availableQuantity 8 and IN_STOCK, and never onHand/reserved", pa.qty === 8 && pa.availability === "IN_STOCK" && !/onHand|reserved/.test(pa.json), JSON.stringify([pa.qty, pa.availability]));
+  // Changed expectation (F4): the exact available quantity left the PUBLIC API on 2026-11-29 (API be01961 "the exact available quantity is never exposed";
+  // web 327b2d5; public-surface.mjs forbids the field). The quantity is now checked where it lives (the staff API) and its absence where it must not be.
+  check("the staff API shows 8 available (5 + 3); the public API says IN_STOCK and never exposes onHand/reserved/availableQuantity", s0.available + m0.available === 8 && pa.availability === "IN_STOCK" && pa.qty === undefined && !/onHand|reserved|availableQuantity/.test(pa.json), JSON.stringify([s0.available, m0.available, pa.availability]));
   await page.goto(`${env.WEB}/fr/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
   await settle(page, 1000);
   const row = () => page.locator("tr", { hasText: skuS });
@@ -356,7 +367,8 @@ await run("inventory", async () => {
   await sleep(1300);
   check("an ADD of 4 is applied by the backend (5 → 9) with a recorded movement", (await positionOf(skuS)).onHand === 9);
   pa = await publicAvail();
-  check("the storefront reflects it immediately (availableQuantity 12)", pa.qty === 12);
+  const s1 = await positionOf(skuS), m1 = await positionOf(skuM);
+  check("the backend reflects it immediately (12 available, staff API); the public API still exposes no quantity (F4, see above)", s1.available + m1.available === 12 && pa.availability === "IN_STOCK" && pa.qty === undefined, JSON.stringify([s1.available, m1.available, pa.availability]));
 
   // refusal
   await row().getByRole("button", { name: "Ajuster" }).click();
@@ -422,7 +434,7 @@ await run("inventory", async () => {
     await sleep(1200);
   }
   pa = await publicAvail();
-  check("recounting both variants to zero makes the product OUT_OF_STOCK on the storefront", pa.availability === "OUT_OF_STOCK" && pa.qty === 0);
+  check("recounting both variants to zero makes the product OUT_OF_STOCK on the storefront (no quantity published, F4)", pa.availability === "OUT_OF_STOCK" && pa.qty === undefined);
   // leave stock for the reservation journey later
   for (const [sku, q] of [[skuS, 6], [skuM, 4]]) { const pos = await positionOf(sku); await admin("POST", `/admin/inventory/${pos.id}/adjustments`, { type: "ADD", quantity: q, reason: "RECEPTION" }, key()); }
   await ctx.close();
@@ -441,13 +453,15 @@ const toReady = async (id) => { await admin("POST", `/admin/reservations/${id}/a
 const dialog = (page) => page.getByRole("dialog");
 
 await run("reservations", async () => {
-  section("F. The operational journey: guest reservation -> staff accepts, readies, records payments per currency, collects -> stock and reports");
+  // Changed expectation (F4): the journey reserved HTG AND USD lines in one order. Since be01961/327b2d5 (2026-11-29, docs/product-rules.md) one order uses one currency
+  // (the API refuses mixed_currency). Same journey, both variants in HTG; "a payment settles only its own currency" stays covered by the API suites.
+  section("F. The operational journey: guest reservation -> staff accepts, readies, records payments, collects -> stock and reports");
   if (!state.prodId) throw new Error("no product");
   const skuS = `${E2E.sku}-S`, skuM = `${E2E.sku}-M`;
   const before = { s: await positionOf(skuS), m: await positionOf(skuM) };
   const ovBefore = (await admin("GET", "/admin/reports/overview")).body;
 
-  // 1. the GUEST reserves through the real storefront UI (HTG on size S, USD on size M)
+  // 1. the GUEST reserves through the real storefront UI (size S ×2 and size M ×1, both in HTG)
   const phone = uniqPhone();
   state.mainPhone = phone;
   const g = await newPage(browser);
@@ -457,7 +471,6 @@ await run("reservations", async () => {
   const q = gp.getByRole("group", { name: /Quantité/ }).locator("input").first(); await q.fill("2"); await q.blur();
   await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
   await gp.goto(`${env.WEB}/fr/products/${state.slug}`); await settle(gp, 1200);
-  await gp.getByRole("button", { name: /USD/ }).first().click();
   await gp.getByRole("radio", { name: /Taille E2E M/ }).click();
   await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
   await gp.goto(`${env.WEB}/fr/reserve`); await settle(gp, 1000);
@@ -465,19 +478,19 @@ await run("reservations", async () => {
   await gp.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await gp.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await gp.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await gp.getByRole("button", { name: "Envoyer la commande" }).click();
+  await gp.getByRole("button", { name: "Passer la commande" }).click();
   await gp.waitForURL(/confirmation\/ANA-/, { timeout: 15000 });
   await settle(gp, 800);
   const ref = ((await bodyText(gp)).match(/ANA-[A-Z0-9]{6,12}/) ?? [])[0];
   state.mainRef = ref;
-  check("a guest reserved HTG and USD lines of the new product through the storefront", !!ref, ref);
+  check("a guest reserved two variants of the new product, in one currency, through the storefront", !!ref, ref);
 
   // 2. staff finds it (server-side search by phone), filters, opens it
   const { page, ctx } = await staffSession();
   await page.goto(`${env.WEB}/fr/admin/reservations?q=${phone}`);
   await settle(page, 1000);
   check("staff finds the reservation by the guest's phone (server-side search)", (await bodyText(page)).includes(ref));
-  await page.goto(`${env.WEB}/fr/admin/reservations?status=PENDING_REVIEW&currency=USD&q=${ref}`);
+  await page.goto(`${env.WEB}/fr/admin/reservations?status=PENDING_REVIEW&currency=HTG&q=${ref}`);
   await settle(page, 1000);
   check("status + currency filters are applied by the API", (await bodyText(page)).includes(ref));
   await shot(page, "admin-07-reservation-list-1280");
@@ -487,8 +500,8 @@ await run("reservations", async () => {
   let id = (await admin("GET", `/admin/reservations?q=${ref}`)).body.items[0].id;
   let d = await resDetail(id);
   const t1 = await bodyText(page);
-  check("detail shows the snapshot lines, per-currency totals and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 2 && t1.includes(env.TERMS) && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
-  check("the price the server applied for the USD variant is shown (variant's own price, not recomputed in the browser)", d.lines.some((l) => l.currency === "USD") && t1.includes(money(Number(d.lines.find((l) => l.currency === "USD").unitPrice), "USD")));
+  check("detail shows the snapshot lines, the order's one-currency total and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 1 && d.balances[0].currency === "HTG" && t1.includes(env.TERMS) && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
+  check("the price the server applied to each line is shown (not recomputed in the browser)", d.lines.length === 2 && d.lines.every((l) => l.currency === "HTG" && t1.includes(money(Number(l.unitPrice), "HTG"))));
   await shot(page, "admin-08-reservation-detail-1280");
 
   // 3. notes: internal vs customer-visible
@@ -525,13 +538,13 @@ await run("reservations", async () => {
   await web.ctx.close();
 
   // 6. partial HTG payment
-  const htg = d.balances.find((b) => b.currency === "HTG"), usd = d.balances.find((b) => b.currency === "USD");
+  const htg = d.balances.find((b) => b.currency === "HTG");
   await page.reload(); await settle(page, 1200);
   await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
   await dialog(page).getByLabel("Montant reçu (HTG)").fill("1000.00");
   await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
   d = await resDetail(id);
-  check("a partial HTG payment makes the reservation PARTIAL; USD is untouched (a payment settles only its own currency)", d.paymentStatus === "PARTIAL" && d.balances.find((b) => b.currency === "HTG").paid === "1000.00" && d.balances.find((b) => b.currency === "USD").paid === "0.00");
+  check("a partial HTG payment makes the reservation PARTIAL with the rest still due", d.paymentStatus === "PARTIAL" && d.balances[0].paid === "1000.00" && Number(d.balances[0].due) === Number(htg.total) - 1000);
   check("collection is not offered, and the API refuses it (409 payment_required)", (await page.getByRole("button", { name: "Terminer le retrait" }).count()) === 0 && (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 409);
 
   // 7. lost answer on the remaining HTG payment: retried with the same key, applied once
@@ -552,16 +565,8 @@ await run("reservations", async () => {
   d = await resDetail(id);
   const htgPays = (await admin("GET", `/admin/reservations/${id}/payments`)).body.payments.filter((p) => p.currency === "HTG" && !p.reversed);
   check("the retry reused the SAME key and the payment exists exactly ONCE", keys.length === 2 && keys[0] === keys[1] && htgPays.length === 2 && d.balances.find((b) => b.currency === "HTG").due === "0.00", `${keys.length} ${htgPays.length}`);
-  check("HTG is settled but the reservation is still PARTIAL (USD due)", d.paymentStatus === "PARTIAL");
-
-  // 8. USD payment -> PAID -> collect
-  await page.reload(); await settle(page, 1200);
-  await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
-  await dialog(page).getByLabel("Devise du paiement").selectOption("USD");
-  await dialog(page).getByLabel("Montant reçu (USD)").fill(usd.total);
-  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
-  d = await resDetail(id);
-  check("every currency settled -> PAID", d.paymentStatus === "PAID" && d.balances.every((b) => b.due === "0.00"));
+  // 8. settled -> PAID -> collect
+  check("the order's currency is settled -> PAID", d.paymentStatus === "PAID" && d.balances.every((b) => b.due === "0.00"));
   await page.reload(); await settle(page, 1200);
   await shot(page, "admin-09-payments-panel-1280");
   await page.getByRole("button", { name: "Terminer le retrait" }).first().click();
@@ -581,13 +586,13 @@ await run("reservations", async () => {
   // 10. reports reflect the operation, per currency
   const ovAfter = (await admin("GET", "/admin/reports/overview")).body;
   const delta = (cur, a, b) => (Number(b[cur] ?? 0) - Number(a[cur] ?? 0)).toFixed(2);
-  check("reports: collected value rose by exactly this reservation's totals, HTG and USD separately", delta("HTG", ovBefore.collected, ovAfter.collected) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.collected, ovAfter.collected) === Number(usd.total).toFixed(2), JSON.stringify([ovBefore.collected, ovAfter.collected]));
-  check("reports: net payments rose by exactly the money recorded, per currency", delta("HTG", ovBefore.paymentsNet, ovAfter.paymentsNet) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.paymentsNet, ovAfter.paymentsNet) === Number(usd.total).toFixed(2));
+  check("reports: collected value rose by exactly this reservation's HTG total, and USD not at all (currencies kept apart)", delta("HTG", ovBefore.collected, ovAfter.collected) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.collected, ovAfter.collected) === "0.00", JSON.stringify([ovBefore.collected, ovAfter.collected]));
+  check("reports: net payments rose by exactly the money recorded, per currency", delta("HTG", ovBefore.paymentsNet, ovAfter.paymentsNet) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.paymentsNet, ovAfter.paymentsNet) === "0.00");
   await page.goto(`${env.WEB}/fr/admin`); await settle(page, 1200);
   check("the dashboard shows the new figures (no stale cache)", (await bodyText(page)).includes(money(Number(ovAfter.paymentsNet.HTG), "HTG")));
-  await page.goto(`${env.WEB}/fr/admin/payments?currency=USD`); await settle(page, 1000);
+  await page.goto(`${env.WEB}/fr/admin/payments?currency=HTG`); await settle(page, 1000);
   const pt = await bodyText(page);
-  check("the payments page lists payments with the currency filter applied by the API", pt.includes(ref) && !/ HTG/.test(pt.slice(pt.indexOf("Reçu le"))), "");
+  check("the payments page lists payments with the currency filter applied by the API", pt.includes(ref) && !/ USD/.test(pt.slice(pt.indexOf("Reçu le"))), "");
   const rec = (await admin("GET", `/admin/reservations/${id}/reconciliation`)).body;
   check("the ledger reconciles with the cached paid amounts", rec.consistent === true);
 

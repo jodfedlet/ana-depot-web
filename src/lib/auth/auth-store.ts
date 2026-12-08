@@ -32,6 +32,9 @@ export function createAuthStore(getClient: () => SupabaseClient | null) {
   let signingOut = false;
   const listeners = new Set<() => void>();
   const set = (next: AuthState) => {
+    // A sign-out this tab asked for is over once someone is signed in again (the SPA keeps this module across sign-out/sign-in without a reload):
+    // from then on a lost session is an expiry again, not "the person pressed sign out".
+    if (next.status === "signed_in") signingOut = false;
     state = next;
     listeners.forEach((l) => l());
   };

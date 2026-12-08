@@ -44,7 +44,11 @@ await run("browse", async () => {
   const newest = (await publicApi("/products?sort=newest&size=8")).items[0];
   const newestPrice = newest.prices[0];
   check("home: latest products come from the API, with price and currency", t.includes(newest.name.fr) && t.includes(money(Number(newestPrice.salePrice ?? newestPrice.retailPrice), newestPrice.currency)) && /Derniers produits/.test(t), newest.name.fr);
-  check("home: general-merchandise positioning is kept (no furniture-only copy)", t.includes("Tout ce qu'il vous faut"));
+  // Changed expectation (F4): the literal hero line "Tout ce qu'il vous faut" was replaced on purpose by the storefront redesign (a0b6106, then the order
+  // vocabulary 3375fa0). The requirement it stood for is unchanged and is now asserted directly: the hero stays category-neutral (it names no category and no specialist trade).
+  const hero = await page.locator('section[aria-labelledby="hero-title"]').innerText();
+  const categoryNames = (await publicApi("/categories")).map((c) => c.name.fr);
+  check("home: general-merchandise positioning is kept (no furniture-only copy)", /Commandez en ligne\. Retirez au magasin\./.test(hero) && !/meuble|mobilier|quincaillerie|ameublement|furniture|hardware/i.test(hero) && !categoryNames.some((n) => hero.includes(n)), hero.slice(0, 120));
   check("home: pickup address in the footer is the one from the API", t.includes("Magasin de vérification (données de test)"));
   check("home: no 'demo/sample store' wording on the live storefront", !/fictifs|exemple|démo/i.test(t.replace(/Magasin de vérification \(données de test\)/g, "")));
   check("public reads send no Authorization header", apiCalls.every((r) => !r.headers().authorization));
@@ -59,8 +63,9 @@ await run("browse", async () => {
   }
   await page.goto(`${env.WEB}/fr/products/${withImage?.slug}`);
   await settle(page);
-  const imgs = await page.evaluate(() => [...document.images].filter((i) => i.src.includes(":9000")).map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src })));
-  check("product images load from the configured public asset URL (MinIO standing in for R2)", withImage !== null && imgs.length >= 1 && imgs.every((i) => i.ok), `${imgs.length} images`);
+  // Changed expectation (F4): the asset host was hard-coded as ":9000" (an older stack's MinIO port); it is now the configured public asset base (E2E_ASSET_BASE_URL).
+  const imgs = await page.evaluate((base) => [...document.images].filter((i) => !!base && i.src.startsWith(`${base}/`)).map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src })), env.ASSET_BASE);
+  check("product images load from the configured public asset URL (MinIO standing in for R2)", !!env.ASSET_BASE && withImage !== null && imgs.length >= 1 && imgs.every((i) => i.ok), env.ASSET_BASE ? `${imgs.length} images` : "E2E_ASSET_BASE_URL is not set");
   await page.goto(`${env.WEB}/fr/products`);
   await settle(page);
   await page.getByRole("link", { name: "Tous les produits" }).first().click();
@@ -144,23 +149,40 @@ await run("pdp", async () => {
   await page.goto(`${env.WEB}/fr/products/${slugs.tee}`);
   await settle(page);
   let t = await bodyText(page);
-  check("PDP: ONE product with an HTG and a USD price button, each with its own price", t.includes(money(1500, "HTG")) && t.includes(money(10.5, "USD")));
+  // Changed expectation (F4): since 327b2d5 (2026-11-29) the visitor picks the display currency in the header (HTG | USD) instead of a price button per currency
+  // on the PDP. The requirement is unchanged and still asserted: ONE product (same URL) with its OWN price in each currency, nothing converted.
+  const currencySwitch = (code) => page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: code, exact: true });
+  await currencySwitch("HTG").click();
+  await sleep(200);
+  t = await bodyText(page);
+  const htgShown = t.includes(money(1500, "HTG"));
+  await currencySwitch("USD").click();
+  await sleep(200);
+  const usdText = await bodyText(page);
+  await currencySwitch("HTG").click();
+  await sleep(200);
+  check("PDP: ONE product with its own HTG price and its own USD price (header currency switch), same URL", htgShown && usdText.includes(money(10.5, "USD")) && !usdText.includes(money(1500, "HTG")) && page.url().endsWith(`/fr/products/${slugs.tee}`));
   check("PDP: sizes come from the category", (await page.getByRole("radio").count()) === 3);
   await page.getByRole("radio", { name: /Taille L/ }).click();
   await sleep(200);
   check("PDP: the out-of-stock size cannot be added to the cart", (await page.getByRole("button", { name: /Rupture|Épuisé|indisponible/i }).first().isDisabled()) && /Épuisé/.test(await bodyText(page)));
   await page.getByRole("radio", { name: /Taille S/ }).click();
-  const sAvail = (await productBySlug(slugs.tee)).variants.find((v) => v.sku === "TEE-001-S").availableQuantity;
-  check("PDP: availability shows the API's availableQuantity for the selected variant", new RegExp(`${sAvail} pièces disponibles`).test(t), String(sAvail));
-  await page.getByRole("button", { name: /10,50 USD/ }).click();
+  // Changed expectation (F4): the public API no longer exposes an exact quantity (API be01961, 2026-11-29); the PDP shows the API's availability WORD for the
+  // selected variant and must not show a number of units.
+  await sleep(200);
+  t = await bodyText(page);
+  const sAvail = (await productBySlug(slugs.tee)).variants.find((v) => v.sku === "TEE-001-S");
+  check("PDP: availability shows the API's availability for the selected variant, without an exact quantity", sAvail.availability === "IN_STOCK" && sAvail.availableQuantity === undefined && /Disponible/.test(t) && !/\d+ pièces? disponibles?/.test(t), sAvail.availability);
+  await currencySwitch("USD").click(); // F4: the header switch (see above), was a "10,50 USD" price button
   await sleep(200);
   t = await bodyText(page);
   check("PDP: choosing USD shows the USD price and USD wholesale tier, no HTG", t.includes(money(10.5, "USD")) && t.includes(money(9, "USD")) && !/1 300,00 HTG/.test(t));
   await page.getByRole("radio", { name: /Taille M/ }).click();
   await sleep(200);
   t = await bodyText(page);
-  check("PDP: low-stock variant shows its own availability", /Stock limité/.test(t) && /2 pièces disponibles/.test(t));
+  check("PDP: low-stock variant shows its own availability (no exact quantity, F4)", /Peu de stock/.test(t) && !/\d+ pièces? disponibles?/.test(t));
   await shot(page, "04-pdp-1280");
+  await currencySwitch("HTG").click(); // later sections expect the default display currency
   await page.goto(`${env.WEB}/fr/products/does-not-exist`);
   await settle(page);
   check("PDP: unknown product is a clean not-found", /introuvable|n'existe/i.test(await bodyText(page)));
@@ -182,7 +204,10 @@ await run("cart", async () => {
   let t = await bodyText(page);
   check("cart: lines keep product identity, variant and unit", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && /Taille : S/.test(t) && t.includes("Marteau de menuisier"));
   check("cart: separate subtotals per currency (HTG 2 800 / USD 36)", t.includes(money(2800, "HTG")) && t.includes(money(36, "USD")));
-  check("cart: no combined total across currencies", !t.includes("2 836") && !t.includes("2 800,00 USD") && /deux devises/.test(t));
+  // Changed expectation (F4): since be01961/327b2d5 (2026-11-29, docs/product-rules.md) ONE order uses ONE currency; the API refuses a mixed one (422 mixed_currency,
+  // GuestReservationApiIntegrationTest). A mixed cart is still allowed and still never combined: it now asks the customer to choose before ordering.
+  check("cart: no combined total across currencies", !t.includes("2 836") && !t.includes("2 800,00 USD") && /Choisissez une seule devise/.test(t) && /Une commande utilise une seule devise/.test(t));
+  check("cart: a mixed HTG/USD cart cannot be ordered until one currency is chosen (nothing converted)", (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0);
   const cq = page.getByRole("group", { name: /Quantité de Casserole/ }).locator("input");
   await cq.fill("6");
   await cq.blur();
@@ -223,7 +248,7 @@ async function fillContact(page, c) {
   await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
   await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await page.getByRole("button", { name: /Envoyer la commande|Réessayer l'envoi/ }).waitFor();
+  await page.getByRole("button", { name: /Passer la commande|Réessayer l'envoi/ }).waitFor();
 }
 const acceptTerms = (page) => page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
 
@@ -231,39 +256,45 @@ const acceptTerms = (page) => page.getByRole("checkbox", { name: /J'ai lu et je 
 await run("revalidation", async () => {
   section("6. Cart revalidation against the server (price change, stock, unpublished)");
   const { page } = await newPage(browser);
+  // Changed (F4): an HTG-only cart (casserole + tapis). The hammer is sold in USD only, and a mixed cart is blocked for its currency (see 5), which would hide
+  // the price/stock blocking this section is about.
   await addFromPage(page, slugs.pot, { qty: 1 });
-  await addFromPage(page, slugs.hammer, { qty: 1 });
+  await addFromPage(page, slugs.rug, { currency: "HTG", qty: 1 });
   await setHtgRetail(P.pot.id, "3100.00");
   try {
     await page.goto(`${env.WEB}/fr/cart`);
     await settle(page);
     let t = await bodyText(page);
     check("a price that changed on the server is reported with before → after", /Des prix ont changé/.test(t) && /2 800,00 HTG → 3 100,00 HTG/.test(t));
-    const reserve = page.getByRole("link", { name: "Commander ces produits" });
-    check("reservation is blocked until the cart is updated", (await reserve.getAttribute("aria-disabled")) === "true");
+    // Changed (F4): since 327b2d5 (2026-11-29) a blocked reserve control is a natively DISABLED button, not an aria-disabled link: same requirement, stricter (no href to /reserve).
+    const reserve = page.getByRole("button", { name: "Commander ces produits" });
+    check("reservation is blocked until the cart is updated", (await reserve.isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0);
     await page.getByRole("button", { name: "Mettre à jour les prix" }).click();
     await sleep(800);
     t = await bodyText(page);
     check("explicit update applies the new price (no silent change before)", /3 100,00 HTG/.test(t) && !/Des prix ont changé/.test(t));
   } finally { await setHtgRetail(P.pot.id, "2800.00"); }
-  await adjust(P.hammer.id, "REDUCE", 5);
+  const rugAvailable = (await inventoryOf(P.rug.id)).available;
+  await adjust(P.rug.id, "REDUCE", rugAvailable);
   try {
     await page.goto(`${env.WEB}/fr/cart`);
     await settle(page);
     const t = await bodyText(page);
-    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("link", { name: "Commander ces produits" }).getAttribute("aria-disabled")) === "true");
+    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0); // F4: disabled button, see above
     await shot(page, "06-cart-issues-1280");
-  } finally { await adjust(P.hammer.id, "ADD", 5); }
+  } finally { await adjust(P.rug.id, "ADD", rugAvailable); }
   await page.goto(`${env.WEB}/fr/cart`);
   await settle(page);
-  await page.getByRole("button", { name: /Retirer Marteau/ }).or(page.getByRole("button", { name: /^Retirer$/ }).nth(1)).first().click().catch(() => {});
+  await page.getByRole("button", { name: /Retirer Tapis/ }).or(page.getByRole("button", { name: /^Retirer$/ }).nth(1)).first().click().catch(() => {});
 });
 
-// ================= 7. guest reservation (HTG + USD) =================
+// ================= 7. guest reservation (one currency: HTG) =================
 const guest = { first: "Marie", last: "Vérification", phone: uniqPhone(), email: "marie.guest@example.test" };
 let guestRef = null;
 await run("guest", async () => {
-  section("7. Guest reservation: HTG + USD, real reference, duplicate protection");
+  // Changed expectation (F4): was ONE reservation in HTG AND USD. Since be01961/327b2d5 (2026-11-29) one order uses one currency (the API refuses mixed_currency);
+  // the same journey now orders the same two products, T-shirt S in HTG (2 × 1 500), and keeps every assertion on ids, stock, terms and server totals.
+  section("7. Guest reservation: one currency (HTG), real reference, duplicate protection");
   const policies = await publicApi("/store/policies");
   const termsVersion = policies.termsVersion;
   if (!policies.termsRequired || !termsVersion) throw new Error("the test API must publish a terms version in /store/policies");
@@ -272,7 +303,7 @@ await run("guest", async () => {
   const teeS = P.tee.variants.find((v) => v.sku === "TEE-001-S");
   const teeBefore = (await inventoryOf(P.tee.id, teeS.id)).reserved;
   await addFromPage(page, slugs.pot, { qty: 1 });
-  await addFromPage(page, slugs.tee, { currency: "USD", variant: "S", qty: 2 });
+  await addFromPage(page, slugs.tee, { currency: "HTG", variant: "S", qty: 2 });
   const posts = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push({ body: r.postData() ?? "", headers: r.headers() }); });
   await page.goto(`${env.WEB}/fr/reserve`);
@@ -282,12 +313,12 @@ await run("guest", async () => {
   let t = await bodyText(page);
   check("review shows the live pickup address from the API", t.includes("Magasin de vérification (données de test)") && t.includes("1, rue de l'Essai"));
   check("review shows the API-published terms version label (and no invented legal text)", t.includes(`version ${termsVersion}`));
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await sleep(300);
   check("submitting without acknowledging the terms is refused, nothing sent", /Cochez la case/.test(await bodyText(page)) && posts.length === 0);
   await shot(page, "07-reserve-review-1280");
   await acceptTerms(page);
-  const submit = page.getByRole("button", { name: "Envoyer la commande" });
+  const submit = page.getByRole("button", { name: "Passer la commande" });
   await submit.dblclick();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 15000 });
   await settle(page);
@@ -297,14 +328,14 @@ await run("guest", async () => {
   check("double-click sent exactly ONE request (with one Idempotency-Key)", posts.length === 1 && !!posts[0].headers["idempotency-key"], String(posts.length));
   check("the request carried no prices or totals", !/price|total|amount|unitPrice/i.test(posts[0].body), posts[0].body.slice(0, 160));
   check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Commande reçue/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Confirmée/.test(t));
-  check("confirmation shows the SERVER's totals per currency, never combined", t.includes(money(2800, "HTG")) && t.includes(money(21, "USD")) && !t.includes("2 821"));
+  check("confirmation shows the SERVER's total in the order's one currency (HTG 5 800 = 2 800 + 2 × 1 500)", t.includes(money(5800, "HTG")) && !t.includes(money(21, "USD")) && !t.includes(money(5800, "USD")));
   await shot(page, "08-confirmation-1280");
   const cartAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"));
   check("the cart is cleared only after the server confirmed", cartAfter.length === 0);
 
   const d = await detailByRef(guestRef);
-  check("backend: reservation pending, unpaid, French, with both currencies", d.status === "PENDING_REVIEW" && d.paymentStatus === "UNPAID" && d.locale === "fr" && d.balances.map((b) => b.currency).sort().join() === "HTG,USD");
-  check("backend: totals priced by the server (HTG 2800.00, USD 21.00 = 2 × 10.50 sale)", d.balances.find((b) => b.currency === "HTG").total === "2800.00" && d.balances.find((b) => b.currency === "USD").total === "21.00");
+  check("backend: reservation pending, unpaid, French, in one currency (HTG)", d.status === "PENDING_REVIEW" && d.paymentStatus === "UNPAID" && d.locale === "fr" && d.balances.map((b) => b.currency).join() === "HTG");
+  check("backend: total priced by the server (HTG 5800.00 = 2800.00 + 2 × 1500.00)", d.balances.find((b) => b.currency === "HTG").total === "5800.00", JSON.stringify(d.balances));
   check("backend: terms acknowledgement stored with the API-published version and a timestamp", d.terms?.version === termsVersion && !!d.terms?.acceptedAt, JSON.stringify(d.terms));
   check("backend: stock is held (reserved) for both items, shared across currencies", (await inventoryOf(P.pot.id)).reserved === potBefore + 1 && (await inventoryOf(P.tee.id, teeS.id)).reserved === teeBefore + 2);
   const all = (await admin("GET", `/admin/reservations?q=${guest.phone}`)).body.items;
@@ -336,10 +367,12 @@ await run("tracking", async () => {
   await settle(page);
   const t = await bodyText(page);
   check("digits-only phone matching + case/space-insensitive reference opens the reservation", t.includes(guestRef) && /En attente de validation/.test(t));
-  check("tracking shows products, quantities and per-currency amounts", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && t.includes(money(2800, "HTG")) && t.includes(money(21, "USD")));
+  check("tracking shows products, quantities and amounts in the order's currency", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && t.includes(money(2800, "HTG")) && t.includes(money(5800, "HTG")));
   check("tracking shows balances per currency (nothing paid yet)", /Reste à payer/.test(t) && t.includes(money(0, "HTG")) && /Non payée/.test(t));
   check("tracking shows the pickup promised at submission", t.includes("1, rue de l'Essai") && /Horaires/.test(t));
-  check("no cancel button (no customer cancellation policy)", !/Annuler la commande/.test(t));
+  // Changed expectation (F4): the old check ("no customer cancellation policy") looked for a label that is not the button's, so it passed vacuously. Customer
+  // cancellation of a pending/confirmed order is decided and implemented (CLAUDE.md, customer-cancellation suite): a pending order offers it.
+  check("a pending order offers the customer's own cancellation", (await page.getByRole("button", { name: "Annuler ma commande" }).count()) === 1);
   check("history lists only the real events", /Reçue|Envoyée|Commande envoyée|soumise/i.test(t) || (await page.locator("ol[aria-label='Historique'] li").count()) === 1);
   await shot(page, "09-tracking-1280");
   const other = await newPage(browser);
@@ -386,11 +419,12 @@ await run("lifecycle", async () => {
   t = await open();
   check("customer sees 'Prête à retirer' with the pickup instructions of the snapshot", /Prête à retirer/.test(t) && /Vos produits sont prêts/.test(t));
   const pay = (amount, currency) => admin("POST", `/admin/reservations/${id}/payments`, { amount, currency, method: "CASH_AT_PICKUP" }, key());
-  check("staff records the HTG payment only", (await pay("2800.00", "HTG")).status === 201);
+  // Changed (F4): the order has one currency now, so "a balance still due" is a partial CASH payment (allowed: docs/decisions.md) instead of an unpaid second currency.
+  check("staff records a partial cash payment (2 800 of 5 800 HTG)", (await pay("2800.00", "HTG")).status === 201);
   t = await open();
-  check("tracking: partially paid; HTG settled, USD still due, per currency", /Partiellement payée/.test(t) && /Reste à payer/.test(t) && t.includes(money(21, "USD")));
-  check("collection is refused while USD is unpaid (server rule)", (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 409);
-  check("staff records the USD payment", (await pay("21.00", "USD")).status === 201);
+  check("tracking: partially paid, 3 000 HTG still due", /Partiellement payée/.test(t) && /Reste à payer/.test(t) && t.includes(money(3000, "HTG")));
+  check("collection is refused while a balance is due (server rule)", (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 409);
+  check("staff records the remaining 3 000 HTG", (await pay("3000.00", "HTG")).status === 201);
   check("staff collects", (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 200);
   t = await open();
   check("tracking: collected and fully paid", /Retirée/.test(t) && /Payée/.test(t));
@@ -400,7 +434,7 @@ await run("lifecycle", async () => {
   check("collecting twice does not deduct again", (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 409 && (await inventoryOf(P.pot.id)).onHand === after.pot.onHand);
   const rec = (await admin("GET", `/admin/reservations/${id}/reconciliation`)).body;
   const ledger = (await admin("GET", `/admin/reservations/${id}/ledger`)).body;
-  check("ledger is consistent: one received entry per currency", rec.consistent === true && ledger.filter((e) => e.type === "PAYMENT_RECEIVED").length === 2);
+  check("ledger is consistent: one received entry per payment", rec.consistent === true && ledger.filter((e) => e.type === "PAYMENT_RECEIVED").length === 2);
 });
 
 // ================= 10. uncertain outcome: server processed, the answer was lost =================
@@ -421,7 +455,7 @@ await run("uncertain", async () => {
     if (!dropped) { dropped = true; await route.fetch(); return route.abort("failed"); } // the server DID process it; the browser never hears back
     return route.continue();
   });
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.getByText(/Nous ne savons pas si votre commande a été enregistrée/).waitFor({ timeout: 10000 });
   check("the outcome is reported as UNCERTAIN, not as failure or success", true);
   const serverSide = (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items;
@@ -442,20 +476,20 @@ await run("insufficient", async () => {
   section("11. Insufficient stock at submission (server decides; nothing reserved; cart kept)");
   const { page } = await newPage(browser);
   const c = { first: "Paul", last: "Stock", phone: uniqPhone() };
-  await addFromPage(page, slugs.hammer, { qty: 3 });
+  await addFromPage(page, slugs.hammer, { currency: "USD", qty: 3 }); // F4: the hammer is sold in USD only; the display currency is chosen in the header
   await page.goto(`${env.WEB}/fr/reserve`);
   await settle(page);
   await fillContact(page, c);
   await acceptTerms(page);
   await adjust(P.hammer.id, "REDUCE", 4); // someone else took the units after the cart check
   try {
-    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await page.getByRole("button", { name: "Passer la commande" }).click();
     await page.getByText(/Commande non envoyée/).waitFor({ timeout: 10000 });
     const t = await bodyText(page);
     check("the server's 409 is shown as a translated message, no raw detail", /Le stock ne suffit plus/.test(t) && !/Only \d+ available|insufficient_stock|409/.test(t));
     check("nothing was reserved", (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items.length === 0);
     check("the cart is kept so the customer can fix it", (await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"))).length === 1);
-    check("the cart check now flags the line and blocks sending", /Retour au panier/.test(t) || (await page.getByRole("button", { name: "Envoyer la commande" }).isDisabled()));
+    check("the cart check now flags the line and blocks sending", /Retour au panier/.test(t) || (await page.getByRole("button", { name: "Passer la commande" }).isDisabled()));
     await shot(page, "12-insufficient-1280");
   } finally { await adjust(P.hammer.id, "ADD", 4); }
 });
@@ -531,7 +565,7 @@ await run("accounts", async () => {
   await settle(g.page);
   await fillContact(g.page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(g.page);
-  await g.page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await g.page.getByRole("button", { name: "Passer la commande" }).click();
   await g.page.waitForURL(/confirmation\/ANA-/);
   await settle(g.page);
   const guestBefore = ((await bodyText(g.page)).match(ref) ?? [])[0];
@@ -584,7 +618,7 @@ await run("accounts", async () => {
   check("signed in: the e-mail is prefilled from the session", (await page.getByLabel("E-mail").inputValue()) === customerEmail);
   await fillContact(page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(page);
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.waitForURL(/confirmation\/ANA-/);
   await settle(page);
   customerRef = ((await bodyText(page)).match(ref) ?? [])[0];
@@ -648,7 +682,7 @@ await run("accounts", async () => {
   const posts = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push(r.url()); });
   await ctx.clearCookies(); // the session disappears (expired / revoked) while the page is open
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await sleep(1200);
   t = await bodyText(page);
   check("expired session: the customer is told so, NOT silently submitted as a guest", /Votre session a expiré/.test(t) && posts.length === 0);
@@ -771,13 +805,16 @@ await run("creole", async () => {
 // ================= 17. the real rate limiter =================
 await run("rate-limit", async () => {
   section("17. The REAL rate limiter (tracking lookup is limited per client address)");
+  // Changed expectation (F4): the loop stopped after 70 calls, but the local stack configures 200 lookups per 10 min (e2e/stack/up.sh, so the other suites can
+  // track orders). The bound now comes from that configuration (E2E_LOOKUP_LIMIT; the API default is 20), and the 429 must arrive WITHIN it.
+  const lookupLimit = Number(process.env.E2E_LOOKUP_LIMIT || 20);
   const statuses = [];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i <= lookupLimit; i++) {
     const r = await fetch(`${env.API}/api/v1/reservations/lookup`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reference: `ANA-RL${String(i).padStart(4, "0")}`, phone: "37000000" }) });
     statuses.push(r.status);
     if (r.status === 429) break;
   }
-  check("the API answers 429 after the configured number of lookups", statuses.at(-1) === 429, `${statuses.length} calls`);
+  check("the API answers 429 after the configured number of lookups", statuses.at(-1) === 429 && statuses.length <= lookupLimit + 1, `${statuses.length} calls, limit ${lookupLimit}`);
   const { page } = await newPage(browser);
   await page.goto(`${env.WEB}/fr/reservations`);
   await settle(page);

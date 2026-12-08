@@ -1,5 +1,5 @@
 /**
- * REAL-INFRASTRUCTURE browser suite (not mocks): drives the built web app (`next start`) against
+ * REAL-INFRASTRUCTURE browser suite (not mocks): drives the built web app (`npm run serve:e2e`: the static build on the production static host) against
  *  - a LOCAL Supabase stack (real GoTrue + Mailpit mail catcher; see ../../../ana-depot-api/docs/local-supabase.md), and
  *  - the real Spring Boot API (real JWT validation through JWKS, real staff table).
  * It proves our screens work with real Supabase behavior. It is NOT a test of a hosted Supabase project.
@@ -34,9 +34,9 @@ const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}
 
 function chromiumPath() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = `${os.homedir()}/.cache/ms-playwright`;
+  const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
   const dir = fs.readdirSync(base).find((d) => d.startsWith("chromium-"));
-  return `${base}/${dir}/chrome-linux64/chrome`;
+  return `${base}/${dir}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 }
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"] });
 const errors = [];
@@ -169,7 +169,7 @@ await run("refresh", async () => {
   await ctx.clearCookies();
   await ctx.addCookies([{ name: before.cs[0].name.replace(/\.\d+$/, ""), value: encodeURIComponent(enc), domain: "127.0.0.1", path: "/", sameSite: "Lax" }]);
   const r = await page.goto(`${WEB}/fr/account`); await page.waitForLoadState("networkidle");
-  check("REAL: an expired access token with a valid refresh token still opens /fr/account (proxy refreshes the session)", /\/fr\/account/.test(page.url()) && r.status() === 200, page.url());
+  check("REAL: an expired access token with a valid refresh token still opens /fr/account (the browser client refreshes the session)", /\/fr\/account/.test(page.url()) && r.status() === 200, page.url());
   const after = await readSession();
   check("REAL: Supabase issued a NEW access and refresh token (cookie rotated)", after.session.access_token !== before.session.access_token && after.session.refresh_token !== before.session.refresh_token);
   check("REAL: the new session is no longer expired", after.session.expires_at > Math.floor(Date.now() / 1000) + 60, String(after.session.expires_at - Math.floor(Date.now() / 1000)));
