@@ -24,8 +24,8 @@ const MAP = [
   ["password-based-auth-nextjs", BLOCK + "components/update-password-form.tsx", "src/components/auth-block/update-password-form.tsx"],
   ["password-based-auth-nextjs", BLOCK + "components/logout-button.tsx", "src/components/auth-block/logout-button.tsx"],
   ["password-based-auth-nextjs", BLOCK + "app/auth/sign-up-success/page.tsx", "src/components/auth-block/sign-up-success.tsx"],
-  ["password-based-auth-nextjs", BLOCK + "app/auth/error/page.tsx", "src/app/[locale]/(store)/auth/error/page.tsx"],
-  ["password-based-auth-nextjs", BLOCK + "app/auth/confirm/route.ts", "src/app/[locale]/auth/callback/route.ts"],
+  ["password-based-auth-nextjs", BLOCK + "app/auth/error/page.tsx", "src/app/pages/auth/error.tsx"],
+  ["password-based-auth-nextjs", BLOCK + "app/auth/confirm/route.ts", "src/lib/auth/callback.ts"],
   ["social-auth-nextjs", SOCIAL + "components/login-form.tsx", "src/components/auth-block/oauth-provider-buttons.tsx"],
   ["safe-next-path", "registry/default/blocks/safe-next-path/lib/safe-next-path.ts", "src/lib/safe-next-path.ts"],
   ["shadcn:button", "registry/new-york-v4/ui/button.tsx", "src/components/auth-block/ui/button.tsx"],
@@ -73,7 +73,7 @@ function tokens(source, name) {
         if (ts.isJsxElement(p) || ts.isFunctionDeclaration(p)) break;
       }
       const attr = ts.isJsxAttribute(node.parent) ? node.parent.name.getText() : (ts.isJsxExpression(node.parent) && ts.isJsxAttribute(node.parent.parent) ? node.parent.parent.name.getText() : "");
-      const visible = TEXT_ATTRS.has(attr) || (inJsx(node) && !ts.isJsxAttribute(node.parent) && looksLikeText(node.text) && !/^[a-z0-9-:/\[\]_ .%()#]+$/.test(node.text));
+      const visible = TEXT_ATTRS.has(attr) || (inJsx(node) && !ts.isJsxAttribute(node.parent) && looksLikeText(node.text) && !/^[a-z0-9-:/[\]_ .%()#]+$/.test(node.text));
       out.push(visible && looksLikeText(node.text) ? "<TEXT>" : JSON.stringify(node.text));
       return;
     }

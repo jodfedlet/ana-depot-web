@@ -1,4 +1,3 @@
-"use client";
 
 import { ArrowRight, Clock, MapPin, PackageSearch, Phone, Store } from "lucide-react";
 import Image from "@/components/ui/smart-image";
@@ -140,7 +139,7 @@ export function PickupSection() {
                     <ul className="mt-1 space-y-0.5">
                       {hours.map((d) => <li key={d.day}>{t(`pickup.days.${d.day}`)} · {d.from}–{d.to}</li>)}
                     </ul>
-                    {view?.status !== "disabled" && view?.openingHoursAreDefault && <p className="text-caption mt-2 text-brand-200">{t("home.pickup.hoursDefault")}</p>}
+                    {view?.openingHoursAreDefault && <p className="text-caption mt-2 text-brand-200">{t("home.pickup.hoursDefault")}</p>}
                   </div>
                 </div>
               )}

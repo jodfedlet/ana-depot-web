@@ -1,4 +1,3 @@
-"use client";
 
 import Image from "@/components/ui/smart-image";
 import { MoneyText } from "@/components/ui/price";

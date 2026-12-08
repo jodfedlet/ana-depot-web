@@ -1,9 +1,10 @@
+import { appEnv } from "@/core/config/env";
 import { installBusyTracking } from "./busy";
 import { setPwaState } from "./store";
 import { createUpdateCoordinator, type UpdateCoordinator } from "./update";
 
 /**
- * Service worker lifecycle for the page (production builds only: a worker would fight hot reload in `next dev`).
+ * Service worker lifecycle for the page (production builds only: a worker would fight hot reload in the Vite dev server).
  * The worker itself is `src/pwa/sw.js` served at `/sw.js`; see docs/pwa.md.
  */
 const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && window.isSecureContext;
@@ -19,7 +20,7 @@ const lastReload = {
 };
 
 export async function registerServiceWorker(): Promise<void> {
-  if (started || !supported() || process.env.NODE_ENV !== "production") return;
+  if (started || !supported() || !import.meta.env.PROD) return;
   started = true;
   const wasControlled = !!navigator.serviceWorker.controller;
   const busy = installBusyTracking(window);
@@ -65,7 +66,12 @@ export async function registerServiceWorker(): Promise<void> {
   ready.active?.postMessage({ type: "PING" });
   if (!wasControlled) {
     // First visit: this page was loaded before the worker existed, so tell it what the page already loaded (it only keeps what its rules allow).
-    const urls = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.includes("/_next/static/"));
+    // Hashed assets, plus the catalog reads of this page (the worker re-reads those anonymously and keeps only its allow-listed public catalog paths).
+    const apiOrigin = (() => { try { return appEnv().apiBaseUrl ? new URL(appEnv().apiBaseUrl as string).origin : null; } catch { return null; } })();
+    const urls = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => {
+      const u = new URL(n);
+      return (u.origin === window.location.origin && u.pathname.startsWith("/assets/")) || (u.origin === apiOrigin && /^\/api\/v1\/(products|categories)(\/|$)/.test(u.pathname));
+    });
     ready.active?.postMessage({ type: "CACHE_LOADED", urls, page: window.location.href });
   }
 }

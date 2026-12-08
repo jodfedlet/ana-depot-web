@@ -1,4 +1,3 @@
-"use client";
 
 import { CalendarClock, Check, Copy, PackageOpen } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore } from "react";

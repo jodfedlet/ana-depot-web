@@ -1,7 +1,6 @@
-"use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
@@ -29,14 +28,14 @@ const displayName = (email: string) => {
 export function AdminGate({ locale, children }: { locale: Locale; children: ReactNode }) {
   const context = useAppContext();
   const state = adminGateState(context);
-  const router = useRouter();
+  const navigate = useNavigate();
   const t = useT();
 
   useEffect(() => {
     if (authStore.isSigningOut()) return;
-    if (state === "login") router.replace(`/${locale}/auth/login?next=%2Fadmin`);
-    if (state === "expired") router.replace(`/${locale}/auth/login?status=expired&next=%2Fadmin`);
-  }, [locale, router, state]);
+    if (state === "login") void navigate(`/${locale}/auth/login?next=%2Fadmin`, { replace: true });
+    if (state === "expired") void navigate(`/${locale}/auth/login?status=expired&next=%2Fadmin`, { replace: true });
+  }, [locale, navigate, state]);
 
   if (state === "loading" || state === "login" || state === "expired") {
     return <AdminLoading />;

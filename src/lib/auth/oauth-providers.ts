@@ -1,3 +1,4 @@
+import { appEnv } from "@/core/config/env";
 import type { Provider } from "@supabase/supabase-js";
 import { safeNextPath } from "@/lib/safe-next-path";
 
@@ -9,7 +10,7 @@ import { safeNextPath } from "@/lib/safe-next-path";
  * version with a new provider fails `tsc` until a label is added here) plus Supabase's `custom:<name>` identifiers for custom OIDC/OAuth providers. The SDK exports no runtime
  * list, hence this single table. Anything else is "unsupported": it is skipped, never rendered and never sent to Supabase.
  *
- * Which providers are shown (`resolveProviders`, lib/auth/auth-methods.ts): the owner's list `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` (build time; allow-list AND display order) combined with
+ * Which providers are shown (`resolveProviders`, lib/auth/auth-methods.ts): the owner's list `VITE_AUTH_OAUTH_PROVIDERS` (build time; allow-list AND display order) combined with
  * what the Supabase project itself reports as enabled (run time, `GET /auth/v1/settings`). Secrets (client id/secret) live only in the Supabase dashboard.
  */
 export type OAuthProviderId = Provider;
@@ -85,9 +86,9 @@ export function parseProviderList(raw: string | undefined | null): ParsedProvide
   return { ids, rejected };
 }
 
-/** The owner's list for THIS build (`NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS`, inlined at build time; the reference must stay literal for Next to inline it). */
+/** The owner's list for THIS build (`VITE_AUTH_OAUTH_PROVIDERS`, inlined at build time). */
 export function configuredOAuthProviders(): ParsedProviderList {
-  return parseProviderList(process.env.NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS);
+  return parseProviderList(appEnv().oauthProviders);
 }
 
 /**

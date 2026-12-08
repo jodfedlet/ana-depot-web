@@ -1,4 +1,3 @@
-"use client";
 
 import { User } from "lucide-react";
 import { UserAvatar } from "@/components/ui/user-avatar";

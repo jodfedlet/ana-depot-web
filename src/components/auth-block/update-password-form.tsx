@@ -1,4 +1,3 @@
-"use client";
 
 import { useState } from "react";
 import { useLocaleRouter } from "@/i18n/navigation";
@@ -35,7 +34,6 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       if (error) throw error;
       // The user already has an active session.
       router.push("/account");
-      router.refresh();
     } catch (error: unknown) {
       const code = (error as { code?: unknown })?.code === "not_configured" ? "not_configured" : mapAuthError(error);
       setError(t(`auth.errors.${code === "session_expired" ? "link_expired" : code}`));

@@ -80,10 +80,10 @@ describe("API client logging", () => {
     const urls: string[] = [];
     const f = async (u: URL | string) => { urls.push(String(u)); return json(200, {}); };
     vi.stubGlobal("window", {});
-    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("MODE", "development");
     await client(f as never).get("/api/v1/admin/reports/overview");
     await client(f as never).get("/api/v1/admin/reservations", { page: 0, size: 20 });
-    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MODE", "production");
     await client(f as never).get("/api/v1/admin/reservations", { page: 0, size: 20 });
     expect(urls).toEqual([
       "http://api/api/v1/admin/reports/overview?_op=admin.reports.overview",
@@ -91,6 +91,35 @@ describe("API client logging", () => {
       "http://api/api/v1/admin/reservations?page=0&size=20",
     ]);
   });
+
+  // Regression (acceptance review 2026-12-08, e2e:real): TanStack Query cancels a query when its page unmounts. When the headers had already arrived, the cut-off BODY read was
+  // reported as "api.response.unexpected_format" at error level, i.e. a contract problem that did not exist.
+  describe("a body read that does not complete is not a format error", () => {
+    const failingBody = (error: unknown) => new Response(new ReadableStream({ start(c) { c.error(error); } }), { status: 200, headers: { "content-type": "application/json" } });
+    it("caller cancelled while the body was arriving: silent, code timeout, never retried", async () => {
+      logs();
+      const ctl = new AbortController();
+      let calls = 0;
+      const e = await fail(client(async () => { calls++; ctl.abort(); return failingBody(new DOMException("aborted", "AbortError")); }).get("/api/v1/me/reservations", undefined, { signal: ctl.signal }));
+      expect(e.problem.code).toBe("timeout");
+      expect(calls).toBe(1);
+      expect(records.filter((r) => r.level === "error" || r.level === "warn")).toEqual([]);
+    });
+    it("connection dropped mid-body: a transient network error (warn), not unexpected_format", async () => {
+      logs();
+      const e = await fail(client(async () => failingBody(new TypeError("network error")), { retries: 0 }).get("/api/v1/me/reservations"));
+      expect(e.problem.code).toBe("network_error");
+      expect(events()).not.toContain("api.response.unexpected_format");
+      expect(records.find((r) => r.event === "api.request.network_error")?.level).toBe("warn");
+    });
+    it("a complete body that is not JSON is still reported as unexpected_format", async () => {
+      logs();
+      const e = await fail(client(async () => new Response("<html>", { status: 200 })).get("/x"));
+      expect(e.problem.code).toBe("invalid_response");
+      expect(records.find((r) => r.event === "api.response.unexpected_format")?.level).toBe("error");
+    });
+  });
+
 });
 
 describe("correlation id propagation", () => {

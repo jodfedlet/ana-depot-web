@@ -1,4 +1,3 @@
-"use client";
 
 import { Compass, PackageSearch, SearchX } from "lucide-react";
 import type { Crumb } from "@/components/ui/breadcrumbs";
@@ -8,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
+import { Seo } from "@/components/seo/seo";
 import { useT } from "@/i18n/provider";
 import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
 import { activeFilterCount, catalogHref } from "@/lib/catalog-query";
@@ -36,6 +36,7 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
   if (page.categoryMissing) {
     return (
       <div className="container-page py-16">
+        <Seo level={2} title={t("errorPage.notFoundTitle")} noindex />
         <h1 className="sr-only">{t("errorPage.notFoundTitle")}</h1>
         <EmptyState icon={<Compass aria-hidden />} title={t("errorPage.notFoundTitle")} description={t("errorPage.notFoundText")}>
           <ButtonLink href="/products">{t("errorPage.browse")}</ButtonLink>

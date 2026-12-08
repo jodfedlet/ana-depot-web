@@ -1,11 +1,11 @@
 /**
  * Silent-update browser suite (production build, REAL Chromium service worker). LOCAL verification only: not Safari, not a physical phone, not a real deployment.
  *
- * "A new deployment" is simulated by a tiny proxy in front of `next start` that serves /sw.js with another PWA version (the worker's version names its caches, and
+ * "A new deployment" is simulated by a tiny proxy in front of the static host that serves /sw.js with another PWA version (the worker's version names its caches, and
  * a byte-different /sw.js is exactly what the browser sees after a real deploy). Everything else is the real production build. A genuine rebuild-and-restart check
  * remains available in ./run.mjs (PWA_REBUILD_CMD).
  *
- *   build with PWA_VERSION=v1 (and any NEXT_PUBLIC_* values), `next start -p 3100 -H 127.0.0.1`, then:
+ *   build with PWA_VERSION=v1 (and any VITE_* values), `npm run serve:e2e`, then:
  *   TARGET_URL=http://127.0.0.1:3100 WEB_URL=http://127.0.0.1:3198 npm run e2e:pwa-update
  */
 import fs from "node:fs";
@@ -27,14 +27,18 @@ let deployed = "v1";
 const proxy = http.createServer((req, res) => {
   const url = new URL(req.url, WEB);
   if (url.pathname === "/__slow-write") { setTimeout(() => { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); }, Number(url.searchParams.get("ms") ?? 3000)); return; }
-  const up = http.request({ host: TARGET.hostname, port: TARGET.port, path: req.url, method: req.method, headers: { ...req.headers, host: TARGET.host, "accept-encoding": "identity" } }, (r) => {
+  const fwd = { ...req.headers, host: TARGET.host, "accept-encoding": "identity" };
+  // The static host answers /sw.js with an ETag of the ORIGINAL bytes; a conditional update check would get 304 and never see the simulated deployment
+  // (a real deployment changes the bytes and so the ETag). The rewritten /sw.js is therefore always fetched in full and sent without validators.
+  if (url.pathname === "/sw.js") { delete fwd["if-none-match"]; delete fwd["if-modified-since"]; }
+  const up = http.request({ host: TARGET.hostname, port: TARGET.port, path: req.url, method: req.method, headers: fwd }, (r) => {
     if (url.pathname !== "/sw.js") { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); return; }
     let body = "";
     r.setEncoding("utf8");
     r.on("data", (c) => { body += c; });
     r.on("end", () => {
       const out = body.replace(/"version":"[^"]*"/, `"version":"${deployed}"`);
-      const headers = { ...r.headers }; delete headers["content-length"]; delete headers["content-encoding"];
+      const headers = { ...r.headers }; delete headers["content-length"]; delete headers["content-encoding"]; delete headers.etag; delete headers["last-modified"];
       res.writeHead(r.statusCode ?? 200, headers); res.end(out);
     });
   });
@@ -43,8 +47,8 @@ const proxy = http.createServer((req, res) => {
 });
 await new Promise((resolve) => proxy.listen(Number(new URL(WEB).port), "127.0.0.1", resolve));
 
-const base = `${os.homedir()}/.cache/ms-playwright`;
-const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
+const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();

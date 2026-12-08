@@ -74,7 +74,9 @@ async function staffSession() {
   return { ctx, page };
 }
 
-async function reserveInBrowser(page, who, method) {
+async function reserveInBrowser(page, who, _method) {
+  // Storage belongs to the site's origin: a fresh tab is on about:blank, where Chromium refuses localStorage (SecurityError).
+  if (!page.url().startsWith(env.WEB)) await page.goto(`${env.WEB}/fr`);
   await page.evaluate(() => localStorage.removeItem("ana.cart.v4"));
   await page.goto(`${env.WEB}/fr/products/tapis-de-sol`);
   await settle(page);
@@ -94,13 +96,16 @@ async function reserveInBrowser(page, who, method) {
 async function sendReservation(page) {
   await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
-  await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 20000 });
   await settle(page, 1200);
   return ((await bodyText(page)).match(/ANA-[A-Z0-9]{6,12}/) ?? [])[0];
 }
 
-const png = async (name) => makePng(`${os.tmpdir()}/ana-e2e-${name}-${crypto.randomUUID()}.png`, [20, 90, 160], 48);
+// Changed (F4): every receipt was the SAME image (same colour and size), so the corrected receipt of the rejection journey was byte-identical to the rejected one
+// and the API rightly refused it (`receipt_duplicate`). A corrected receipt is a new picture: each call now draws a distinct one.
+let receiptCount = 0;
+const png = async (name) => { receiptCount += 1; return makePng(`${os.tmpdir()}/ana-e2e-${name}-${crypto.randomUUID()}.png`, [20, (90 + receiptCount * 37) % 256, (160 + receiptCount * 53) % 256], 48); };
 
 const opening = await settings();
 const storageReady = opening?.receiptStorageConfigured === true;

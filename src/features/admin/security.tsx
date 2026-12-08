@@ -1,4 +1,3 @@
-"use client";
 
 import { Copy, Download, KeyRound } from "lucide-react";
 import { useState } from "react";

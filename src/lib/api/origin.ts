@@ -1,17 +1,2 @@
-export function parseApiOrigin(value: string | undefined): string | undefined {
-  if (!value?.trim()) return undefined;
-  try {
-    const url = new URL(value.trim());
-    if (
-      (url.protocol !== "https:" && url.protocol !== "http:") ||
-      url.username ||
-      url.password ||
-      url.pathname !== "/" ||
-      url.search ||
-      url.hash
-    ) return undefined;
-    return url.origin;
-  } catch {
-    return undefined;
-  }
-}
+/** Re-export: the origin rules live with the single configuration module (src/core/config/env.ts). */
+export { parseApiOrigin } from "@/core/config/env";

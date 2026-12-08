@@ -26,3 +26,13 @@ const subscribeOnline = (l: () => void) => {
 };
 /** `navigator.onLine`: false is reliable ("no network"); true only means "a network interface exists". Server render assumes online. */
 export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+
+/**
+ * True while catalog data on screen comes from the API right now: online AND not answered from the worker's saved copy.
+ * When false, stock levels must not be presented as current ("availability not checked"); prices are labelled by the offline/saved-data strip.
+ */
+export const useCatalogIsLive = () => {
+  const online = useOnline();
+  const { savedData } = usePwaState();
+  return online && !savedData;
+};

@@ -38,9 +38,9 @@ export function describeE2e(env) {
   if (url && ref && clean(env.E2E_HOSTED_SUPABASE_PROJECT) && clean(env.E2E_HOSTED_SUPABASE_PROJECT) !== ref) problems.push("E2E_HOSTED_SUPABASE_PROJECT does not match the project in SUPABASE_URL");
   if (template && !template.includes("{run}")) problems.push("E2E_CUSTOMER_EMAIL_TEMPLATE must contain {run} (a unique value per run), for example e2e+{run}@<your dedicated test domain>");
   if (template && !/e2e/i.test(template)) problems.push("E2E_CUSTOMER_EMAIL_TEMPLATE must visibly be a test address (contain \"e2e\"): real customers' addresses are never used");
-  if (/^sb_secret_|service_role/i.test(clean(env.SUPABASE_PUBLIC_KEY)) || /^sb_secret_/i.test(clean(env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY))) problems.push("SUPABASE_PUBLIC_KEY holds a SECRET key: only the publishable key may be used by the application and the browser");
+  if (/^sb_secret_|service_role/i.test(clean(env.SUPABASE_PUBLIC_KEY)) || /^sb_secret_/i.test(clean(env.VITE_SUPABASE_PUBLISHABLE_KEY))) problems.push("SUPABASE_PUBLIC_KEY holds a SECRET key: only the publishable key may be used by the application and the browser");
   for (const [name, value] of Object.entries(env)) {
-    if (/^NEXT_PUBLIC_/.test(name) && /^sb_secret_|service_role/i.test(clean(value))) problems.push(`${name} holds a secret key: a secret must never reach a browser bundle`);
+    if (/^VITE_/.test(name) && /^sb_secret_|service_role/i.test(clean(value))) problems.push(`${name} holds a secret key: a secret must never reach a browser bundle`);
   }
 
   const has = {
@@ -91,7 +91,7 @@ export function withApplicationConfig(env, dotEnvLocal = "") {
   const pick = (...vals) => vals.find((v) => clean(v));
   return {
     ...env,
-    SUPABASE_URL: pick(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_URL, parsed.NEXT_PUBLIC_SUPABASE_URL),
-    SUPABASE_PUBLIC_KEY: pick(env.SUPABASE_PUBLIC_KEY, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, parsed.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    SUPABASE_URL: pick(env.SUPABASE_URL, env.VITE_SUPABASE_URL, parsed.VITE_SUPABASE_URL),
+    SUPABASE_PUBLIC_KEY: pick(env.SUPABASE_PUBLIC_KEY, env.VITE_SUPABASE_PUBLISHABLE_KEY, parsed.VITE_SUPABASE_PUBLISHABLE_KEY, env.VITE_SUPABASE_ANON_KEY, parsed.VITE_SUPABASE_ANON_KEY),
   };
 }

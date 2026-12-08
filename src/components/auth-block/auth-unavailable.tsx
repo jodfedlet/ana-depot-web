@@ -1,6 +1,5 @@
 import { Link } from "@/i18n/link";
-import { getT } from "@/i18n/server";
-import type { Locale } from "@/i18n/config";
+import { useT } from "@/i18n/provider";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
@@ -8,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
  * Rendered by every auth route when the Supabase configuration is missing or invalid. It has NO inputs, creates no session,
  * simulates nothing and grants nothing. Guests can keep shopping and reserving (those flows never need an account).
  */
-export function AuthUnavailable({ locale }: { locale: Locale }) {
-  const t = getT(locale);
+export function AuthUnavailable() {
+  const t = useT();
   return (
     <Card role="status">
       <CardHeader>

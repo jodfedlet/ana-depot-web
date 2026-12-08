@@ -1,1 +1,7 @@
-process.env.NEXT_PUBLIC_API_BASE_URL ??= "http://127.0.0.1:8080";
+import { afterEach } from "vitest";
+
+// Component tests (files with `// @vitest-environment jsdom`): unmount everything React Testing Library rendered after each test.
+if (typeof window !== "undefined") {
+  const { cleanup } = await import("@testing-library/react");
+  afterEach(() => cleanup());
+}

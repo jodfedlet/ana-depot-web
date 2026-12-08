@@ -1,8 +1,7 @@
-"use client";
 
 import { Search, Tag } from "lucide-react";
 import Image from "@/components/ui/smart-image";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "react-router";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MoneyText } from "@/components/ui/price";
 import { useLocaleRouter } from "@/i18n/navigation";
@@ -39,7 +38,7 @@ export function SearchBox(props: BoxProps) {
 }
 
 function UrlAwareSearchBox(props: BoxProps) {
-  const q = useSearchParams().get("q") ?? "";
+  const q = useSearchParams()[0].get("q") ?? "";
   return <SearchBoxInner key={q} {...props} initialQuery={q} />;
 }
 

@@ -31,7 +31,7 @@ export const adminTeam = {
     roleHelp: {
       OWNER: "Tout : magasin, équipe, rôles, finances, catalogue, stock, commandes, paiements, rapports et sécurité du compte.",
       ADMIN: "Toute l'administration opérationnelle, y compris les réglages et l'équipe. Ne peut ni retirer ni rétrograder le propriétaire, ni verrouiller un compte client.",
-      MANAGER: "Commandes, catalogue, stock, clients, rapports et messages. Ne peut pas changer le propriétaire, attribuer un administrateur, ni modifier la sécurité.",
+      MANAGER: "Commandes, paiements, catalogue, stock, clients, rapports et messages. Ne peut pas changer le propriétaire, attribuer un administrateur, ni modifier la sécurité.",
       STAFF: "Commandes autorisées, informations client utiles et statuts. Pas d'équipe, pas de réglages, pas de rapports financiers, pas de rôles.",
     },
     readOnlyCustomer: "Votre rôle permet de consulter ce client, pas de le modifier.",
@@ -106,14 +106,6 @@ export const adminTeam = {
       recoveryError: "Ce code n'est pas valide : il a peut-être déjà servi ou été remplacé par un nouvel ensemble.",
       recoveryBack: "Retour à la vérification",
       recoveryHelp: "Pas de code ? Demandez à la personne qui gère le système de retirer votre ancienne application (voir la documentation d'administration).",
-    },
-    join: {
-      title: "Rejoindre l'équipe",
-      intro: "Saisissez le code d'invitation que le magasin vous a donné.",
-      code: "Code d'invitation",
-      submit: "Rejoindre l'équipe",
-      success: "Vous faites maintenant partie de l'équipe.",
-      goAdmin: "Ouvrir l'administration",
     },
   },
 };

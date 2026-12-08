@@ -12,8 +12,8 @@
  * The Google consent screen and Google -> Supabase hand-back cannot be tested here (they need a Google OAuth client and an enabled provider).
  *
  * Build the app and start it (origin must be http://127.0.0.1:3100, the one in dev/supabase/config.toml):
- *   AUTH_SETTINGS_TTL_SECONDS=0 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
- *   npx next start -p 3100 -H 127.0.0.1      and      node e2e/real-supabase/stub-api.mjs
+ *   AUTH_SETTINGS_TTL_SECONDS=0 VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=<local publishable key> VITE_ALLOW_LOOPBACK_HTTP_API=true VITE_API_BASE_URL=http://127.0.0.1:8086 npm run build
+ *   npm run serve:e2e      and      node e2e/real-supabase/stub-api.mjs
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL. Usage: npm run e2e:oauth
  */
 import fs from "node:fs";
@@ -30,8 +30,8 @@ if (!KEY) { console.error("Set SUPABASE_PUBLIC_KEY (the local publishable key)."
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 190)}]` : ""}`); };
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script error`, false, e.message.split("\n")[0]); } };
-const pw = os.homedir() + "/.cache/ms-playwright";
-const exe = process.env.CHROMIUM_PATH ?? `${pw}/${fs.readdirSync(pw).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const pw = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? os.homedir() + "/.cache/ms-playwright");
+const exe = process.env.CHROMIUM_PATH ?? `${pw}/${fs.readdirSync(pw).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();

@@ -1,6 +1,5 @@
-"use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { LOCALE_COOKIE, type Locale, localeNames, locales } from "./config";
 import { stripLocale } from "./navigation";
@@ -11,18 +10,18 @@ function persistLocale(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** Visible FR | HT switch. Remembers the choice in a cookie (read by the proxy on the next visit). */
+/** Visible FR | HT switch. Remembers the choice in a cookie (read by the bare-URL language redirect on the next visit, src/app/router/locale-redirect.tsx). */
 export function LanguageSelector({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useT();
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const choose = (next: Locale) => {
     if (next === locale) return;
     persistLocale(next);
-    // Read the path at click time: using usePathname() here would make every page wait for the request.
+    // Read the path at click time (the selector lives in the layout and does not need to re-render on every navigation).
     const rest = stripLocale(window.location.pathname);
-    router.replace(`/${next}${rest === "/" ? "" : rest}${window.location.search}${window.location.hash}`);
+    void navigate(`/${next}${rest === "/" ? "" : rest}${window.location.search}${window.location.hash}`, { replace: true });
   };
 
   const other = locales.find((l) => l !== locale) ?? locale;

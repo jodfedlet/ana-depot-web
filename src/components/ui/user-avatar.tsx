@@ -1,4 +1,3 @@
-"use client";
 
 import { User } from "lucide-react";
 import { useState } from "react";
@@ -20,7 +19,7 @@ export function UserAvatar({ name, src, className }: { name?: string | null; src
   const initials = initialsOf(name);
   const box = cn("grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-100 text-[0.75rem] font-semibold text-brand-800", className);
   if (src && failed !== src) {
-    // eslint-disable-next-line @next/next/no-img-element -- a provider-hosted avatar: no resizing pipeline, and referrer is withheld
+    // a provider-hosted avatar: no resizing pipeline, and referrer is withheld
     return <span className={box}><img src={src} alt="" width={28} height={28} referrerPolicy="no-referrer" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setFailed(src)} /></span>;
   }
   return <span aria-hidden className={box}>{initials ?? <User className="size-4" />}</span>;

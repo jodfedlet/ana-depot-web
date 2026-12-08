@@ -1,0 +1,108 @@
+{
+  "site": "https://dev.anadepot.com (local static build, wrangler static assets, HTTPS)",
+  "apiOrigin": "https://ana-depot-api-671ab563217a.herokuapp.com",
+  "requestsToSiteApiPath": [],
+  "apiAndAuthResponses": [
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/payment-options",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "4b2acf71-dfe0-4eae-b4e6-69749da0e208",
+      "ms": 354
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/pickup",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "ad6db239-c561-40b9-b81e-72616d7b2c9c",
+      "ms": 368
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/products",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "2ec6ee26-4114-4a73-bd8b-d21eb21c90b7",
+      "ms": 652
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/categories",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "41de1ff0-13bb-42d0-b734-af181e22b752",
+      "ms": 894
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/pickup",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "0bd2a50e-ef1b-42ac-ab77-a47aa83c4cfd",
+      "ms": 274
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/payment-options",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "747237aa-b2c4-4737-9d38-433253245a91",
+      "ms": 274
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/categories",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "8f46b9b2-e8c4-4ca3-b902-f8670a233f00",
+      "ms": 433
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/products",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "3386f428-d105-4ef3-8484-c38ba5957196",
+      "ms": 511
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/payment-options",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "d0382e3f-ac18-41dd-a683-f506faa4b685",
+      "ms": 276
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/store/pickup",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "7ff48b4f-8f55-4d24-ad12-8c8b16177793",
+      "ms": 277
+    },
+    {
+      "method": "GET",
+      "url": "https://ana-depot-api-671ab563217a.herokuapp.com/api/v1/categories",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": "c4ae3067-be0f-45ef-a972-72a2f7e0ea1e",
+      "ms": 466
+    },
+    {
+      "method": "GET",
+      "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/settings",
+      "status": 200,
+      "allowOrigin": "https://dev.anadepot.com",
+      "correlationId": null,
+      "ms": 497
+    }
+  ],
+  "failures": [
+    "console: An SSL certificate error occurred when fetching the script.",
+    "console: An SSL certificate error occurred when fetching the script.",
+    "console: An SSL certificate error occurred when fetching the script."
+  ]
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fr } from "@/i18n/messages/fr";
 import { ht } from "@/i18n/messages/ht";
-import { apiErrorKey, fieldProblems, isSessionProblem, isUncertainOutcome } from "./errors";
+import { FALLBACK_KEYS, KNOWN_CODES, apiErrorKey, fieldProblems, isSessionProblem, isUncertainOutcome } from "./errors";
 import { ApiError } from "./http";
 
 const err = (status: number, code: string, extra: object = {}) => new ApiError({ status, code, ...extra });
@@ -56,5 +56,16 @@ describe("uncertain outcomes and sessions", () => {
   it("extracts field problems for forms", () => {
     expect(fieldProblems(err(422, "validation_failed", { errors: [{ field: "contact.phone", code: "invalid" }, { field: "acknowledgedTerms", code: "terms_not_acknowledged" }] }))).toEqual({ "contact.phone": "invalid", acknowledgedTerms: "terms_not_acknowledged" });
     expect(fieldProblems(new Error("x"))).toEqual({});
+  });
+});
+
+describe("every translated API code is actually used (regression: guest_pending_limit showed 'check the information entered')", () => {
+  it("each apiErrors entry is either a known code or a status fallback", () => {
+    const unused = Object.keys(fr.apiErrors).filter((code) => !KNOWN_CODES.includes(code) && !(FALLBACK_KEYS as readonly string[]).includes(code));
+    expect(unused).toEqual([]);
+  });
+  it.each(["guest_pending_limit", "guest_quantity_limit", "mixed_currency", "not_staff", "owner_protected", "role_forbidden"])("%s gets its own message", (code) => {
+    const e = new ApiError({ status: code === "not_staff" || code === "role_forbidden" ? 403 : 422, code, title: "", correlationId: "x" } as never);
+    expect(apiErrorKey(e)).toBe(`apiErrors.${code}`);
   });
 });

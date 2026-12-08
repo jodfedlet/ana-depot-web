@@ -1,4 +1,3 @@
-"use client";
 
 import { ShoppingBag } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";

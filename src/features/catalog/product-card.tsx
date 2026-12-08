@@ -1,4 +1,3 @@
-"use client";
 
 import { Badge } from "@/components/ui/badge";
 import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
@@ -10,6 +9,7 @@ import { inCurrency } from "@/lib/catalog/offers";
 import { useDisplayCurrency } from "@/lib/currency/display-currency";
 import { discountPercent } from "@/lib/money";
 import { displayPrice, hasVariants } from "@/lib/product";
+import { useCatalogIsLive } from "@/lib/pwa/store";
 import { QuickAdd } from "./quick-add";
 
 export const CARD_IMAGE_SIZES = "(min-width:1280px) 22vw, (min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw";
@@ -27,6 +27,7 @@ export function ProductCard({ product: sold, priority = false }: { product: Prod
   const firstTier = tierSource ? [...tierSource.pricing.wholesale.tiers].sort((a, b) => a.minQty - b.minQty)[0] : undefined;
   const pct = product ? discountPercent(product.price, product.compareAtPrice) : 0;
   const soldOut = sold.availability === "out_of_stock";
+  const catalogLive = useCatalogIsLive();
   const showAvailability = sold.availability === "low_stock" || sold.availability === "preorder";
 
   const dot = sold.availability === "low_stock" ? "bg-warning-fg" : sold.availability === "preorder" ? "bg-info-fg" : "bg-success-fg";
@@ -64,7 +65,8 @@ export function ProductCard({ product: sold, priority = false }: { product: Prod
         )}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {firstTier && product && <span className="text-caption inline-flex items-center rounded-control bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">{t("pricing.wholesaleFrom", { qty: firstTier.minQty, unit: unitLabel(product.unit, firstTier.minQty) })}</span>}
-          {!soldOut && (
+          {!catalogLive && <span className="text-caption font-medium text-ink-soft" data-testid="availability-unchecked">{t("pwa.availabilityUnchecked")}</span>}
+          {catalogLive && !soldOut && (
             <span className={`text-caption inline-flex items-center gap-1.5 font-medium ${showAvailability ? "text-warning-fg" : "text-ink-soft"}`}>
               <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />{t(`availability.${sold.availability}`)}
             </span>

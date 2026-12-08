@@ -15,5 +15,6 @@ export const pwa = {
     cartOffline: "Hors connexion : ce panier est une estimation enregistrée sur cet appareil. Les prix et la disponibilité n'ont pas été actualisés ; ils seront vérifiés à l'envoi de la commande.",
     reserveOffline: "Commander nécessite une connexion Internet. Rien n'est envoyé en attente : reconnectez-vous, puis envoyez votre commande.",
     lookupOffline: "Le suivi d'une commande nécessite une connexion Internet.",
+    availabilityUnchecked: "Disponibilité non vérifiée (données enregistrées)",
   },
 };

@@ -21,10 +21,14 @@ describe("old custom auth UI is gone", () => {
     "src/features/admin/admin-signin.tsx",
     "src/app/[locale]/(store)/(auth)",
     "src/app/[locale]/admin/sign-in",
+    "src/app/[locale]",
+    "src/lib/auth/supabase-server.ts",
+    "src/lib/auth/proxy-session.ts",
   ])("%s does not exist", (p) => expect(existsSync(path.join(root, p))).toBe(false));
 
-  it("no route or link points at the removed paths (they only exist as redirects in next.config.ts)", () => {
-    const offenders = files.filter((f) => /["'`](\/[a-z]{2}\/)?(sign-in|register|forgot-password|reset-password|verify-email|admin\/sign-in)\b/.test(readFileSync(f, "utf8")) && !f.includes("/auth/callback/"));
+  it("no route or link points at the removed paths (they only exist as legacy redirects in src/app/router)", () => {
+    const router = path.join(src, "app", "router");
+    const offenders = files.filter((f) => /["'`](\/[a-z]{2}\/)?(sign-in|register|forgot-password|reset-password|verify-email|admin\/sign-in)\b/.test(readFileSync(f, "utf8")) && !f.startsWith(router));
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });
 
@@ -59,12 +63,12 @@ describe("auth inputs live only in the block", () => {
     expect(readFileSync(path.join(src, "lib", "safe-next-path.ts"), "utf8")).toContain("https://supabase.com/ui/r/safe-next-path.json");
     expect(readFileSync(path.join(block, "login-form.tsx"), "utf8")).toContain('from "@/lib/safe-next-path"');
     expect(readFileSync(path.join(src, "lib", "auth", "oauth-providers.ts"), "utf8")).toContain('from "@/lib/safe-next-path"');   // `oauthRequest`: the OAuth redirect's `next`
-    expect(readFileSync(path.join(src, "app", "[locale]", "auth", "callback", "route.ts"), "utf8")).toContain('from "@/lib/safe-next-path"');
+    expect(readFileSync(path.join(src, "lib", "auth", "callback.ts"), "utf8")).toContain('from "@/lib/safe-next-path"');
   });
 
   it("OAuth is provider-agnostic: one metadata table, one generic button list inside the sign-in/sign-up cards, no per-provider code", () => {
     const providers = readFileSync(path.join(src, "lib", "auth", "oauth-providers.ts"), "utf8");
-    expect(providers).toContain("NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS");
+    expect(providers).toContain("VITE_AUTH_OAUTH_PROVIDERS");
     expect(existsSync(path.join(block, "social-login-form.tsx"))).toBe(false);   // the separate Google card is gone
     const buttons = readFileSync(path.join(block, "oauth-provider-buttons.tsx"), "utf8");
     expect(buttons).toContain("providers.map((provider)");
@@ -77,19 +81,20 @@ describe("auth inputs live only in the block", () => {
       expect(form, f).not.toMatch(/\bgoogle\b/i);
     }
     for (const page of ["login", "sign-up"]) {
-      const code = readFileSync(path.join(src, "app", "[locale]", "(store)", "auth", page, "page.tsx"), "utf8");
+      const code = readFileSync(path.join(src, "app", "pages", "auth", `${page}.tsx`), "utf8");
       expect(code, page).toContain("methods.providers");
       expect(code, page).not.toMatch(/google|social/i);
     }
-    expect(readFileSync(path.join(root, ".env.example"), "utf8")).toMatch(/^# ?NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=|^NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=$/m);
+    expect(readFileSync(path.join(root, ".env.example"), "utf8")).toMatch(/^# ?VITE_AUTH_OAUTH_PROVIDERS=|^VITE_AUTH_OAUTH_PROVIDERS=$/m);
   });
 
   it("every auth page renders through AuthPage (the unavailable-state gate) except the input-less error page", () => {
-    const dir = path.join(src, "app", "[locale]", "(store)", "auth");
-    const pages = readdirSync(dir).filter((d) => statSync(path.join(dir, d)).isDirectory());
+    const dir = path.join(src, "app", "pages", "auth");
+    // The callback page has no form at all: it exchanges the code (lib/auth/callback.ts) and navigates.
+    const pages = readdirSync(dir).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx") && f !== "callback.tsx").map((f) => f.replace(/\.tsx$/, ""));
     expect(pages.sort()).toEqual(["error", "forgot-password", "login", "sign-up", "sign-up-success", "update-password"]);
     for (const d of pages) {
-      const code = readFileSync(path.join(dir, d, "page.tsx"), "utf8");
+      const code = readFileSync(path.join(dir, `${d}.tsx`), "utf8");
       if (d === "error") expect(code).not.toMatch(/<Input|<form/);
       else expect(code, d).toContain("<AuthPage");
     }
@@ -106,13 +111,13 @@ describe("auth inputs live only in the block", () => {
     const login = readFileSync(path.join(block, "login-form.tsx"), "utf8");
     // login-form must not contain the guest link: it lives in the page, outside the Supabase form area
     expect(login).not.toContain("guest");
-    const page = readFileSync(path.join(src, "app", "[locale]", "(store)", "auth", "login", "page.tsx"), "utf8");
+    const page = readFileSync(path.join(src, "app", "pages", "auth", "login.tsx"), "utf8");
     expect(page).toContain("GuestLink");
   });
 
   it("the block uses the app's single Supabase client (no second createClient / createBrowserClient)", () => {
     const offenders = files.filter((f) => /createBrowserClient|createServerClient|createClient\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f)).sort();
-    expect(offenders).toEqual(["src/lib/auth/proxy-session.ts", "src/lib/auth/supabase-browser.ts", "src/lib/auth/supabase-server.ts"]);
+    expect(offenders).toEqual(["src/lib/auth/supabase-browser.ts"]);
   });
 });
 
@@ -158,19 +163,19 @@ describe("the block's UI primitives are the registry's shadcn components", () =>
       expect(code, f).toMatch(/from "\.\/ui\/(button|card)"/);
       expect(code, f).not.toMatch(/from "@\/components\/ui\/(button|field|input)"/);
     }
-    const error = readFileSync(path.join(src, "app", "[locale]", "(store)", "auth", "error", "page.tsx"), "utf8");
+    const error = readFileSync(path.join(src, "app", "pages", "auth", "error.tsx"), "utf8");
     expect(error).toContain("@/components/auth-block/ui/card");
   });
 
   it("the shadcn colour names resolve to Ana tokens (one palette, no second theme)", () => {
-    const css = readFileSync(path.join(src, "app", "globals.css"), "utf8");
+    const css = readFileSync(path.join(src, "styles", "globals.css"), "utf8");
     for (const [name, token] of [["primary", "brand-700"], ["background", "canvas"], ["accent", "accent-100"], ["ring", "brand-600"]] as const) {
       expect(css).toContain(`--color-${name}: var(--color-${token});`);
     }
   });
 
-  it("deep-brand utilities are allow-listed so Turbopack cannot drop the footer / auth panel colours", () => {
-    const css = readFileSync(path.join(src, "app", "globals.css"), "utf8");
+  it("deep-brand utilities are allow-listed so Tailwind cannot drop the footer / auth panel colours", () => {
+    const css = readFileSync(path.join(src, "styles", "globals.css"), "utf8");
     expect(css).toContain('@source inline("bg-brand-900")');
     expect(css).toContain('@source inline("text-brand-200")');
     expect(css).toMatch(/--color-brand-900:\s*#072622/);

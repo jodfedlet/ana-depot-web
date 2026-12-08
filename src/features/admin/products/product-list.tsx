@@ -1,4 +1,3 @@
-"use client";
 
 import { Plus, Search } from "lucide-react";
 import { AdminErrorState } from "@/components/ui/admin-error";

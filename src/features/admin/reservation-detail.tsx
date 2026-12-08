@@ -1,4 +1,3 @@
-"use client";
 
 import { Ban, CheckCircle2, ClipboardCheck, MessageSquare, PackageCheck, StickyNote, XCircle } from "lucide-react";
 import { useState } from "react";

@@ -1,4 +1,3 @@
-"use client";
 
 import { CreditCard, Lock, Store } from "lucide-react";
 import { useEffect, useState } from "react";

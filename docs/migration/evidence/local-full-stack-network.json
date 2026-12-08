@@ -1,0 +1,678 @@
+{
+ "site": "http://127.0.0.1:3100",
+ "at": "2026-12-08T14:10:19.486Z",
+ "summary": {
+  "apiRequests": 51,
+  "authRequests": 4,
+  "origins": [
+   "http://127.0.0.1:8086",
+   "http://127.0.0.1:54321"
+  ],
+  "requestsToSiteApiPath": 0,
+  "siteApiPathStatus": 404,
+  "statuses": {
+   "200": 55
+  },
+  "everyApiRequestHasCorrelationId": true,
+  "everyApiResponseHasCors": true,
+  "cspViolations": 0
+ },
+ "documents": {
+  "/fr": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": null,
+   "cacheControl": "no-cache"
+  },
+  "/fr/products": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": null,
+   "cacheControl": "no-cache"
+  },
+  "/fr/products/tapis-de-sol": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": null,
+   "cacheControl": "no-cache"
+  },
+  "/ht/categories/maison": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": null,
+   "cacheControl": "no-cache"
+  },
+  "/fr/search": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": "noindex, nofollow",
+   "cacheControl": "no-cache"
+  },
+  "/fr/auth/login": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": "noindex, nofollow",
+   "cacheControl": "no-cache, private, no-store"
+  },
+  "/fr/admin/reservations": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": "noindex, nofollow",
+   "cacheControl": "no-cache, private, no-store"
+  },
+  "/fr/admin/products": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src '",
+   "xRobotsTag": "noindex, nofollow",
+   "cacheControl": "no-cache, private, no-store"
+  }
+ },
+ "violations": [],
+ "requests": [
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories/vetements",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories/maison",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories/outils",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products/tapis-de-sol",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories/maison",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/products/tapis-de-sol",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/ht/categories/maison",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/ht/categories/maison",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/ht/categories/maison",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/ht/categories/maison",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories/maison",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/ht/categories/maison",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/search?q=tapis",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/search?q=tapis",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/search?q=tapis",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/search?q=tapis",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/products/search",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:54321",
+   "path": "/auth/v1/settings",
+   "status": 200,
+   "acao": "*",
+   "correlationIdSent": false,
+   "correlationIdEchoed": false,
+   "bearer": false
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/pickup",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/store/payment-options",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": false
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "POST",
+   "origin": "http://127.0.0.1:54321",
+   "path": "/auth/v1/token",
+   "status": 200,
+   "acao": "*",
+   "correlationIdSent": false,
+   "correlationIdEchoed": false,
+   "bearer": true
+  },
+  {
+   "step": "/fr/auth/login?next=%2Fadmin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/me",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts/count",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reports/overview",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reservations",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/me",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:54321",
+   "path": "/auth/v1/user",
+   "status": 200,
+   "acao": "*",
+   "correlationIdSent": false,
+   "correlationIdEchoed": false,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reservations",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reservations",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts/count",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/reservations",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reports/overview",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/me",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:54321",
+   "path": "/auth/v1/user",
+   "status": 200,
+   "acao": "*",
+   "correlationIdSent": false,
+   "correlationIdEchoed": false,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts/count",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/alerts",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/categories",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/products",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reports/overview",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  },
+  {
+   "step": "/fr/admin/products",
+   "method": "GET",
+   "origin": "http://127.0.0.1:8086",
+   "path": "/api/v1/admin/reservations",
+   "status": 200,
+   "acao": "http://127.0.0.1:3100",
+   "correlationIdSent": true,
+   "correlationIdEchoed": true,
+   "bearer": true
+  }
+ ]
+}

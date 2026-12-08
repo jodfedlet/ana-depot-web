@@ -1,4 +1,3 @@
-"use client";
 
 import { ProductGrid } from "@/features/catalog/product-card";
 import { ApiErrorState } from "@/components/ui/api-error";

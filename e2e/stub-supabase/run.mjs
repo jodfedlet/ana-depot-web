@@ -4,8 +4,8 @@
  * Real-behavior claims belong to ../real-supabase/run.mjs.
  *
  * Build the web app with:
- *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:54399 npm run build
- * then `node e2e/stub-supabase/stub.mjs`, `AUTH_SETTINGS_TTL_SECONDS=0 npx next start -p 3100 -H 127.0.0.1`, and `npm run e2e:stub`.
+ *   VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stubstubstubstub1234 VITE_ALLOW_LOOPBACK_HTTP_API=true VITE_API_BASE_URL=http://127.0.0.1:54399 npm run build
+ * then `node e2e/stub-supabase/stub.mjs`, `npm run serve:e2e`, and `npm run e2e:stub`.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -17,8 +17,8 @@ const WEB = process.env.WEB_URL;
 const STUB = process.env.STUB_URL ?? "http://127.0.0.1:54399";
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  STUB: ${name}${extra ? `  [${String(extra).slice(0, 150)}]` : ""}`); };
-const base = `${os.homedir()}/.cache/ms-playwright`;
-const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
+const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const ctl = (p) => fetch(`${STUB}${p}`).then((r) => r.json());
 const text = (page) => page.locator("body").innerText();

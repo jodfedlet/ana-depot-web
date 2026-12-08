@@ -24,17 +24,17 @@ describe("structured logger", () => {
     logger.debug("api", "api.request.start");
     expect(loud.records).toHaveLength(1);
   });
-  it("is quiet by default in production and on in development; NEXT_PUBLIC_API_DEBUG switches production on", () => {
+  it("is quiet by default in production and on in development; VITE_API_DEBUG switches production on", () => {
     const c = capture(null);
     restore = c.restore;
-    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MODE", "production");
     logger.debug("api", "a");
     expect(c.records).toHaveLength(0);
-    vi.stubEnv("NEXT_PUBLIC_API_DEBUG", "true");
+    vi.stubEnv("VITE_API_DEBUG", "true");
     logger.debug("api", "b");
     expect(c.records.map((r) => r.event)).toEqual(["b"]);
     vi.unstubAllEnvs();
-    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("MODE", "development");
     logger.info("api", "c");
     expect(c.records.map((r) => r.event)).toEqual(["b", "c"]);
   });

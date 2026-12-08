@@ -1,4 +1,3 @@
-"use client";
 
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Star, Trash2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";

@@ -29,6 +29,8 @@ export const env = {
   SK: process.env.E2E_SUPABASE_SECRET_KEY,
   STAFF_EMAIL: process.env.STAFF_EMAIL,
   STAFF_PASSWORD: process.env.STAFF_PASSWORD,
+  /** Public base URL product images are served from (R2's public domain in production; the local stack's MinIO bucket, written to env.sh by e2e/stack/up.sh). */
+  ASSET_BASE: (process.env.E2E_ASSET_BASE_URL ?? "").replace(/\/+$/, ""),
   SHOTS: process.env.SHOTS_DIR ?? "e2e/storefront/screenshots",
 };
 if (!PUBLIC_ONLY && (!env.KEY || !env.STAFF_EMAIL || !env.STAFF_PASSWORD)) {
@@ -40,7 +42,8 @@ fs.mkdirSync(env.SHOTS, { recursive: true });
 export const results = [];
 export const skipped = [];
 const ARTIFACTS = process.env.E2E_ARTIFACTS_DIR ?? "e2e/artifacts";
-const SUITE = (process.argv[1] ?? "suite").replace(/^.*[\\/]/, "").replace(/\.mjs$/, "");
+// E2E_SUITE_ID (set by run-all.mjs): several suites are named run.mjs (storefront, admin, pwa), and their result files used to overwrite each other.
+const SUITE = process.env.E2E_SUITE_ID || (process.argv[1] ?? "suite").replace(/^.*[\\/]/, "").replace(/\.mjs$/, "");
 const livePages = new Set();
 const liveContexts = new Set();
 let lastPage = null;
@@ -79,9 +82,9 @@ export async function until(fn, { timeout = 10000, interval = 120 } = {}) {
 
 function chromiumPath() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = `${os.homedir()}/.cache/ms-playwright`;
+  const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
   const dir = fs.readdirSync(base).find((d) => d.startsWith("chromium-"));
-  return `${base}/${dir}/chrome-linux64/chrome`;
+  return `${base}/${dir}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 }
 /** Chromium is HEADLESS by default (CI). E2E_HEADED=1 opens a visible window so you can watch; E2E_SLOWMO=<ms> pauses between actions (for example 400). */
 export const launch = () => chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox", ...(process.env.E2E_HEADED === "1" ? ["--start-maximized"] : [])], headless: process.env.E2E_HEADED !== "1", slowMo: Number(process.env.E2E_SLOWMO ?? 0) || 0 });
@@ -163,7 +166,10 @@ export const newCustomerEmail = (tag) => (process.env.E2E_CUSTOMER_EMAIL_TEMPLAT
 
 async function linkFromCommand(to, subjectPart, after) {
   const { execFile } = await import("node:child_process");
-  return new Promise((resolve) => execFile(process.env.E2E_INBOX_COMMAND, [to, String(after), subjectPart], { timeout: 30000 }, (err, stdout) => {
+  // The command may carry its own arguments ("node e2e/stack/mailpit-inbox.mjs"): split on whitespace and run WITHOUT a shell (execFile of the whole string was ENOENT,
+  // so the verification e-mail was never found although it had arrived). No shell, so nothing in the address or subject is interpreted.
+  const [program, ...preset] = process.env.E2E_INBOX_COMMAND.trim().split(/\s+/);
+  return new Promise((resolve) => execFile(program, [...preset, to, String(after), subjectPart], { timeout: 30000 }, (err, stdout) => {
     if (err) return resolve(null);
     const text = String(stdout).trim();
     let link = null;

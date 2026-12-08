@@ -4,8 +4,8 @@
  * and says NOTHING about the backend (JWT validation, customer profile). That is `npm run e2e:real`'s job. It is NOT a test of a hosted Supabase project.
  *
  * Build and start the app against the local stack (the origin must be the one in dev/supabase/config.toml: http://127.0.0.1:3100):
- *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local publishable key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build
- *   npx next start -p 3100 -H 127.0.0.1
+ *   VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=<local publishable key> VITE_ALLOW_LOOPBACK_HTTP_API=true VITE_API_BASE_URL=http://127.0.0.1:8086 npm run build
+ *   npm run serve:e2e
  * Stub API on :8086 (answers /api/v1/me* with the token's claims): `node e2e/real-supabase/stub-api.mjs`.
  * Required environment (all local, explicit): WEB_URL, SUPABASE_URL, SUPABASE_PUBLIC_KEY, MAIL_URL (Mailpit). It creates throwaway users named auth-flow-<timestamp>-*@example.com.
  * Usage: node e2e/real-supabase/auth-flows.mjs   (or: npm run e2e:auth-flows)
@@ -26,8 +26,8 @@ if (!KEY) { console.error("Set SUPABASE_PUBLIC_KEY (the local publishable key)."
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 170)}]` : ""}`); };
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script error`, false, e.message.split("\n")[0]); } };
-const base = `${os.homedir()}/.cache/ms-playwright`;
-const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
+const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();

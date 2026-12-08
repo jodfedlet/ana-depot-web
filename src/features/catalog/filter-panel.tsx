@@ -1,4 +1,3 @@
-"use client";
 
 import { Loader2, SlidersHorizontal, X } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";

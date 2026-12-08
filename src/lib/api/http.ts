@@ -112,7 +112,7 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     const url = new URL(`${root}${path}`);
     const searchParams = url.searchParams;
     const route = routeOf(path);
-    // In `next dev` every browser request is labelled `?_op=admin.reports.overview`: Chrome's Network "Name" column shows the last path segment plus the query, so `overview` / `reservations`
+    // In a development build (`npm run dev`) every browser request is labelled `?_op=admin.reports.overview`: Chrome's Network "Name" column shows the last path segment plus the query, so `overview` / `reservations`
     // (which exist under several prefixes) stay distinguishable. The API ignores unknown parameters; production URLs are untouched.
     if (typeof window !== "undefined" && isDevelopmentBuild() && !(opts.query && "_op" in opts.query)) searchParams.set("_op", operationOf(path));
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -154,16 +154,17 @@ export function createApiClient({ baseUrl, getAccessToken, fetchImpl = fetch, ti
     const echoed = isValidCorrelationId(responseCid) ? responseCid : correlationId;
     if (response.ok) {
       let result: T;
-      if (opts.asBytes) {
-        result = { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" } as T;
-      } else if (response.status === 204) {
-        result = undefined as T;
-      } else {
-        try {
-          result = (await response.json()) as T;
-        } catch {
-          throw failed({ status: response.status, code: "invalid_response", correlationId: echoed }, "api.response.unexpected_format", "error", { contentType: response.headers.get("content-type") ?? undefined });
-        }
+      try {
+        if (opts.asBytes) result = { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" } as T;
+        else if (response.status === 204) result = undefined as T;
+        else result = (await response.json()) as T;
+      } catch (e) {
+        // Only a body that ARRIVED and is not JSON is a format problem. A body read that was cut off is classified like a failed fetch: the caller gave up (e.g. TanStack Query
+        // cancelled the query when the page unmounted) = silent; a timeout or a dropped connection = transient. (Regression 2026-12-08: a cancelled read was logged as an error.)
+        if (e instanceof SyntaxError) throw failed({ status: response.status, code: "invalid_response", correlationId: echoed }, "api.response.unexpected_format", "error", { contentType: response.headers.get("content-type") ?? undefined });
+        const timedOut = e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
+        if (timedOut && opts.signal?.aborted) throw new ApiError({ status: 0, code: "timeout", correlationId: echoed, method, path: route, durationMs: elapsed() });
+        throw failed({ status: 0, code: timedOut ? "timeout" : "network_error", correlationId: echoed }, timedOut ? "api.request.timeout" : "api.request.network_error", "warn", { stage: "body" });
       }
       const durationMs = elapsed();
       if (durationMs >= SLOW_REQUEST_MS) logger.warn("api", "api.request.slow", { ...base, cid: echoed, status: response.status, durationMs });

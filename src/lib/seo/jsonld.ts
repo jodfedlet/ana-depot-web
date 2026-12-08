@@ -12,10 +12,8 @@ import { absoluteUrl } from "./site";
  */
 type Json = Record<string, unknown>;
 
-/** Serializes for a `<script type="application/ld+json">`: `<`, `>`, `&` and the JS line separators are escaped so stored text can never close the tag. */
-export function jsonLdString(data: Json | Json[]): string {
-  return JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-}
+/** Serializes for a `<script type="application/ld+json">` (see ./head.ts). */
+export { jsonLdString } from "./head";
 
 /** `1500` minor units of HTG -> "1500.00": a decimal string, as schema.org expects, from the integer minor amount (no float drift). */
 export function decimalPrice(minor: number, currency: string): string {

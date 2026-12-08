@@ -1,4 +1,3 @@
-"use client";
 
 import { ArrowLeft, ShieldCheck, ShoppingBag, Store, Trash2 } from "lucide-react";
 import Image from "@/components/ui/smart-image";

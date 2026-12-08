@@ -1,4 +1,3 @@
-"use client";
 
 import { Bell, BellRing, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -186,7 +185,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-6">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label={t("admin.nav.openMenu")} aria-haspopup="dialog" className="-ml-1 grid size-11 place-items-center rounded-full hover:bg-sand-100 lg:hidden"><Menu aria-hidden className="size-6" /></button>
-            <span className="text-label font-semibold lg:hidden">{t("admin.brand")}</span>
+            <span className="text-label min-w-0 truncate font-semibold lg:hidden">{t("admin.brand")}</span>
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
               <LanguageSelector />
               <Popover label={alertCount > 0 ? `${t("adminAlerts.label")} (${alertCount})` : t("adminAlerts.label")} trigger={<><BellRing aria-hidden className="size-5" />{alertCount > 0 && <span aria-hidden data-count={alertCount} className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>

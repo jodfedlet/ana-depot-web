@@ -1,18 +1,15 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authCookieOptions } from "./cookie-options";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => vi.unstubAllGlobals());
 
-describe("authCookieOptions (server side)", () => {
-  it("is not Secure on plain-http deployments", () => {
-    vi.stubEnv("SECURITY_HTTPS_ONLY", "");
+describe("authCookieOptions (browser)", () => {
+  it("is not Secure on a plain-http page (local verification)", () => {
+    vi.stubGlobal("window", { location: { protocol: "http:" } });
     expect(authCookieOptions()).toEqual({ secure: false, sameSite: "lax", path: "/" });
   });
-  it("is Secure when the deployment is HTTPS-only", () => {
-    for (const v of ["true", "TRUE", "1", "yes"]) {
-      vi.stubEnv("SECURITY_HTTPS_ONLY", v);
-      expect(authCookieOptions()).toEqual({ secure: true, sameSite: "lax", path: "/" });
-    }
+  it("is Secure on an HTTPS page", () => {
+    vi.stubGlobal("window", { location: { protocol: "https:" } });
+    expect(authCookieOptions()).toEqual({ secure: true, sameSite: "lax", path: "/" });
   });
 });

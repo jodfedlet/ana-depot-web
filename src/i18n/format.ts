@@ -1,4 +1,3 @@
-"use client";
 
 import { market } from "@/config/market";
 import { useMemo } from "react";

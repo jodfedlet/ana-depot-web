@@ -1,7 +1,5 @@
-"use client";
-
-import { usePathname, useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { type Locale, locales } from "./config";
 import { useLocale } from "./provider";
 
@@ -20,23 +18,22 @@ export function localizeHref(href: string, locale: Locale): string {
   return href === "/" ? `/${locale}` : `/${locale}${href}`;
 }
 
-/** Router whose push/replace/prefetch accept locale-less paths. */
+/** Router whose push/replace accept locale-less paths ("/products"); the current locale is added. */
 export function useLocaleRouter() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const locale = useLocale();
   return useMemo(
     () => ({
-      push: (href: string) => router.push(localizeHref(href, locale)),
-      replace: (href: string, options?: { scroll?: boolean }) => router.replace(localizeHref(href, locale), options),
-      back: () => router.back(),
-      /** Re-render server components (e.g. after the Supabase session cookie changed). */
-      refresh: () => router.refresh(),
+      push: (href: string) => void navigate(localizeHref(href, locale)),
+      /** `scroll: false` keeps the scroll position (filters, pagination of a list in place). */
+      replace: (href: string, options?: { scroll?: boolean }) => void navigate(localizeHref(href, locale), { replace: true, preventScrollReset: options?.scroll === false }),
+      back: () => void navigate(-1),
     }),
-    [router, locale],
+    [navigate, locale],
   );
 }
 
 /** Current path without the locale prefix. */
 export function useLocalePathname(): string {
-  return stripLocale(usePathname());
+  return stripLocale(useLocation().pathname);
 }

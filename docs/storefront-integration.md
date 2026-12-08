@@ -1,12 +1,12 @@
 # Storefront ↔ backend integration
 
 The entire frontend (storefront, customer account and administration) talks directly to the Spring Boot API
-(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`) from browser components. The Next.js server does not fetch business data or perform Spring Boot access checks.
+(`../ana-depot-api`, contract: `../ana-depot-api/docs/api.md`) from browser components. The site is a static SPA: nothing on its origin fetches business data or performs access checks; the API authorizes every request.
 
 ```
 Browser ──HTTPS + CORS──▶ Spring Boot API ──▶ PostgreSQL
    └── Supabase Auth
-       └── build-time `NEXT_PUBLIC_API_BASE_URL` (API origin; no `/api/v1` suffix)
+       └── build-time `VITE_API_BASE_URL` (API origin; no `/api/v1` suffix)
 Product images: Cloudflare R2 public URLs returned by the API (the browser only reads them).
 ```
 
@@ -25,8 +25,8 @@ Product images: Cloudflare R2 public URLs returned by the API (the browser only 
 ## Environment
 | Variable | Meaning |
 |---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | Build-time public API origin used by browser calls. No path suffix. Local `.env.example` defaults to `http://127.0.0.1:8080`; DEV build uses the configured DEV API origin. |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `…_ANON_KEY`) | Supabase Auth (public key only; the service-role key is never used here). |
+| `VITE_API_BASE_URL` | Build-time public API origin used by browser calls. No path suffix. Local `.env.example` defaults to `http://127.0.0.1:8080`; DEV build uses the configured DEV API origin. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (or `…_ANON_KEY`) | Supabase Auth (public key only; the service-role key is never used here). |
 
 ## Local development
 1. API + Supabase + (optionally) MinIO as in `../ana-depot-api/docs/local-supabase.md` and `../ana-depot-api/README.md`; seed with `e2e/storefront/seed.py`.
@@ -108,7 +108,7 @@ Behaviour:
 
 Verification: `npm run e2e:stripe` (e2e/storefront/stripe.mjs) is **MOCKED** (Playwright route handlers replace the API and the Stripe page): it proves what the web side shows and requests, not the backend nor Stripe.
 
-**Local verification switch (never in production).** `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN` (build time, e.g. `http://127.0.0.1:9199` for the API repo's fake Stripe) makes the redirect check also accept
+**Local verification switch (never in production).** `VITE_CHECKOUT_TEST_ORIGIN` (build time, e.g. `http://127.0.0.1:9199` for the API repo's fake Stripe) makes the redirect check also accept
 EXACTLY that origin. Every other host, scheme, port and any credentials stay refused (unit-tested). A production build with it set prints a build warning. `/payment/*` pages are private: `Cache-Control: private, no-store`,
 never cached by the service worker, `noindex`.
 

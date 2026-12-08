@@ -21,7 +21,7 @@ A developer's database, a real shop or a service that does not answer is refused
    - R2 variables pointing at MinIO with a public bucket (so seeded product images are real objects),
    - higher rate limits for `reservation.submit` and `reservation.lookup` (the suite makes dozens of reservations/lookups from one address; the defaults are 10 and 20 per 10 minutes).
 3. Web built with the local Supabase URL/public key and the local API origin as a public build variable:
-   `NEXT_PUBLIC_SUPABASE_URL=<local-supabase-url> NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local-publishable-key> NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8086 npm run build && npx next start -p 3100 -H 127.0.0.1`.
+   `VITE_SUPABASE_URL=<local-supabase-url> VITE_SUPABASE_PUBLISHABLE_KEY=<local-publishable-key> VITE_ALLOW_LOOPBACK_HTTP_API=true VITE_API_BASE_URL=http://127.0.0.1:8086 npm run build && npm run serve:e2e`.
 4. Seed (once): `python3 e2e/storefront/seed.py` (needs `SUPABASE_PUBLIC_KEY`, `STAFF_EMAIL`, `STAFF_PASSWORD`).
 
 ## Run
@@ -39,4 +39,4 @@ route handlers. It is not evidence about the real backend or about Stripe. It in
 
 `npm run e2e:stripe-real` (`stripe-real.mjs`) runs the online-payment journeys against the REAL API and a LOCAL FAKE Stripe (`../ana-depot-api/dev/fake-stripe.mjs`): guest reservation and pay-at-pickup with no card fields,
 hosted page, signed webhooks (success, delayed, failed, expired, duplicate replay), the ledger, reports, HTG refusal, and the staff screens. Env: `WEB_URL`, `API_URL`, `FAKE_STRIPE_URL` (default `http://127.0.0.1:9199`), the
-staff variables above; the web build needs `NEXT_PUBLIC_CHECKOUT_TEST_ORIGIN=<fake origin>` and the API's Stripe return URL must be `WEB_URL`. Scratch database only. It is NOT a test of real Stripe.
+staff variables above; the web build needs `VITE_CHECKOUT_TEST_ORIGIN=<fake origin>` and the API's Stripe return URL must be `WEB_URL`. Scratch database only. It is NOT a test of real Stripe.

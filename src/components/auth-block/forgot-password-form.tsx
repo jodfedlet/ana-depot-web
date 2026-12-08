@@ -1,4 +1,3 @@
-"use client";
 
 import { useState } from "react";
 import { Link } from "@/i18n/link";
@@ -32,7 +31,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 
     try {
       if (!supabase) throw Object.assign(new Error("not_configured"), { code: "not_configured" });
-      // This URL must be in the redirect allow-list of the Supabase project (docs/cloudflare-deployment.md, docs/authentication.md).
+      // This URL must be in the redirect allow-list of the Supabase project (docs/deployment.md, docs/authentication.md).
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/${locale}/auth/callback?next=${encodeURIComponent("/auth/update-password")}`,
       });

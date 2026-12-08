@@ -1,4 +1,3 @@
-"use client";
 
 import { useState } from "react";
 import { Link } from "@/i18n/link";
@@ -49,7 +48,6 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
       // The user already has an active session: go to the intended destination.
       const next = new URLSearchParams(window.location.search).get("next");
       router.push(safeNextPath(next, "/account"));
-      router.refresh(); // server components re-read the new session cookie
     } catch (error: unknown) {
       setError((error as { code?: unknown })?.code === "not_configured" ? "not_configured" : mapAuthError(error));
     } finally {

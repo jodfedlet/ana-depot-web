@@ -1,4 +1,3 @@
-"use client";
 
 import { useState } from "react";
 import { AdminErrorState } from "@/components/ui/admin-error";

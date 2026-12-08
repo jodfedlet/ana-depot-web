@@ -1,4 +1,3 @@
-"use client";
 
 import { readTermsConfig, type TermsConfig } from "@/config/terms";
 import { getStorePolicies } from "./policies";

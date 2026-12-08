@@ -1,4 +1,3 @@
-"use client";
 
 import { ShieldCheck, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,6 +20,7 @@ import { useCart } from "@/lib/stores/cart-store";
 import { OptionPicker } from "./option-picker";
 import { ProductGallery } from "./product-gallery";
 import { PaymentNotice } from "@/features/reservations/payment-notice";
+import { useCatalogIsLive } from "@/lib/pwa/store";
 
 function initialSelection(product: Product): Record<string, string> {
   if (!hasVariants(product)) return {};
@@ -52,6 +52,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const variant = hasVariants(sellable) ? findVariant(sellable, selection) : undefined;
   const snap = useMemo(() => snapshotFor(sellable.pricing, variant?.price?.amount), [sellable.pricing, variant]);
   const availability = variant?.availability ?? allOffers.availability;
+  const catalogLive = useCatalogIsLive(); // offline / saved copy: the stock level shown would not be current, so it is not shown as such
   const canBuy = !!product && availability !== "out_of_stock" && (!hasVariants(sellable) || !!variant);
   const quantity = Math.max(product?.minOrderQty ?? 1, quantityRaw);
   const up = unitPriceFor(snap, quantity);
@@ -111,7 +112,9 @@ export function ProductExperience({ product: allOffers, children }: { product: P
                 {allOffers.unitNote && <p className="text-caption mt-0.5 text-ink-soft">{allOffers.unitNote}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-                <Badge tone={availabilityTone[availability]}>{t(`availability.${availability}`)}</Badge>
+                {catalogLive
+                  ? <Badge tone={availabilityTone[availability]}>{t(`availability.${availability}`)}</Badge>
+                  : <span data-testid="availability-unchecked"><Badge tone="neutral">{t("pwa.availabilityUnchecked")}</Badge></span>}
                 {product && up.kind === "wholesale" && <Badge tone="accent">{t("pricing.wholesaleApplied")}</Badge>}
               </div>
             </div>

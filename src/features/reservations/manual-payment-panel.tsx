@@ -1,4 +1,3 @@
-"use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";

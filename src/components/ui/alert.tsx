@@ -1,4 +1,3 @@
-"use client";
 
 import { CheckCircle2, FlaskConical, Info, TriangleAlert, XCircle } from "lucide-react";
 import type { ReactNode } from "react";

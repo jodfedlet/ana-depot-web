@@ -1,4 +1,3 @@
-"use client";
 
 import { useApiResource } from "./use-resource";
 import { getProfile } from "./public";

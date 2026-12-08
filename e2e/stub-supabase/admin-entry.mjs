@@ -15,8 +15,8 @@ const WEB = process.env.WEB_URL;
 const STUB = (process.env.STUB_URL ?? "http://127.0.0.1:54399").replace(/\/$/, "");
 const results = [];
 const check = (name, ok, extra = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ADMIN-ENTRY: ${name}${extra ? `  [${String(extra).slice(0, 160)}]` : ""}`); };
-const base = `${os.homedir()}/.cache/ms-playwright`;
-const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/chrome-linux64/chrome`;
+const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
+const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const ctl = (p) => fetch(`${STUB}${p}`).then((r) => r.json());
 const text = (page) => page.locator("body").innerText();
@@ -161,7 +161,9 @@ for (const loc of ["fr", "ht"]) {
   await page.goto(`${WEB}/${loc}/admin`); await page.getByText(T[loc].denied).first().waitFor({ timeout: 15000 }).catch(() => {});
   const shown = (await page.locator("[data-testid=account-id]").innerText().catch(() => "")).trim();
   const expected = (await ctl("/__user?email=alex.sample@example.com")).id;
-  check(`[${loc}] customer: "access denied" shows the customer's OWN account id (for first-time setup) and the join-the-team link`, shown === expected && (await page.locator(`a[href="/${loc}/account/join-team"]`).count()) === 1, shown);
+  // The account id on this screen belonged to the removed "store owner setup" (commit 327b2d5: administrators now come from Supabase roles): the denied view shows
+  // the explanation and the join-the-team link only, and no identifier.
+  check(`[${loc}] customer: "access denied" shows the join-the-team link and no account identifier`, shown === "" && expected && (await page.getByText(T[loc].denied).count()) > 0 && (await page.locator(`a[href="/${loc}/account/join-team"]`).count()) === 1, shown);
   const deniedBody = await text(page);
   check(`[${loc}] customer: the denied page lists no administration data`, !/Tableau de bord|Tablo bò|Inventaire|Envantè/.test(deniedBody));
   await ctx.close();

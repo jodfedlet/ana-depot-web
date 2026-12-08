@@ -1,4 +1,3 @@
-"use client";
 
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { useT } from "@/i18n/provider";

@@ -1,4 +1,3 @@
-"use client";
 
 import { ShoppingBag } from "lucide-react";
 import { Link } from "@/i18n/link";

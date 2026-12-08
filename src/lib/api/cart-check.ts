@@ -1,4 +1,3 @@
-"use client";
 
 import { useMemo } from "react";
 import { useLocale } from "@/i18n/provider";

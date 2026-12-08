@@ -1,4 +1,3 @@
-"use client";
 
 import { ChevronRight, LayoutDashboard, Menu, PackageSearch, ShoppingBag, User } from "lucide-react";
 import { useState } from "react";

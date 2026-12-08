@@ -1,4 +1,3 @@
-"use client";
 
 import { useT } from "@/i18n/provider";
 import { useCategories } from "@/lib/api/catalog-hooks";

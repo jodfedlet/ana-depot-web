@@ -3,20 +3,21 @@
  *
  * What is allowed, and why:
  *  - `connect-src`: the app itself, the configured Supabase project (Auth), direct Spring Boot API origin and the asset origin(s).
- *  - `img-src`: the app, `data:`/`blob:` (seller upload previews) and the configured asset origin(s) (`NEXT_PUBLIC_ASSET_ORIGINS`, the public R2/CDN domain the API serves
+ *  - `img-src`: the app, `data:`/`blob:` (seller upload previews) and the configured asset origin(s) (`VITE_ASSET_ORIGINS`, the public R2/CDN domain the API serves
  *    product images from). If no asset origin is configured, production falls back to `https:` (images cannot run code) and the build prints a warning.
- *  - `script-src 'self' 'unsafe-inline'`: a deliberate, documented trade-off. A nonce would force every page to render dynamically and defeats Partial Prerendering /
- *    the static HTML shell that the SEO and performance requirements depend on (see docs/security.md). It is compensated by: no `dangerouslySetInnerHTML` anywhere,
- *    React escaping, no third-party scripts, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, a closed `connect-src` and `frame-ancestors 'none'`.
- *    `'unsafe-eval'` exists ONLY in development (React debugging); `ws:` only in development (HMR).
+ *  - `script-src 'self'` in production: the static build ships NO inline executable script (only `src=` modules, and JSON-LD data blocks that `script-src`
+ *    does not govern), and the app never creates one (no `dangerouslySetInnerHTML`, no `eval`/`new Function`, no inline event handlers). `'unsafe-inline'` was
+ *    removed on 2026-12-08 (it was inherited from the Next.js app, whose streamed server HTML needed inline scripts); `check:architecture` and csp.test.ts keep it out.
+ *    Development only: `'unsafe-inline'` (the React plugin's inline Fast Refresh preamble) and `'unsafe-eval'` (React debugging); `ws:` (HMR).
+ *    `style-src` keeps `'unsafe-inline'`: React `style={...}` attributes and the Tailwind runtime-free build still emit inline style attributes; styles cannot run code.
  *  - `worker-src 'self'` / `manifest-src 'self'`: the service worker and web manifest must be same-origin.
  */
 export interface CspInput {
-  /** `NEXT_PUBLIC_SUPABASE_URL` */
+  /** `VITE_SUPABASE_URL` */
   supabaseUrl?: string;
-  /** `NEXT_PUBLIC_API_BASE_URL`: the public Spring Boot origin used by browser API calls */
+  /** `VITE_API_BASE_URL`: the public Spring Boot origin used by browser API calls */
   apiUrl?: string;
-  /** `NEXT_PUBLIC_ASSET_ORIGINS`: comma-separated origins images are served from */
+  /** `VITE_ASSET_ORIGINS`: comma-separated origins images are served from */
   assetOrigins?: string;
   development?: boolean;
   /** The site is served over HTTPS (adds `upgrade-insecure-requests`). Off for plain-http local development. */
@@ -62,7 +63,7 @@ export function buildCsp(input: CspInput): string {
 
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
-    ["script-src", ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : [])]],
+    ["script-src", ["'self'", ...(dev ? ["'unsafe-inline'", "'unsafe-eval'"] : [])]],
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", img],
     ["font-src", ["'self'", "data:"]],

@@ -29,6 +29,8 @@ Exit 0 = the full acceptance run is possible, 3 = partial (the missing variables
 | `E2E_HOSTED_SUPABASE_PROJECT=<ref>`, `E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes` | **any suite that signs in or creates an identity.** You are declaring that this project may receive test identities. If it also serves real customers, do not set them: provide a dedicated test project. |
 | `STAFF_EMAIL`, `STAFF_PASSWORD` | a **dedicated, already confirmed** staff identity of that project. The API's first administrator is that identity; seeding and every staff journey use it. |
 | `E2E_SUPABASE_SECRET_KEY` | **server-side only**, in the runner: creates and removes dedicated test identities (a second customer, owner/manager/staff accounts) and assigns trusted roles. Never sent to a browser, never written to the report or `env.sh`. |
+| `E2E_ASSET_BASE_URL` | the public base URL product images are served from (R2's public domain; the local stack's MinIO bucket, written by `e2e/stack/up.sh`). The image checks of `run.mjs` and `admin/run.mjs` fail with "not set" without it (they used to hard-code an old `:9000` MinIO port). |
+| `E2E_LOOKUP_LIMIT` | the API's configured `reservation.lookup` rate limit (default 20; the local stack sets 200). The real-429 check requires the 429 within this many calls. |
 | `E2E_INBOX_COMMAND`, `E2E_CUSTOMER_EMAIL_TEMPLATE` | real **registration with e-mail verification** through the sign-up UI. See below. |
 
 A suite whose variables are missing is reported **BLOCKED** with the variable names, never as passed, and the run exits non-zero. The report says so in its first lines.
@@ -82,7 +84,30 @@ Single suites: `npm run e2e:public` (no identity needed), `e2e:storefront`, `e2e
 ## Safety rules the tooling enforces
 
 * The API and web URLs must be loopback and named explicitly; `E2E_TARGET_CONFIRM` must equal `API_URL`; the API must identify itself as a never-configured or seeded test store (`scripts/e2e-target-guard.mjs`).
-* The hosted project is used only when named and declared a dedicated test project. A secret key in `SUPABASE_PUBLIC_KEY` or in any `NEXT_PUBLIC_*` variable is refused. The privileged key stays in the runner process.
+* The hosted project is used only when named and declared a dedicated test project. A secret key in `SUPABASE_PUBLIC_KEY` or in any `VITE_*` variable is refused. The privileged key stays in the runner process.
+### Fully local variant (no hosted project): Supabase CLI + Mailpit
+Used for the Vite migration acceptance (`docs/migration/report.md`) when no hosted test project was available. Everything is on loopback and holds only test data.
+
+1. **Supabase CLI stack** (needs Docker; ≥ 6 CPU / 8 GB for Supabase + Postgres + MinIO + API + Chromium):
+   `supabase start --workdir ../ana-depot-api/dev -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta,storage-api`
+   (API `http://127.0.0.1:54321`, Mailpit `http://127.0.0.1:54324`). If the config names a signing-key file that does not exist, create it with `supabase gen signing-key` first
+   (`../ana-depot-api/docs/local-supabase.md`).
+2. **Identities**: create the staff identity with the local secret key (Auth admin API, `email_confirm: true`, `app_metadata.roles = ["admin"]`), address `…@ana-depot.test`.
+   Keep the local secret key in a mode-600 file in the runner, never in `.env*` or a `VITE_*` variable.
+3. **Environment** (in addition to the stack's `env.sh`):
+   `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_PUBLIC_KEY=<local publishable key> E2E_HOSTED_SUPABASE_PROJECT=local-cli E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes`
+   `STAFF_EMAIL STAFF_PASSWORD E2E_SUPABASE_SECRET_KEY` (local values), `E2E_INBOX_COMMAND="node e2e/stack/mailpit-inbox.mjs" E2E_CUSTOMER_EMAIL_TEMPLATE='e2e+{run}@ana-depot.test'`.
+   `npm run e2e:preflight` must report every capability READY.
+4. `WEB_PORT=3100 bash e2e/stack/up.sh` (Postgres :55432, MinIO :59000, API :8086, wrangler dev :3100). For the crawler-view SEO checks build with `PRERENDER_CATALOG=required`
+   so a catalog-less build fails instead of silently skipping product pages.
+5. Run `npm run test:e2e:chromium`, the auth suites (`e2e:real`, `e2e:auth-flows`, `e2e:oauth`, `e2e:app-context`), and the full-stack browser spec:
+   `E2E_FULL_STACK=1 WEB_URL=http://127.0.0.1:3100 npx playwright test --project=full-stack` (`e2e/spa/full-stack.spec.ts`: customer journey, staff lifecycle, rejection,
+   customer-vs-admin authorization against the API, image upload through presigned URLs; every outcome is read back from the API). `E2E_EVIDENCE_DIR=<dir>` saves screenshots.
+6. Clear rate limits between suites: `truncate rate_limit_counters` on the stack database.
+
+What this variant does **not** prove: hosted-project settings (SMTP, key rotation, redirect allow-list, dashboard role edits), real OAuth providers, R2 itself (MinIO speaks the same
+presigned-URL protocol), Cloudflare's edge (wrangler dev runs the same static-assets engine locally), TLS/HSTS.
+
 * After the run, the runner deletes the identities created **during that run** (addresses ending `@example.test`, or starting with the test-address template's prefix), never the staff account.
 * Rate-limit counters of the isolated database are cleared between suites (the suites test the limits themselves).
 
