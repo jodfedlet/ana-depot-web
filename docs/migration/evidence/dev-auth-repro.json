@@ -1,0 +1,408 @@
+{
+  "site": "https://dev.anadepot.com",
+  "at": "2026-12-08T23:09:42.680Z",
+  "scenarios": [
+    {
+      "name": "A direct /fr/auth/login (fresh profile)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr/auth/login"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    },
+    {
+      "name": "A' direct /fr/auth/login after the worker controls the site",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr/auth/login"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": true,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": true
+    },
+    {
+      "name": "B refresh /fr/auth/login?next=%2Fadmin (worker in control)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": true,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": true,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()",
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": true
+    },
+    {
+      "name": "C direct /fr/auth/login?next=%2Fadmin",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    },
+    {
+      "name": "I direct /ht/auth/login?next=%2Fadmin",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/ht/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/ht/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/ht/auth/login?next=%2Fadmin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    },
+    {
+      "name": "callback /fr/auth/callback?next=%2Fadmin (what Supabase returns to)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr/auth/callback?next=%2Fadmin&code=<redacted>"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr/auth/callback?next=%2Fadmin&code=<redacted>",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/callback?next=%2Fadmin&code=<redacted>",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    },
+    {
+      "name": "H direct /fr/admin",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr/admin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr/admin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/admin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    },
+    {
+      "name": "in-app: /fr -> footer admin link -> gate -> login (client-side)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr/admin",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/settings",
+          "method": "GET",
+          "status": 200,
+          "type": "fetch",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [],
+      "loginRendered": false,
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+      "title": "Se connecter \u00b7 Ana D\u00e9p\u00f4t",
+      "h1": "Se connecter",
+      "swControlled": true
+    },
+    {
+      "name": "D in-app login -> click Google (stop at Google, no sign-in)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr/admin",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+        "https://accounts.google.com/v3/signin/identifier?<google parameters removed>"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/settings",
+          "method": "GET",
+          "status": 200,
+          "type": "fetch",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fdev.anadepot.com%2Ffr%2Fauth%2Fcallback%3Fnext%3D%252Fadmin&code_challenge=<redacted>&code_challenge_method=s256",
+          "method": "GET",
+          "status": 302,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://accounts.google.com/o/oauth2/v2/auth?<google parameters removed>",
+          "method": "GET",
+          "status": 302,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fdev.anadepot.com%2Ffr%2Fauth%2Fcallback%3Fnext%3D%252Fadmin&code_challenge=<redacted>&code_challenge_method=s256"
+        },
+        {
+          "url": "https://accounts.google.com/v3/signin/identifier?<google parameters removed>",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": "https://accounts.google.com/o/oauth2/v2/auth?<google parameters removed>"
+        },
+        {
+          "url": "https://accounts.google.com/_/bscframe",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [],
+      "reachedGoogle": true,
+      "finalUrl": "https://accounts.google.com/v3/signin/identifier?<google parameters removed>",
+      "title": "Connexion\u00a0: comptes Google",
+      "h1": "Connexion",
+      "swControlled": false
+    },
+    {
+      "name": "D' back from Google to the login page (bfcache enabled, as in a normal browser)",
+      "bypassSW": false,
+      "urls": [
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr",
+        "https://dev.anadepot.com/fr/admin",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+        "https://accounts.google.com/v3/signin/identifier?<google parameters removed>",
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/settings",
+          "method": "GET",
+          "status": 200,
+          "type": "fetch",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fdev.anadepot.com%2Ffr%2Fauth%2Fcallback%3Fnext%3D%252Fadmin&code_challenge=<redacted>&code_challenge_method=s256",
+          "method": "GET",
+          "status": 302,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://accounts.google.com/o/oauth2/v2/auth?<google parameters removed>",
+          "method": "GET",
+          "status": 302,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": "https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fdev.anadepot.com%2Ffr%2Fauth%2Fcallback%3Fnext%3D%252Fadmin&code_challenge=<redacted>&code_challenge_method=s256"
+        },
+        {
+          "url": "https://accounts.google.com/v3/signin/identifier?<google parameters removed>",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": "https://accounts.google.com/o/oauth2/v2/auth?<google parameters removed>"
+        },
+        {
+          "url": "https://accounts.google.com/_/bscframe",
+          "method": "GET",
+          "status": 200,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        },
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": true,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "error": "locator.textContent: Timeout 30000ms exceeded.",
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": true
+    },
+    {
+      "name": "L direct /fr/auth/login?next=%2Fadmin with the worker blocked",
+      "bypassSW": true,
+      "urls": [
+        "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin"
+      ],
+      "network": [
+        {
+          "url": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+          "method": "GET",
+          "status": 404,
+          "type": "document",
+          "viaServiceWorker": false,
+          "redirectedFrom": null
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 ()"
+      ],
+      "finalUrl": "https://dev.anadepot.com/fr/auth/login?next=%2Fadmin",
+      "title": "Page introuvable \u00b7 Nou pa jwenn paj sa a \u2014 Ana D\u00e9p\u00f4t",
+      "h1": "Page introuvable",
+      "swControlled": false
+    }
+  ],
+  "note": "Read-only reproduction on dev.anadepot.com (no sign-in). Supabase code/state/code_challenge values redacted; Google URLs cut to origin+path. Script: e2e/artifacts/review/dev-auth-repro.mjs"
+}

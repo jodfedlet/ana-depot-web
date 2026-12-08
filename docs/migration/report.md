@@ -170,6 +170,39 @@ Every change is marked `F4` in the suite. None weakens a business assertion: whe
 6. U6: a native Creole review.
 7. Only then, with the owner's authorization: moving the domain (§10).
 
+### 0.7 Incident 2026-12-08: dev.anadepot.com sign-in ("Redirection…", then "Page introuvable" from `sw.js`)
+
+**Root cause: the host, not the application.** `dev.anadepot.com` is served by a **Render static site** (every response carries Render's `rndr-id` header, behind the Cloudflare proxy), deployed 2026-12-08 18:01 UTC outside this repository (no Render configuration exists in it). `docs/deployment.md` puts dev on the Cloudflare Worker `ana-depot-web-spa-dev`. Render does not read Cloudflare's `dist/_redirects` and `dist/_headers`: it serves them as public files (`GET /_redirects` → 200 `binary/octet-stream`) and applies neither. So:
+- only prerendered pages exist there (`/fr`, `/fr/products`, info pages); **every other app route is a real 404** with the plain `dist/404.html` ("Page introuvable · Nou pa jwenn paj sa a", 693 bytes): `/fr|ht/auth/login` (with or without `?next=`), **`/fr|ht/auth/callback`**, `/fr/admin`, `/fr/account`, cart, product pages…;
+- **no security headers at all**: no CSP, no `frame-ancestors`/anti-framing, no `no-store` on private pages (cf-smoke: "no CSP", "frameable", "private page is cacheable").
+
+**Why the 404 "came from `sw.js`".** After a first visit the worker controls the site; a private navigation (`/auth/**`, `/admin/**`) is classified `private-page` and answered by `fetch(request)` straight from the network, never from a cache (`src/pwa/policy.js`, `sw.js#privatePage`). It passes the host's 404 through unchanged, so DevTools shows `sw.js` as the initiator. With the worker blocked (scenario L) the answer is the same 404. The worker does not create, rewrite or cache it, and it never sees cross-origin navigations (Supabase, Google).
+
+**The two screenshots.** Reached from inside the app (`/fr` → footer → `/admin` → gate → login, all client-side) the sign-in page renders and the Google button works: `supabase.co/auth/v1/authorize` (provider=google, PKCE S256, `redirect_to=https://dev.anadepot.com/fr/auth/callback?next=%2Fadmin`) → 302 `accounts.google.com`. "Redirection…" is the state while the browser leaves for Google. Any load of the login URL itself (direct, refresh, or **back from Google**, which reloads it in Chromium, Firefox and WebKit; no back/forward-cache restore was observed) is the host's 404: screenshot 2. Completing Google would return to `/fr/auth/callback?code=…`, also a 404 there, so **sign-in can never complete on that host**.
+
+**Not contributing (checked):**
+- Service worker: navigation classes, SPA fallback (the worker has none: routing is the host's), query strings (passed through), unknown routes (real 404 kept), OAuth (cross-origin, bypassed), stale shells (private pages are never cached or served from cache). On a correct host, 27/27 below.
+- React Router: `auth/login|sign-up|forgot-password|update-password|error` and `auth/callback` are registered under `/:locale`; `*` is last; the callback shows a loading state, never not-found; the admin gate sends signed-out visitors to `/auth/login?next=/admin`.
+- Supabase (public endpoints only): Google and e-mail enabled; `/authorize` → Google with the right `redirect_uri` (`…supabase.co/auth/v1/callback`) and `redirect_to`. PKCE (`@supabase/ssr` cookie verifier, `detectSessionInUrl: false`, single `exchangeCodeForSession` in `lib/auth/callback.ts`). The hosted **redirect allow-list could not be read** (dashboard access): see below.
+- `next`: the official `safeNextPath` (same origin only; `//`, `https://`, `/\`, `javascript:` → `/account`), applied when starting OAuth and again in the callback.
+
+**Changes (no application behaviour changed):**
+- `scripts/cf-smoke.mjs`: new check "the host applies the generated routing and header rules" (`/_redirects` and `/_headers` must not be served; names Render when `rndr-id` is present). dev: FAIL with that diagnosis (49 of 65 checks fail there); local Cloudflare runtime: 65/65.
+- `e2e/real-supabase/oauth-callback-routing.mjs` (`npm run e2e:oauth-callback`), 27 checks, service worker in control, real local Supabase PKCE codes, real API: login fr/ht with and without `next` (direct and refresh: 200 shell through the worker), callback without code → `/auth/error`, `/fr/admin` signed out → login `next=/admin`, unknown pages stay real 404s, in-app navigation; callback with a real code and `next=/admin` → `/fr|ht/admin/dashboard` (`/api/v1/me` 200), refresh right after, the code used once and removed from the address bar; existing session; expired session with the refresh token revoked → sign-in with `next=/admin`; unsafe/missing `next` through the real callback → `/fr/account`. **Negative control:** the same suite against a plain static server that ignores `_redirects` like Render (`e2e/artifacts/review/plain-static-host.mjs`) reproduces dev exactly (`404 sw=true`, "Page introuvable", callback 404 with the code left in the URL): 24 of 27 fail; the 3 that pass do not depend on the host.
+
+**Regression run after the change (local stack, Cloudflare runtime):** `check:all` (lint, typecheck, 677/677 unit), gate: CI build, `check:architecture`, `check:bundle-secrets`, cf-smoke **65/65**, SPA 45/45, stub 24/24, admin-entry 123/123, oauth-list 8/8, unavailable 13/13, pwa-update 21/21, e2e:pwa 68/68; authentication: **e2e:oauth-callback 27/27**, e2e:real 59/59, e2e:oauth 21/21, e2e:app-context 34/34, full-stack 5/5, e2e:auth-flows 45/45 (with its stub API).
+
+**Evidence:** [dev-auth-repro.json](evidence/dev-auth-repro.json) (Chromium on dev.anadepot.com, read-only, no sign-in; Supabase `code`/`state` redacted, Google URLs cut to origin+path). The Google consent screen and a Google account round trip were **not** executed (no test Google account; production identities not used).
+
+**Required to fix dev (external, needs the owner's authorization; nothing was deployed or changed):**
+1. Serve dev from the documented host: `npm run cf:deploy:dev` (Worker `ana-depot-web-spa-dev`, build variables of `docs/deployment.md`), then move `dev.anadepot.com` from the Render origin to that Worker (Cloudflare → Worker → Domains & Routes; the DNS record currently proxies to Render). Then `node scripts/cf-smoke.mjs https://dev.anadepot.com --api=<dev API origin>` must be 65/65.
+   Keeping Render instead would need its own rewrite and header rules re-created by hand in Render (a rule per app route; Render cannot give unknown `/fr/**` the localized 404 shell). Not recommended.
+2. Supabase (hosted project) → Authentication → URL configuration: allow `https://dev.anadepot.com/fr/auth/callback` and `https://dev.anadepot.com/ht/auth/callback` (or `https://dev.anadepot.com/**`), Site URL as documented. Not verifiable here.
+3. Google Cloud OAuth client: authorized redirect URI `https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/callback` (observed in use; Google accepted the request up to its sign-in page).
+4. After the move: a real Google sign-in on dev with a test account, ending on `/fr/admin` (staff) or `/fr/account`.
+
+Visitors whose worker is installed need nothing: it never cached these pages and will pass the new host's 200 through.
+
 ## 1. Architecture (unchanged since the migration)
 
 ```

@@ -31,6 +31,7 @@
     "e2e:auth-flows": "node e2e/real-supabase/auth-flows.mjs",
     "e2e:app-context": "node e2e/real-supabase/app-context.mjs",
     "e2e:oauth": "node e2e/real-supabase/oauth-flows.mjs",
+    "e2e:oauth-callback": "node e2e/real-supabase/oauth-callback-routing.mjs",
     "e2e:stub": "node e2e/stub-supabase/run.mjs",
     "e2e:admin-entry": "node e2e/stub-supabase/admin-entry.mjs",
     "e2e:oauth-list": "node e2e/stub-supabase/oauth-env-list.mjs",
