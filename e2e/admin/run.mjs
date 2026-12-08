@@ -184,7 +184,7 @@ await run("products", async () => {
   check("choosing the category loads ITS attributes and variant axes from the API", /Couleur E2E/.test(await bodyText(page)) && /Taille E2E/.test(await bodyText(page)));
   await page.getByLabel("Nom (français)").fill(E2E.prodFr);
   await page.getByLabel("Nom (créole haïtien)").fill(E2E.prodHt);
-  await page.getByLabel("Référence (SKU, facultatif)").fill(E2E.sku);
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
   await page.getByLabel("Couleur E2E").selectOption({ label: "Rouge" });
   await page.getByLabel("Prix de détail (HTG)").fill("1500.00");
   await page.getByLabel("Vendre en USD").check();
@@ -272,11 +272,37 @@ await run("products", async () => {
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Doublon ${stamp}`);
-  await page.getByLabel("Référence (SKU, facultatif)").fill(E2E.sku);
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
   await page.getByLabel("Prix de détail (HTG)").fill("100.00");
   await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
   await sleep(1500);
   check("a duplicate SKU is refused with a translated message", /déjà utilisée/.test(await bodyText(page)) && (await admin("GET", `/admin/products?q=Doublon ${stamp}`)).body.items.length === 0);
+
+  // SKU is mandatory to publish (owner decision 2026-12-08): the form blocks publishing and names the SKU; a draft may still be saved without one;
+  // the API refuses to activate it (422 sku_required) and PostgreSQL refuses a published product without one (products_sku_required_unless_draft).
+  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await settle(page, 900);
+  await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
+  await page.getByLabel("Nom (français)").fill(`Sans référence ${stamp}`);
+  await page.getByLabel("Nom (créole haïtien)").fill(`San referans ${stamp}`);
+  await page.getByLabel("Couleur E2E").selectOption({ label: "Rouge" }).catch(() => {});
+  await page.getByLabel("Prix de détail (HTG)").fill("100.00");
+  await page.getByRole("button", { name: "Publier" }).last().click();
+  await sleep(800);
+  const gapBox = await page.locator("#publish-gaps").innerText().catch(() => "");
+  check("publishing without a SKU is blocked in the form, which names the missing reference", /Il manque ceci pour publier/.test(gapBox) && /Référence \(SKU\)/.test(gapBox)
+    && (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items.length === 0, gapBox.slice(0, 160));
+  await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  await sleep(1500);
+  const noSkuDraft = (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items[0];
+  check("a DRAFT can still be saved without a SKU", !!noSkuDraft && noSkuDraft.status === "DRAFT" && !noSkuDraft.sku, JSON.stringify(noSkuDraft ?? null).slice(0, 120));
+  if (noSkuDraft) {
+    const act = await admin("PATCH", `/admin/products/${noSkuDraft.id}/status`, { status: "ACTIVE" });
+    check("the API refuses to publish it: 422 sku_required, and it stays a draft", act.status === 422 && act.body?.code === "sku_required" && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).body.status === "DRAFT", `${act.status} ${act.body?.code}`);
+    // Remove it: it shares this run's category, so the SKU search further down would otherwise list it too.
+    const rm = await admin("DELETE", `/admin/products/${noSkuDraft.id}`, undefined, key());
+    check("the SKU-less draft is removed again (no test data left in this run's category)", rm.status === 204 && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).status === 404, String(rm.status));
+  }
 
   // concurrency on products
   await page.goto(`${env.WEB}/fr/admin/products/${state.prodId}`);
@@ -500,7 +526,8 @@ await run("reservations", async () => {
   let id = (await admin("GET", `/admin/reservations?q=${ref}`)).body.items[0].id;
   let d = await resDetail(id);
   const t1 = await bodyText(page);
-  check("detail shows the snapshot lines, the order's one-currency total and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 1 && d.balances[0].currency === "HTG" && t1.includes(env.TERMS) && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
+  // Harness fix: env.TERMS was removed from lib.mjs in 2ca5054 (2026-12-01), so this compared against "undefined". The version is the one the API publishes.
+  check("detail shows the snapshot lines, the order's one-currency total and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 1 && d.balances[0].currency === "HTG" && t1.includes((await publicApi("/store/policies")).termsVersion ?? "(no terms version published)") && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
   check("the price the server applied to each line is shown (not recomputed in the browser)", d.lines.length === 2 && d.lines.every((l) => l.currency === "HTG" && t1.includes(money(Number(l.unitPrice), "HTG"))));
   await shot(page, "admin-08-reservation-detail-1280");
 
@@ -516,7 +543,8 @@ await run("reservations", async () => {
   check("the screen separates them (internal marked staff-only)", /Personnel uniquement/.test(await bodyText(page)));
 
   // 4-5. accept (does not mean paid or ready), ready
-  await page.getByRole("button", { name: "Accepter", exact: true }).click();
+  // F4 (3375fa0, 2026-11-29): the order lifecycle button says "Confirmer" (was "Accepter"); that commit updated the dialog matcher but not this one.
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
   d = await resDetail(id);
   check("accepting sets CONFIRMED only: still UNPAID and not ready", d.status === "CONFIRMED" && d.paymentStatus === "UNPAID" && d.readyAt === null);
@@ -658,7 +686,7 @@ await run("reservations", async () => {
   // 15. two staff members: the second accept is refused and the screen refreshes
   const race = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
   await page.goto(`${env.WEB}/fr/admin/reservations/${race.reference}`); await settle(page, 1200);
-  await page.getByRole("button", { name: "Accepter", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await admin("POST", `/admin/reservations/${race.id}/reject`, { reason: "CANNOT_FULFILL" }, key()); // someone else decided first
   await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
   check("a concurrent decision is refused (409 invalid_status), nothing is overwritten, the screen shows the real state", (await resDetail(race.id)).status === "REJECTED" && /n'est pas possible dans l'état actuel/.test(await bodyText(page)));
@@ -682,7 +710,13 @@ await run("customers", async () => {
   const cid = page.url().match(/customers\/([0-9a-f-]{36})/)[1];
   const c = (await admin("GET", `/admin/customers/${cid}`)).body;
   const dt = await bodyText(page);
-  check("the per-currency summary shows collected HTG and USD separately (never one total)", /Valeur des commandes retirées/.test(dt) && dt.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG")) && dt.includes(money(Number(c.summary.collectedByCurrency.USD), "USD")), JSON.stringify(c.summary.collectedByCurrency));
+  // Changed expectation (F4): this guest had HTG and USD in one order. Since be01961/327b2d5 (2026-11-29) an order has ONE currency, and every guest order is its own
+  // customer record (ReservationServiceImpl.customerOf: a phone number is not proof of identity), so a guest can no longer hold two currencies. The page must
+  // show the collected HTG under HTG and NO USD amount (a dash), never one total. The two-currency rendering is covered by src/features/admin/common.test.tsx.
+  const sumBox = page.locator("dl").filter({ hasText: "HTG" }).filter({ hasText: "USD" }).first();
+  const sumText = (await sumBox.innerText()).replace(/\s+/g, " ");
+  check("the per-currency summary shows collected HTG under HTG and nothing invented for USD (never one total)", /Valeur des commandes retirées/.test(dt) && Object.keys(c.summary.collectedByCurrency).join() === "HTG"
+    && sumText.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG").replace(/\s+/g, " ")) && /USD —/.test(sumText) && !/\d\s*USD/.test(sumText), `${JSON.stringify(c.summary.collectedByCurrency)} | ${sumText}`);
   check("the reservation history lists the reservation with its status", dt.includes(state.mainRef) && /Retirée/.test(dt));
   await shot(page, "admin-12-customer-1280");
 
@@ -814,3 +848,4 @@ await run("responsive-i18n", async () => {
 console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed`);
 console.log(pageErrors.length ? `page errors:\n${pageErrors.join("\n")}` : "no unexpected page errors");
 await browser.close();
+process.exit(results.some((r) => !r.ok) ? 1 : 0);   // a failing check must fail the run, and lib.mjs records results/<suite>.json on exit (it never did after a clean finish)

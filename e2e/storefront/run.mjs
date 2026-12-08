@@ -327,7 +327,7 @@ await run("guest", async () => {
   check("confirmation shows a real backend reference", !!guestRef, guestRef);
   check("double-click sent exactly ONE request (with one Idempotency-Key)", posts.length === 1 && !!posts[0].headers["idempotency-key"], String(posts.length));
   check("the request carried no prices or totals", !/price|total|amount|unitPrice/i.test(posts[0].body), posts[0].body.slice(0, 160));
-  check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Commande reçue/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Confirmée/.test(t));
+  check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Commande enregistrée/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Confirmée/.test(t));
   check("confirmation shows the SERVER's total in the order's one currency (HTG 5 800 = 2 800 + 2 × 1 500)", t.includes(money(5800, "HTG")) && !t.includes(money(21, "USD")) && !t.includes(money(5800, "USD")));
   await shot(page, "08-confirmation-1280");
   const cartAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"));
@@ -484,12 +484,19 @@ await run("insufficient", async () => {
   await adjust(P.hammer.id, "REDUCE", 4); // someone else took the units after the cart check
   try {
     await page.getByRole("button", { name: "Passer la commande" }).click();
-    await page.getByText(/Commande non envoyée/).waitFor({ timeout: 10000 });
+    await page.getByText(/Commande non enregistrée/).waitFor({ timeout: 10000 });
     const t = await bodyText(page);
     check("the server's 409 is shown as a translated message, no raw detail", /Le stock ne suffit plus/.test(t) && !/Only \d+ available|insufficient_stock|409/.test(t));
     check("nothing was reserved", (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items.length === 0);
     check("the cart is kept so the customer can fix it", (await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"))).length === 1);
-    check("the cart check now flags the line and blocks sending", /Retour au panier/.test(t) || (await page.getByRole("button", { name: "Passer la commande" }).isDisabled()));
+    // Changed expectation (F4): the cart used to compare the quantity with the public count and flag the line. Since be01961/327b2d5 (2026-11-29) no count is
+    // published (lib/cart.ts checkLine: "the server rejects an oversell"); a line is flagged only when it is out of stock, and this one still has units. The
+    // guard that blocks sending is the server: sending again is refused again, with the same translated message, and still nothing is reserved.
+    await page.getByRole("button", { name: "Passer la commande" }).click();
+    await sleep(1500);
+    const t2 = await bodyText(page);
+    check("sending again is refused again by the server (the oversell guard), with the translated message, and nothing is reserved",
+      /Commande non enregistrée/.test(t2) && /Le stock ne suffit plus/.test(t2) && !page.url().includes("/confirmation/") && (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items.length === 0);
     await shot(page, "12-insufficient-1280");
   } finally { await adjust(P.hammer.id, "ADD", 4); }
 });
@@ -643,7 +650,7 @@ await run("accounts", async () => {
   await page.getByLabel("Prénom").fill("Chloé");
   await page.getByLabel("Nom", { exact: true }).fill("Client");
   await page.getByLabel("Téléphone").fill(customerPhone);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer les modifications" }).click(); // F4 (6568313, 2026-11-29): the profile page also has the currency-preference form ("Enregistrer la préférence")
   await sleep(1200);
   const prof = await (await fetch(`${env.API}/api/v1/me/profile`, { headers: { Authorization: `Bearer ${customerToken}` } })).json();
   check("profile is saved in the BACKEND (not the browser)", prof.firstName === "Chloé" && prof.phone === customerPhone, JSON.stringify(prof));
@@ -755,7 +762,9 @@ await run("mobile", async () => {
   await shot(page, `${n++}-mobile-search-390`);
   // cart, reserve, tracking detail
   await addFromPage(page, slugs.pot, { qty: 1 });
-  await addFromPage(page, slugs.tee, { currency: "USD", variant: "S", qty: 1 });
+  // F4 (be01961/327b2d5, 2026-11-29): one currency per order, chosen in the header, which at 390px is inside the menu. The cart only feeds the 390px
+  // overflow checks below, so the tee joins the pot in HTG (the default) instead of switching to USD.
+  await addFromPage(page, slugs.tee, { variant: "S", qty: 1 });
   for (const [name, path] of [["cart", "/fr/cart"], ["reserve", "/fr/reserve"]]) {
     await page.goto(`${env.WEB}${path}`);
     await settle(page);

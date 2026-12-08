@@ -92,7 +92,7 @@ export const adminCatalog: typeof frAdminCatalog = {
         descHt: "Deskripsyon (kreyòl ayisyen)",
         brand: "Mak (si w vle)",
         sku: "Referans (SKU)",
-        skuHint: "Si w vle, menm pou pibliye. Yon kòd inik pou w ka jwenn pwodwi a. Li pa oblije parèt devan kliyan yo.",
+        skuHint: "Yon kòd inik pou w ka jwenn pwodwi a. Li pa oblije parèt devan kliyan yo.",
         translationHint: "Ekri non an nan de lang yo. Si yon lang manke, yo ap make l nan lis la.",
       },
       images: {
