@@ -62,7 +62,7 @@ export const legal: typeof frLegal = {
   cookies: {
     lead: "Sit la mete kèk cookies pou lang lan, monnen ki parèt la ak koneksyon an. Yo pa sèvi pou piblisite.",
     s1h: "Lang",
-    s1p: "Yon cookie (ana_locale) sonje franse oswa kreyòl, pou louvri sit la nan menm lang lan. Seleksyon Français | Kreyòl la, anlè paj la, chanje chwa sa a epi l rete sou paj kote w ye a.",
+    s1p: "Yon cookie (ana_locale) ak memwa navigatè a (ana.locale) sonje lang ou (angle, franse oswa kreyòl), pou louvri sit la nan menm lang lan. Seleksyon lang lan, anlè paj la, chanje chwa sa a epi l rete sou paj kote w ye a.",
     s2h: "Monnen",
     s2p: "Yon cookie (ana_currency) ak memwa navigatè a (ana.currency) sonje HTG oswa USD. Sa chwazi ki pri pwodwi a pou montre. Pa gen okenn pri ki konvèti.",
     s3h: "Koneksyon",

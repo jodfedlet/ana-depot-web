@@ -23,18 +23,26 @@ describe("classify: what the worker may touch", () => {
   });
 
   it("serves public storefront pages from the saved copy only for an allow-list of paths", () => {
-    for (const p of ["/", "/fr", "/ht", "/fr/products", "/fr/products/clou-acier", "/ht/cart", "/fr/search", "/fr/info/privacy"]) expect(nav(p)).toBe("page");
+    for (const p of ["/", "/products", "/products/clou-acier", "/categories", "/categories/maison", "/cart", "/search", "/info/privacy"]) expect(nav(p)).toBe("page");
   });
 
   it("treats every private or transactional navigation as live-only (never cached)", () => {
-    for (const p of ["/fr/admin", "/fr/admin/products/1", "/ht/account", "/fr/account/profile", "/fr/auth/login", "/fr/auth/callback", "/fr/reserve", "/fr/reserve/confirmation/ANA-1", "/fr/reservations", "/ht/reservations/ANA-1", "/fr/payment/return", "/ht/payment/cancelled"]) {
-      expect(nav(p)).toBe("private-page");
+    for (const p of ["/admin", "/admin/dashboard", "/admin/products/1", "/account", "/account/profile", "/auth/login", "/auth/callback", "/checkout", "/reserve", "/reserve/confirmation/ANA-1", "/reservations", "/reservations/ANA-1", "/payment/return", "/payment/cancelled"]) {
+      expect(nav(p), p).toBe("private-page");
     }
   });
 
+  it("judges an old language-prefixed address by what it points to, and never caches it", () => {
+    for (const p of ["/fr/admin", "/ht/account", "/en/auth/login", "/fr/ht/admin"]) {
+      expect(P.isPrivatePath(p), p).toBe(true);
+      expect(nav(p), p).toBe("private-page");
+    }
+    expect(nav("/fr/products")).toBe("private-page"); // redirected by the app: only the canonical address is kept
+  });
+
   it("treats an unknown page as private (safe by default)", () => {
-    expect(nav("/fr/something-new")).toBe("private-page");
-    expect(nav("/fr/products/a/b")).toBe("private-page");
+    expect(nav("/something-new")).toBe("private-page");
+    expect(nav("/products/a/b")).toBe("private-page");
   });
 
   // Requirement change (F5, docs/pwa.md "Offline catalog"): public catalog reads of the CONFIGURED API are now kept for offline reading.
@@ -80,7 +88,7 @@ describe("classify: what the worker may touch", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       expect(classify(`${ORIGIN}/api/v1/reservations`, { method })).toBe("bypass");
       expect(classify(`${ORIGIN}/api/v1/products`, { method })).toBe("bypass");
-      expect(classify(`${ORIGIN}/fr/cart`, { method, mode: "navigate" })).toBe("bypass");
+      expect(classify(`${ORIGIN}/cart`, { method, mode: "navigate" })).toBe("bypass");
     }
     expect(classify(`${ORIGIN}/assets/a-1.js`, { hasRange: true })).toBe("bypass");
   });
@@ -168,13 +176,8 @@ describe("cache versions and isolation", () => {
 });
 
 describe("offline fallbacks", () => {
-  it("a locale page falls back only to itself, without its fragment", () => {
-    expect(P.fallbackKeys(`${ORIGIN}/fr/products?q=a#top`)).toEqual([`${ORIGIN}/fr/products?q=a`]);
-  });
-  it("a bare path tries the visitor's language first", () => {
-    expect(P.fallbackKeys(`${ORIGIN}/`, "ht-HT,ht;q=0.9")).toEqual([`${ORIGIN}/ht`, `${ORIGIN}/fr`]);
-    expect(P.fallbackKeys(`${ORIGIN}/cart`, "fr-FR,fr;q=0.9,ht;q=0.5")).toEqual([`${ORIGIN}/fr/cart`, `${ORIGIN}/ht/cart`]);
-    expect(P.fallbackKeys(`${ORIGIN}/`, null)[0]).toBe(`${ORIGIN}/fr`);
+  it("keys a saved page by its URL without the fragment", () => {
+    expect(P.keyOf(`${ORIGIN}/products?q=a#top`)).toBe(`${ORIGIN}/products?q=a`);
   });
   it("finds the hashed assets a page references", () => {
     const html = '<script type="module" src="/assets/index-a1.js"></script><link rel="stylesheet" href="/assets/index-b2.css"><link rel="modulepreload" href="/assets/index-a1.js"><a href="/x.js">';
@@ -198,15 +201,15 @@ describe("offline catalog: expiry and the pages it makes readable", () => {
     expect(P.catalogFreshness(now + 60_000, now)).toBe("stale");
   });
   it("maps a public product or category page to the API answers it reads", () => {
-    expect(P.catalogKeysForPage(`${ORIGIN}/fr/products/clou-acier`, API)).toEqual([`${API}/api/v1/products/clou-acier`]);
-    expect(P.catalogKeysForPage(`${ORIGIN}/ht/categories/maison?x=1#top`, API)).toEqual([`${API}/api/v1/categories/maison`]);
+    expect(P.catalogKeysForPage(`${ORIGIN}/products/clou-acier`, API)).toEqual([`${API}/api/v1/products/clou-acier`]);
+    expect(P.catalogKeysForPage(`${ORIGIN}/categories/maison?x=1#top`, API)).toEqual([`${API}/api/v1/categories/maison`]);
   });
   it("maps nothing for other pages, private pages, or a build without an API origin", () => {
-    for (const p of ["/fr", "/fr/products", "/fr/cart", "/fr/admin/products/1", "/fr/reservations/ANA-1", "/fr/products/a/b", "/xx/products/a"]) {
+    for (const p of ["/", "/products", "/cart", "/admin/products/1", "/reservations/ANA-1", "/products/a/b", "/xx/products/a", "/fr/products/a"]) {
       expect(P.catalogKeysForPage(`${ORIGIN}${p}`, API)).toEqual([]);
     }
-    expect(P.catalogKeysForPage(`${ORIGIN}/fr/products/clou-acier`, "")).toEqual([]);
-    expect(P.catalogKeysForPage(`${ORIGIN}/fr/products/clou-acier`, null)).toEqual([]);
+    expect(P.catalogKeysForPage(`${ORIGIN}/products/clou-acier`, "")).toEqual([]);
+    expect(P.catalogKeysForPage(`${ORIGIN}/products/clou-acier`, null)).toEqual([]);
   });
   it("keeps the catalog cache bounded", () => {
     expect(P.MAX_ENTRIES.api).toBeGreaterThan(0);

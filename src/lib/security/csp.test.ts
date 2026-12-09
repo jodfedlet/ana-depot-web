@@ -33,6 +33,12 @@ describe("buildCsp", () => {
     expect(directive(csp, "connect-src")).not.toContain("/api/v1");
     expect(directive(csp, "connect-src")).not.toContain("*");
   });
+  it("allows uploads to the exact configured object-store origin only: nothing by default, never a wildcard", () => {
+    const store = "https://acc123.r2.cloudflarestorage.com";
+    expect(directive(buildCsp({ ...base, uploadOrigins: `${store}/bucket` }), "connect-src")).toBe(`connect-src 'self' https://abc.supabase.co https://img.example.com https://cdn.example.com ${store}`);
+    expect(buildCsp({ ...base, uploadOrigins: "https://*.r2.cloudflarestorage.com" })).toBe(csp);
+    expect(csp).not.toContain("r2.cloudflarestorage.com");
+  });
   it("allows images from the asset origins, data and blob only", () => {
     expect(directive(csp, "img-src")).toBe("img-src 'self' data: blob: https://img.example.com https://cdn.example.com");
   });
@@ -85,11 +91,18 @@ const value = (lines: string[] | undefined, name: string) => lines?.find((l) => 
 
 describe("buildHeadersFile (dist/_headers)", () => {
   const rules = (env: Record<string, string | undefined>) => parseHeaders(buildHeadersFile(env, false));
-  it("every robots-disallowed section is noindex at the HTTP level, with or without a language (regression: the shell had no noindex for crawlers)", () => {
+  it("every robots-disallowed section is noindex at the HTTP level (regression: the shell had no noindex for crawlers)", () => {
     const r = rules({});
-    for (const l of ["/fr", "/ht", ""]) for (const p of PRIVATE_PATHS) for (const path of [`${l}${p}`, `${l}${p}/*`]) expect(r.get(path), path).toContain("X-Robots-Tag: noindex, nofollow");
-    expect(r.get("/fr/cart")).not.toContain("Cache-Control: private, no-store"); // the cart page is not private data: noindex only
-    expect(r.get("/fr/products/*") ?? []).not.toContain("X-Robots-Tag: noindex, nofollow");
+    for (const p of PRIVATE_PATHS) for (const path of [p, `${p}/*`]) expect(r.get(path), path).toContain("X-Robots-Tag: noindex, nofollow");
+    expect(r.get("/cart")).not.toContain("Cache-Control: private, no-store"); // the cart page is not private data: noindex only
+    expect(r.get("/products/*") ?? []).not.toContain("X-Robots-Tag: noindex, nofollow");
+  });
+  it("the former locale-prefixed addresses only redirect: revalidated and never indexed", () => {
+    const r = rules({});
+    for (const l of ["fr", "ht", "en"]) for (const path of [`/${l}`, `/${l}/*`]) {
+      expect(value(r.get(path), "Cache-Control"), path).toBe("no-cache");
+      expect(r.get(path), path).toContain("X-Robots-Tag: noindex, nofollow");
+    }
   });
   it("private sections keep no-store (every one of them is also robots-disallowed)", () => {
     for (const p of PRIVATE_PAGE_PREFIXES) expect(PRIVATE_PATHS as readonly string[]).toContain(`/${p}`);
@@ -120,35 +133,35 @@ describe("buildHeadersFile (dist/_headers)", () => {
     expect(value(all, "Content-Security-Policy-Report-Only")).toBeTruthy();
   });
   it("embed routes detach the site-wide framing headers and can be framed only by self and configured origins", () => {
-    for (const locale of ["fr", "ht"]) {
-      const embed = rules({}).get(`/${locale}/embed/*`)!;
-      expect(embed).toContain("! Content-Security-Policy");
-      expect(embed).toContain("! X-Frame-Options");
-      expect(value(embed, "X-Frame-Options")).toBeUndefined();
-      expect(value(embed, "Content-Security-Policy")).toContain("frame-ancestors 'self'");
-    }
-    const opened = value(rules({ EMBED_ALLOWED_ORIGINS: "https://partner.example" }).get("/fr/embed/*"), "Content-Security-Policy");
+    const embed = rules({}).get("/embed/*")!;
+    expect(embed).toContain("! Content-Security-Policy");
+    expect(embed).toContain("! X-Frame-Options");
+    expect(value(embed, "X-Frame-Options")).toBeUndefined();
+    expect(value(embed, "Content-Security-Policy")).toContain("frame-ancestors 'self'");
+    const opened = value(rules({ EMBED_ALLOWED_ORIGINS: "https://partner.example" }).get("/embed/*"), "Content-Security-Policy");
     expect(opened).toContain("frame-ancestors 'self' https://partner.example");
     expect(opened).not.toContain("javascript:");
   });
   it("private pages are never stored; hashed assets are immutable; HTML and the service worker revalidate", () => {
     const r = rules({});
     const privatePaths = [...r].filter(([, lines]) => lines.includes("Cache-Control: private, no-store")).map(([path]) => path);
-    expect(privatePaths).toEqual(["fr/", "ht/", ""].flatMap((l) => PRIVATE_PAGE_PREFIXES.flatMap((p) => [`/${l}${p}`, `/${l}${p}/*`])));
-    expect(privatePaths).toContain("/fr/account");
+    expect([...privatePaths].sort()).toEqual(PRIVATE_PAGE_PREFIXES.flatMap((p) => [`/${p}`, `/${p}/*`]).sort());
+    expect(privatePaths).toContain("/account");
     expect(privatePaths).toContain("/admin");
     expect(PRIVATE_PAGE_PREFIXES.join(" ")).toMatch(/admin.*account.*auth.*reservations.*payment/);
     expect(value(r.get("/assets/*"), "Cache-Control")).toContain("immutable");
     expect(value(r.get("/sw.js"), "Cache-Control")).toContain("no-cache");
-    expect(value(r.get("/fr/*"), "Cache-Control")).toBe("no-cache");
+    expect(value(r.get("/products/*"), "Cache-Control")).toBe("no-cache");
   });
   it("cannot be injected through an environment value", () => {
     const text = buildHeadersFile({ VITE_SUPABASE_URL: "https://ok.test\n/*\n  X-Evil: 1", EMBED_ALLOWED_ORIGINS: "https://p.test\nX-Evil: 1" }, false);
     expect(text).not.toContain("X-Evil");
   });
   it("warns in production when no asset origin is configured", () => {
-    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true" })).toHaveLength(1);
-    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true", VITE_ASSET_ORIGINS: "https://i.test" })).toHaveLength(0);
+    const store = { VITE_UPLOAD_ORIGINS: "https://acc.r2.cloudflarestorage.com" };
+    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true", ...store })).toHaveLength(1);
+    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true", VITE_ASSET_ORIGINS: "https://i.test", ...store })).toHaveLength(0);
+    expect(securityWarnings({ SECURITY_HTTPS_ONLY: "true", VITE_ASSET_ORIGINS: "https://i.test" })).toEqual([expect.stringContaining("VITE_UPLOAD_ORIGINS")]);
     expect(securityWarnings({}, false)).toHaveLength(0);
   });
 });

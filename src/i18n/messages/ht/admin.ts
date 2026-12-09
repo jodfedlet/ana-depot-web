@@ -182,7 +182,7 @@ export const admin: typeof frAdmin = {
       internalNote: "Nòt entèn (kliyan an p ap janm wè l)",
       internalNoteHint: "Kòmande pou pèsonèl la.",
       template: "Mete yon modèl",
-      languageName: { fr: "fransè", ht: "kreyòl ayisyen" },
+      languageName: { fr: "fransè", ht: "kreyòl ayisyen", en: "angle" },
       accept: {
         title: "Konfime kòmand sa a?",
         text: "Eta a ap vin « Konfime ». Pwodwi yo poko pare: w ap make yo pare pita.",

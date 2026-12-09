@@ -94,6 +94,7 @@ export function buildHeadersFile(env: BuildEnv, development = false): string {
 export function securityWarnings(env: BuildEnv, production = true): string[] {
   const out: string[] = [];
   if (assetOriginsOf(env.VITE_ASSET_ORIGINS).length === 0 && production) out.push("VITE_ASSET_ORIGINS is not set: img-src falls back to https:. Set it to the public image domain (R2/CDN).");
+  if (assetOriginsOf(env.VITE_UPLOAD_ORIGINS).length === 0 && production) out.push("VITE_UPLOAD_ORIGINS is not set: the Content-Security-Policy BLOCKS direct image/receipt uploads. Set it to the object store's exact origin (https://<account-id>.r2.cloudflarestorage.com).");
   if (env.VITE_CHECKOUT_TEST_ORIGIN?.trim() && production) out.push("VITE_CHECKOUT_TEST_ORIGIN is set: the checkout redirect check also allows that origin. Local verification only; never set it in a deployed build.");
   if (!flag(env.SECURITY_HTTPS_ONLY) && production) out.push("SECURITY_HTTPS_ONLY is not true: no HSTS header and auth cookies follow the page protocol. Set it for HTTPS deployments.");
   return out;

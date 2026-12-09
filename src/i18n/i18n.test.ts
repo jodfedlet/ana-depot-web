@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { en } from "./messages/en";
 import { fr } from "./messages/fr";
 import { ht } from "./messages/ht";
 import { localeNames, negotiateLocale } from "./config";
 import { formatDate, formatDateTime } from "./format";
-import { localizeHref, stripLocale } from "./navigation";
 import { createT } from "./types";
 
 type Node = string | { [k: string]: Node };
@@ -13,19 +13,33 @@ function flatten(node: Node, prefix = ""): Record<string, string> {
 }
 const frFlat = flatten(fr as unknown as Node);
 const htFlat = flatten(ht as unknown as Node);
+const enFlat = flatten(en as unknown as Node);
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 // Keys that may legitimately be identical or empty in both languages
 const SAME_OK = /history\.entry$|\.(moncash|natcash)$|^common\.sample$|catalog\.(minPlaceholder|maxPlaceholder)|product\.off$|reserve\.payment\.(moncash|natcash)|\.(min|max)$|^catalog\.sort\.name-asc$/;
 
 describe("translations", () => {
-  it("has exactly the same keys in French and Haitian Creole", () => {
+  it("has exactly the same keys in French, Haitian Creole and English", () => {
     expect(Object.keys(htFlat).sort()).toEqual(Object.keys(frFlat).sort());
+    expect(Object.keys(enFlat).sort()).toEqual(Object.keys(frFlat).sort());
   });
   it("has no empty messages", () => {
-    for (const [k, v] of [...Object.entries(frFlat), ...Object.entries(htFlat)]) expect(v.trim(), k).not.toBe("");
+    for (const [k, v] of [...Object.entries(frFlat), ...Object.entries(htFlat), ...Object.entries(enFlat)]) expect(v.trim(), k).not.toBe("");
   });
-  it("uses the same {placeholders} in both languages", () => {
-    for (const k of Object.keys(frFlat)) expect(placeholders(htFlat[k]), k).toBe(placeholders(frFlat[k]));
+  it("uses the same {placeholders} in every language", () => {
+    for (const k of Object.keys(frFlat)) {
+      expect(placeholders(htFlat[k]), `ht ${k}`).toBe(placeholders(frFlat[k]));
+      expect(placeholders(enFlat[k]), `en ${k}`).toBe(placeholders(frFlat[k]));
+    }
+  });
+  it("does not leave English identical to French (an untranslated string)", () => {
+    const sameInBoth = /^(Administration|Notifications|Instructions|Description|Pagination|Page \{[a-z]+\}.*|Contact|\{[a-z]+\}.*|version \{version\}|Invitations|Image \{n\})$/;
+    const untranslated = Object.keys(frFlat).filter((k) => frFlat[k] === enFlat[k] && frFlat[k].length > 8 && !SAME_OK.test(k) && !sameInBoth.test(frFlat[k]));
+    expect(untranslated).toEqual([]);
+  });
+  it("keeps French and Creole words out of the English interface", () => {
+    const leaked = Object.entries(enFlat).filter(([, v]) => /\b(votre|vous|commande[zr]?|magasin|ou pa|nou)\b/i.test(v));
+    expect(leaked.map(([k]) => k)).toEqual([]);
   });
   it("does not leave Haitian Creole identical to French (an untranslated string)", () => {
     const untranslated = Object.keys(frFlat).filter((k) => frFlat[k] === htFlat[k] && frFlat[k].length > 12 && !SAME_OK.test(k));
@@ -95,27 +109,17 @@ describe("translator", () => {
 });
 
 describe("locale helpers", () => {
-  it("suggests a language from Accept-Language", () => {
-    expect(negotiateLocale("ht-HT,ht;q=0.9,en;q=0.5")).toBe("ht");
-    expect(negotiateLocale("en-US,fr;q=0.8")).toBe("fr");
-    expect(negotiateLocale("en-US")).toBe("fr"); // default language
-    expect(negotiateLocale(null)).toBe("fr");
+  it("takes the first supported language of the browser's list, English otherwise", () => {
+    expect(negotiateLocale(["ht-HT", "en"])).toBe("ht");
+    expect(negotiateLocale(["es-DO", "fr-FR", "en"])).toBe("fr");
+    expect(negotiateLocale(["en-US"])).toBe("en");
+    expect(negotiateLocale(["es", "pt-BR"])).toBe("en");
+    expect(negotiateLocale([])).toBe("en");
   });
-  it("labels the languages Français and Kreyòl, never KR", () => {
+  it("labels the languages Français, Kreyòl and English, never KR", () => {
     expect(localeNames.ht.short).toBe("Kreyòl");
     expect(localeNames.fr.short).toBe("Français");
-  });
-  it("prefixes internal links only", () => {
-    expect(localizeHref("/products?x=1", "ht")).toBe("/ht/products?x=1");
-    expect(localizeHref("/", "fr")).toBe("/fr");
-    expect(localizeHref("https://example.com/a", "fr")).toBe("https://example.com/a");
-    expect(localizeHref("mailto:a@b.c", "fr")).toBe("mailto:a@b.c");
-    expect(localizeHref("#top", "fr")).toBe("#top");
-  });
-  it("strips the locale prefix", () => {
-    expect(stripLocale("/ht/products")).toBe("/products");
-    expect(stripLocale("/fr")).toBe("/");
-    expect(stripLocale("/products")).toBe("/products");
+    expect(localeNames.en.short).toBe("English");
   });
 });
 
@@ -125,6 +129,9 @@ describe("date formatting", () => {
     expect(formatDate("2026-11-14T15:20:00Z", "fr")).toBe("14 novembre 2026");
     expect(formatDateTime("2026-11-14T15:20:00Z", "ht", "short")).toBe("14 nov. 2026 · 10:20"); // UTC-5 in November
     expect(formatDate("2026-03-02T12:00:00Z", "ht", "short")).toBe("2 mas 2026");
+  });
+  it("uses English month names for English", () => {
+    expect(formatDate("2026-11-14T15:20:00Z", "en")).toContain("November");
   });
 });
 

@@ -141,7 +141,8 @@ describe("parseMe: application context fields", () => {
     expect(parseMe(ok)).toMatchObject({ accountStatus: "ACTIVE", profile: { displayName: "Marie Joseph", complete: true }, preferences: { currency: "USD", locale: null }, capabilities: ["RESERVE", "OWN_RESERVATIONS", "EDIT_PROFILE", "EDIT_PREFERENCES"] });
     expect(parseMe({ ...ok, accountStatus: "BANNED" })).toBeNull();
     expect(parseMe({ ...ok, preferences: { currency: "EUR", locale: null } })).toBeNull();
-    expect(parseMe({ ...ok, preferences: { currency: "USD", locale: "en" } })).toBeNull();
+    expect(parseMe({ ...ok, preferences: { currency: "USD", locale: "en" } })?.preferences.locale).toBe("en");
+    expect(parseMe({ ...ok, preferences: { currency: "USD", locale: "de" } })).toBeNull();
     expect(parseMe({ ...ok, capabilities: [1] })).toBeNull();
     expect(parseMe({ ...ok, profile: "x" })).toBeNull();
   });
