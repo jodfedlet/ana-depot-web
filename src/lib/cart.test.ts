@@ -5,15 +5,18 @@ import type { Product } from "./catalog-types";
 import type { PriceDto, ProductDto, VariantDto } from "./api/dto";
 import { toProduct } from "./api/map-catalog";
 
+/** The API never publishes a stock count (ProductDtos: exact quantities are not public). A payload that carried one anyway must still be ignored by the client. */
+const withStockCount = <T extends object>(x: T, count: number): T => Object.assign({}, x, { availableQuantity: count });
+
 /** Test products built from API-shaped DTOs (MOCKED data: these tests prove the cart's pricing rules, not the backend). */
 const price = (currency: string, retail: string, over: Partial<PriceDto> = {}): PriceDto => ({ currency, retailPrice: retail, salePrice: null, minOrderQuantity: 1, wholesaleEnabled: false, wholesaleTiers: [], ...over });
 const dto = (id: string, prices: PriceDto[], variants: VariantDto[] = [], over: Partial<ProductDto> = {}): ProductDto => ({
   id, sku: id.toUpperCase(), slug: id, categoryId: "c", categorySlug: "c", name: { fr: id }, description: {}, brand: null, sellingUnit: "UNIT", unitNote: {}, prices, variants, images: [], attributes: [],
-  availability: "IN_STOCK", availableQuantity: null, createdAt: "2026-01-01T00:00:00Z", ...over,
+  availability: "IN_STOCK", createdAt: "2026-01-01T00:00:00Z", ...over,
 });
 const make = (d: ProductDto): Product => toProduct(d, "fr")!;
 const G = (n: number) => n * 100;
-const variant = (id: string, over: Partial<VariantDto> = {}): VariantDto => ({ id, sku: id, axisValues: { size: id }, retailPrices: [], availability: "IN_STOCK", availableQuantity: null, ...over });
+const variant = (id: string, over: Partial<VariantDto> = {}): VariantDto => ({ id, sku: id, axisValues: { size: id }, retailPrices: [], availability: "IN_STOCK", ...over });
 
 const chair = make(dto("chair", [price("HTG", "1100.00", { wholesaleEnabled: true, wholesaleTiers: [{ minQuantity: 10, unitPrice: "950.00" }, { minQuantity: 30, unitPrice: "850.00" }] })]));
 
@@ -48,7 +51,7 @@ describe("cart pricing follows quantity", () => {
   });
   it("keeps variant-specific prices and the proportional wholesale reduction", () => {
     const mattress = make(dto("mattress", [price("HTG", "4500.00", { wholesaleEnabled: true, wholesaleTiers: [{ minQuantity: 5, unitPrice: "4000.00" }] })],
-      [variant("double", { retailPrices: [{ currency: "HTG", retailPrice: "6800.00" }], availableQuantity: 9 }), variant("large", { availableQuantity: 3 })]));
+      [variant("double", { retailPrices: [{ currency: "HTG", retailPrice: "6800.00" }] }), variant("large")]));
     const double = mattress.variants.find((v) => v.id === "double")!;
     expect(buildCartLine(mattress, double, 1).unitPrice.amount).toBe(G(6800));
     const many = cartReducer([], { type: "add", line: buildCartLine(mattress, double, 9) })[0];
@@ -93,7 +96,7 @@ describe("cart keeps each line's currency (HTG and USD never merged or converted
     expect(totals[1].amount).toBe(G(12) * 3);
   });
   it("the same item in HTG and in USD stays as two lines; public stock is not used to drop one", () => {
-    const shared = make(dto("shared", [price("HTG", "820.00"), price("USD", "110.00")], [], { availability: "IN_STOCK", availableQuantity: 3 }));
+    const shared = make(withStockCount(dto("shared", [price("HTG", "820.00"), price("USD", "110.00")], [], { availability: "IN_STOCK" }), 3));
     let lines = cartReducer([], { type: "add", line: buildCartLine(inCurrency(shared, "HTG")!, undefined, 2) });
     lines = cartReducer(lines, { type: "add", line: buildCartLine(inCurrency(shared, "USD")!, undefined, 2) });
     expect(lines).toHaveLength(2);

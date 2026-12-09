@@ -58,3 +58,7 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 wrangler.log
+
+# local test runner (testing/run.mjs): evidence of each execution, and the disposable stack state (mode-600 env files)
+/artifacts/
+/.e2e-state/

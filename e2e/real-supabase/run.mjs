@@ -18,6 +18,7 @@ import os from "node:os";
 import { chromium } from "playwright-core";
 
 import { assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { until } from "../support/wait.mjs";
 assertLocalWeb();
 assertLocalUrls(process.env, ["SUPABASE_URL", "MAIL_URL"]);   // the web URL must be named explicitly and be local: there is no default port
 const WEB = process.env.WEB_URL;
@@ -48,15 +49,12 @@ async function newPage() {
   return { ctx, page };
 }
 const text = (page) => page.locator("body").innerText().then((t) => t.replace(/[ ]/g, " "));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mailFor(to, subjectPart, after = 0, tries = 40) {
-  for (let i = 0; i < tries; i++) {
+  return until(async () => {
     const list = await (await fetch(`${MAIL}/api/v1/messages`)).json();
     const m = list.messages.find((x) => x.To.some((a) => a.Address === to) && x.Subject.includes(subjectPart) && new Date(x.Created).getTime() >= after);
-    if (m) { const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(); return full; }
-    await sleep(500);
-  }
-  return null;
+    return m ? (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json() : null;
+  }, { timeout: tries * 500, interval: 200 });
 }
 const linkOf = (mail) => mail.HTML.match(/href="([^"]*)"/)[1].replace(/&amp;/g, "&");
 async function authApi(path, body, token) {
@@ -99,7 +97,8 @@ await run("registration", async () => {
   await b.page.getByRole("button", { name: "Renvoyer l'e-mail de vérification" }).click();
   await b.page.getByText("il vient d'être renvoyé").first().waitFor({ timeout: 15000 });
   check("REAL: resend verification shows success", true);
-  await sleep(1500);
+  // the resent message is the one the verification step below opens: wait until the inbox holds both
+  await until(async () => ((await (await fetch(`${MAIL}/api/v1/messages`)).json()).messages ?? []).filter((x) => x.To.some((a) => a.Address === email)).length >= 2, { timeout: 15000, interval: 200 });
   await b.ctx.close();
 
   // wrong password on an UNVERIFIED account must not reveal that the account exists (same message as unknown e-mail)

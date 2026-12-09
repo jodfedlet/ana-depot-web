@@ -19,5 +19,14 @@ export default defineConfig({
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
       VITE_SITE_URL: "https://shop.test.example",
     },
+    // Measured with `vitest run --coverage` (npm run test:unit). Every source file counts, tested or not (`all` is the default): only tests, type-only
+    // declarations and test fixtures are left out. The gate is testing/coverage-gate.mjs against the floor recorded in testing/coverage-thresholds.json.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.d.ts", "src/lib/api/fixtures.ts"],
+      reporter: ["text-summary", "json-summary", "html", "lcov"],
+      reportsDirectory: process.env.VITEST_COVERAGE_DIR ?? "coverage",
+    },
   },
 });

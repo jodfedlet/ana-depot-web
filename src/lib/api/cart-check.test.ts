@@ -5,6 +5,9 @@ import type { Product } from "../catalog-types";
 import { category, mattress } from "./fixtures";
 import { toProduct } from "./map-catalog";
 
+/** The API never publishes a stock count (ProductDtos: exact quantities are not public). A payload that carried one anyway must still be ignored by the client. */
+const withStockCount = <T extends object>(x: T, count: number): T => Object.assign({}, x, { availableQuantity: count });
+
 const product = (over: Partial<typeof mattress> = {}): Product => toProduct({ ...mattress, ...over }, "fr", category)!;
 const lineIn = (p: Product, currency: string, variantId: string | undefined, qty: number) => {
   const sellable = inCurrency(p, currency)!;
@@ -42,16 +45,16 @@ describe("checkLine: the cart is revalidated against what the API says NOW (MOCK
   });
 
   it("an out-of-stock product or variant is unavailable", () => {
-    expect(checkLine(htg, product({ variants: [{ ...mattress.variants[0], availability: "OUT_OF_STOCK", availableQuantity: 0 }, mattress.variants[1]] }), 2)).toEqual({ kind: "unavailable" });
+    expect(checkLine(htg, product({ variants: [{ ...mattress.variants[0], availability: "OUT_OF_STOCK" }, mattress.variants[1]] }), 2)).toEqual({ kind: "unavailable" });
   });
 
   it("does not use a public stock count to refuse a quantity; the server rejects an oversell", () => {
-    const low = product({ variants: [{ ...mattress.variants[0], availableQuantity: 1 }, mattress.variants[1]] });
+    const low = product({ variants: [withStockCount(mattress.variants[0], 1), mattress.variants[1]] });
     expect(checkLine(htg, low, 2)).toMatchObject({ kind: "ok" });
   });
 
   it("HTG and USD lines of the same item are accepted without a public shared-stock clamp", () => {
-    const three = product({ variants: [{ ...mattress.variants[0], availableQuantity: 3 }, mattress.variants[1]] });
+    const three = product({ variants: [withStockCount(mattress.variants[0], 3), mattress.variants[1]] });
     const usd = lineIn(three, "USD", "v-s", 2);
     expect(checkLine(htg, three, 4)).toMatchObject({ kind: "ok" });
     expect(checkLine(usd, three, 4)).toMatchObject({ kind: "ok" });

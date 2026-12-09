@@ -5,9 +5,16 @@ set -euo pipefail
 STATE="${E2E_STATE_DIR:?E2E_STATE_DIR is not set}"
 API_PORT="${E2E_API_PORT:-8086}"
 [ -f "${STATE}/api.env" ] || { echo "no ${STATE}/api.env: run up.sh first"; exit 1; }
-if [ -f "${STATE}/api.pid" ]; then pkill -P "$(cat "${STATE}/api.pid")" 2>/dev/null || true; kill "$(cat "${STATE}/api.pid")" 2>/dev/null || true; sleep 2; fi
+if [ -f "${STATE}/api.pid" ]; then
+  OLD="$(cat "${STATE}/api.pid")"; kill "${OLD}" 2>/dev/null || true
+  for i in $(seq 1 30); do kill -0 "${OLD}" 2>/dev/null || break; sleep 1; done   # its port is free once the JVM has exited
+  kill -9 "${OLD}" 2>/dev/null || true
+fi
 # shellcheck disable=SC1090
 source "${STATE}/api.env"
+# A stack VARIANT (testing/run.mjs: real SMTP, staff second factor, Stripe against the local fake) adds its settings here; removing the file and restarting returns to the base stack.
+# shellcheck disable=SC1091
+[ -f "${STATE}/api.override.env" ] && source "${STATE}/api.override.env"
 nohup java -jar "${JAR}" >> "${STATE}/api.log" 2>&1 &
 echo $! > "${STATE}/api.pid"
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/actuator/health/readiness")" = 200 ] && break; sleep 2; done

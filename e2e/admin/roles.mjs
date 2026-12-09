@@ -4,7 +4,7 @@
  * e2e/storefront/README.md plus E2E_SUPABASE_SECRET_KEY. The API must run with ANA_STAFF_REQUIRE_MFA=false (as for the other suites).
  */
 import crypto from "node:crypto";
-import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, productBySlug, results, section, settle, shot } from "../storefront/lib.mjs";
+import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, productBySlug, results, section, settle, shot, until } from "../storefront/lib.mjs";
 
 const SK = process.env.E2E_SUPABASE_SECRET_KEY;
 if (!SK) { console.error("Set E2E_SUPABASE_SECRET_KEY (a SERVER-SIDE secret of the dedicated hosted test project; never used in a browser)."); process.exit(2); }
@@ -151,7 +151,7 @@ await run("team", async () => {
   await page.getByRole("dialog").getByRole("button", { name: "Enregistrer le rôle" }).click();
   await page.getByText("Rôle modifié.").first().waitFor({ timeout: 10000 });
   let lowered = 0;
-  for (let i = 0; i < 20 && lowered !== 403; i++) { lowered = (await api("GET", "/admin/reports/overview", people.STAFF.token)).status; if (lowered !== 403) await new Promise((r) => setTimeout(r, 250)); }   // the earlier toast may still be showing: wait for the server's answer, not the toast
+  lowered = (await until(async () => { const st = (await api("GET", "/admin/reports/overview", people.STAFF.token)).status; return st === 403 ? st : null; }, { timeout: 5000, interval: 250 })) ?? (await api("GET", "/admin/reports/overview", people.STAFF.token)).status;   // the earlier toast may still be showing: wait for the server's answer, not the toast
   check("and loses it again as soon as the role is lowered", lowered === 403, String(lowered));
   // the last owner cannot be demoted by anyone
   const me = await api("GET", "/me", ownerToken);

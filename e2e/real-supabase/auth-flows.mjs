@@ -15,6 +15,7 @@ import os from "node:os";
 import { chromium } from "playwright-core";
 
 import { assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { domQuiet, emailWindowOpen, until } from "../support/wait.mjs";
 assertLocalWeb();
 assertLocalUrls(process.env, ["SUPABASE_URL", "MAIL_URL"]);
 const WEB = process.env.WEB_URL;
@@ -29,7 +30,6 @@ const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}
 const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
 const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();
 const email = (tag) => `auth-flow-${stamp}-${tag}@example.com`;
 const PW = "Correct-horse-1";
@@ -45,7 +45,7 @@ async function hydrated(page) {
   if (!(await page.locator("main form input").count())) return;
   await page.waitForFunction(() => Object.keys(document.querySelector("main form input")).some((k) => k.startsWith("__reactProps")), null, { timeout: 8000 }).catch(() => {});
 }
-const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await hydrated(page); await sleep(250); };
+const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await hydrated(page); await domQuiet(page); };
 // the e-mail/password form is the first form on the page (a Google-enabled build adds the social block's form after it)
 const submit = (page) => page.locator("main form button[type=submit]").first().click();
 // The Google card follows the project's REAL settings (GET /auth/v1/settings, read by the app at run time): expected exactly when the local project has Google enabled.
@@ -63,9 +63,7 @@ async function mailsFor(to) {
   return (list.messages ?? []).filter((m) => (m.To ?? []).some((t) => t.Address === to)).sort((a, b) => new Date(a.Created) - new Date(b.Created));
 }
 async function waitMails(to, count, ms = 15000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { const m = await mailsFor(to); if (m.length >= count) return m; await sleep(400); }
-  return mailsFor(to);
+  return (await until(async () => { const m = await mailsFor(to); return m.length >= count ? m : null; }, { timeout: ms, interval: 200 })) ?? mailsFor(to);
 }
 const fullMail = async (m) => (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
 const linkOf = (full) => (/href="([^"]*(?:token_hash|auth\/callback)[^"]*)"/.exec(full.HTML ?? "") ?? [])[1]?.replaceAll("&amp;", "&");
@@ -120,7 +118,7 @@ await run("sign-in before verification + resend (fr)", async () => {
   await fillAuth(page, { mail: A, pw: PW }); await submit(page);
   await page.getByText(T.fr.unverified).waitFor({ timeout: 10000 });
   check("unverified address -> translated 'not verified yet' message and a resend action", await page.getByRole("button", { name: /Renvoyer/ }).isVisible());
-  await sleep(1200);
+  await emailWindowOpen(MAIL, A);
   await page.getByRole("button", { name: /Renvoyer/ }).click();
   await page.getByText(T.fr.resent).waitFor({ timeout: 10000 });
   const mails = await waitMails(A, 2);
@@ -196,7 +194,7 @@ await run("duplicate registration (fr)", async () => {
 await run("forgot password and reset (fr)", async () => {
   const { ctx, page } = await newPage();
   await page.goto(`${WEB}/fr/auth/forgot-password`); await settle(page);
-  await sleep(1200);
+  await emailWindowOpen(MAIL, A);
   await fillAuth(page, { mail: A }); await submit(page);
   await page.getByText(T.fr.sent).waitFor({ timeout: 10000 });
   check("recovery request -> neutral confirmation", true);
@@ -241,7 +239,7 @@ await run("sign-up and verification (ht)", async () => {
   await ctx.close();
   const rec = await newPage();
   await rec.page.goto(`${WEB}/ht/auth/forgot-password`); await settle(rec.page);
-  await sleep(1200);
+  await emailWindowOpen(MAIL, H);
   await fillAuth(rec.page, { mail: H }); await submit(rec.page);
   const recMails = (await waitMails(H, 2)).filter((m) => /Modpas/.test(m.Subject ?? ""));
   const recFull = recMails.length ? await fullMail(recMails.at(-1)) : null;

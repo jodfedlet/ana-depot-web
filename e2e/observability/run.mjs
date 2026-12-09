@@ -20,6 +20,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { chromium } from "playwright-core";
+import { settle, until as untilCondition } from "../support/wait.mjs";
 
 const need = ["WEB_URL", "API_URL", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY", "STAFF_EMAIL", "STAFF_PASSWORD"].filter((n) => !process.env[n]);
 if (need.length) { console.error(`Set ${need.join(", ")} (see the header of e2e/observability/run.mjs).`); process.exit(2); }
@@ -34,8 +35,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 220)}]` : ""}`); };
 const section = (t) => console.log(`\n== ${t}`);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, timeout = 15000) { const end = Date.now() + timeout; for (;;) { let v = null; try { v = await fn(); } catch { /* retry */ } if (v) return v; if (Date.now() > end) return null; await sleep(150); } }
+const until = (fn, timeout = 15000) => untilCondition(fn, { timeout, interval: 150 });
 
 // ---------------------------------------------------------------- API helpers (seed + reference values)
 const login = await (await fetch(`${SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: process.env.SUPABASE_PUBLIC_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.STAFF_EMAIL, password: process.env.STAFF_PASSWORD }) })).json();
@@ -112,7 +112,7 @@ section("1. The Dashboard loads real API data");
 const dashStart = apiCalls.length;
 await page.goto(`${WEB}/fr/admin/dashboard`);
 const dashLoaded = await until(async () => (await page.locator('main [role="alert"]').count()) === 0 && /Prêt pour l'ouverture/.test(await mainText()) && /Commandes/i.test(await mainText()));
-await sleep(1500);
+await settle(page);
 const dashApi = apiCalls.slice(dashStart);
 const dashText = await mainText();
 await shot("1-dashboard");
@@ -128,7 +128,7 @@ section("2. Reservations loads real API data");
 const resStart = apiCalls.length;
 await page.goto(`${WEB}/fr/admin/reservations`);
 const rows = await until(async () => { const n = await page.locator("main table tbody tr").count(); return n > 0 ? n : null; });
-await sleep(800);
+await settle(page);
 const resText = await mainText();
 await shot("2-reservations");
 check("the table shows the first page of the API list (20 rows)", rows === Math.min(20, total), `rows=${rows} total=${total}`);
@@ -208,7 +208,7 @@ mode = "unavailable";
 intercepted = 0;
 await page.goto(`${WEB}/fr/admin/reservations?page=0`);
 await until(async () => (await page.locator('main [data-testid="error-details"]').count()) > 0, 25000);
-await sleep(500);
+await settle(page);
 check("a 503 GET is retried automatically at most 3 attempts in total, never an endless loop", intercepted === 3, `attempts=${intercepted}`);
 check("each automatic retry is logged with the same correlation id", consoleLines.filter((l) => l.text.includes("api.request.retry")).length >= 2, "");
 mode = "ok";
@@ -239,7 +239,7 @@ await page.unroute(`${API}/api/v1/admin/reservations*`);
 // ------------------------------------------------------------------------------------------------ 6. dev indicator
 section("6. No Next.js development indicator");
 await page.goto(`${WEB}/fr/admin/dashboard`);
-await sleep(2500);
+await settle(page);
 const indicator = await page.evaluate(() => {
   const portal = document.querySelector("nextjs-portal");
   const root = portal?.shadowRoot;
@@ -258,7 +258,8 @@ const fresh = await ctx.newPage();
 const freshApi = [], freshRsc = [];
 fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
 await fresh.goto(`${WEB}/fr/admin/dashboard`);
-await sleep(7000);
+// every request the load starts has finished (network idle, no loading placeholder, DOM quiet): a duplicate would be among them
+await settle(fresh);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());
 const dup = [...counts].filter(([, n]) => n > 1);
 check("on a fresh dashboard load no identical API call is sent twice", dup.length === 0, dup.map(([k, n]) => `${k} x${n}`).join(" | ") || `${freshApi.length} calls, all distinct`);
@@ -266,7 +267,8 @@ const adminRsc = freshRsc.filter((p) => /^\/fr\/admin\/.+/.test(p));
 check(`administration pages are not prefetched all at once (≤ 6 admin _rsc requests on load; got ${adminRsc.length})`, adminRsc.length <= 6, [...new Set(adminRsc)].join(", "));
 console.log(`INFO  dashboard load: ${freshApi.length} API calls, ${freshRsc.length} _rsc requests (${adminRsc.length} for admin pages)`);
 await fresh.hover('aside nav a[href="/fr/admin/payments"]');
-await sleep(1200);
+if (MODE === "prod") await until(() => freshRsc.includes("/fr/admin/payments"), 5000);
+await settle(fresh);
 if (MODE === "prod") check("hovering a menu entry prefetches it (intent-based prefetch still works)", freshRsc.some((p) => p === "/fr/admin/payments"), "");
 check("no uncaught page error in the whole run", pageErrors.length === 0, pageErrors.join(" | "));
 

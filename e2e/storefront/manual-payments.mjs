@@ -8,7 +8,7 @@
  */
 import crypto from "node:crypto";
 import os from "node:os";
-import { admin, blocked, blockedJourney, bodyText, check, env, key, launch, makePng, newPage, results, section, settle, shot, sleep, uniqPhone, until } from "./lib.mjs";
+import { admin, blocked, blockedJourney, bodyText, check, env, key, launch, makePng, newPage, results, section, settle, shot, uniqPhone, until, settleAll } from "./lib.mjs";
 
 const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, `${String(e.message).split("\n")[0]} @ ${(String(e.stack).match(/manual-payments\.mjs:(\d+)/) ?? [])[1] ?? "?"}`); } };
@@ -81,7 +81,7 @@ async function reserveInBrowser(page, who, _method) {
   await page.goto(`${env.WEB}/fr/products/tapis-de-sol`);
   await settle(page);
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-  await sleep(300);
+  await settleAll();
   await page.goto(`${env.WEB}/fr/reserve`);
   await settle(page, 1000);
   await page.getByLabel("Prénom").fill(who.first);

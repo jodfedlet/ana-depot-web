@@ -7,7 +7,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
-import { check, env, launch, newPage, pageErrors, section, settle, shot, sleep, overflow, publicApi, bodyText } from "../storefront/lib.mjs";
+import { check, env, launch, newPage, pageErrors, section, settle, shot, until, overflow, publicApi, bodyText } from "../storefront/lib.mjs";
 
 const chromiumExe = process.env.CHROMIUM_PATH ?? (() => { const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`); return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`; })();
 const browser = await launch();
@@ -35,7 +35,7 @@ const controlled = (page) => page.evaluate(() => !!navigator.serviceWorker.contr
 async function waitControlled(page) {
   await page.evaluate(() => navigator.serviceWorker.ready);
   if (!(await controlled(page))) { await page.reload(); await settle(page, 1200); }
-  for (let i = 0; i < 20 && !(await controlled(page)); i++) await sleep(300);
+  await until(() => controlled(page), { timeout: 6000 });
   return controlled(page);
 }
 
@@ -102,7 +102,7 @@ check("registration scope is the origin, script is /sw.js", reg.scope === `${env
   const pc = await chromium.launchPersistentContext(dir, { executablePath: chromiumExe, args: ["--no-sandbox"], headless: true });
   const pp = pc.pages()[0] ?? (await pc.newPage());
   await pp.goto(`${env.WEB}/fr`); await settle(pp, 1500);
-  await pp.evaluate(() => navigator.serviceWorker.ready); await sleep(1000);
+  await pp.evaluate(() => navigator.serviceWorker.ready); await until(() => pp.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10000 });
   const cdp = await pc.newCDPSession(pp);
   const r = await cdp.send("Page.getInstallabilityErrors").catch((e) => ({ err: String(e) }));
   check("Chromium reports no installability errors", Array.isArray(r.installabilityErrors) && r.installabilityErrors.length === 0, JSON.stringify(r.installabilityErrors ?? r.err));
@@ -134,7 +134,8 @@ section("C. Offline behaviour (public pages, cart estimate, transactions)");
 // put one item in the cart while online
 await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page, 1200);
 await page.getByRole("button", { name: /Ajouter au panier/ }).first().click();
-await sleep(600);
+// the cart is persisted by the store: wait until it holds a line
+await until(() => page.evaluate(() => { try { return JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]").length > 0; } catch { return false; } }), { timeout: 5000 }); await settle(page);
 await page.goto(`${env.WEB}/fr/cart`); await settle(page, 1200);
 const cartOnline = await bodyText(page);
 check("online: the cart lists the product and shows no offline notice", cartOnline.includes(productName) && !/Hors connexion/.test(cartOnline));
@@ -185,7 +186,7 @@ dump = await cacheDump(page);
 check("offline: no cache holds a reservation or lookup request", !allEntries(dump).some((e) => /\/reservations/.test(e.url)));
 await ctx.setOffline(false);
 // the offline page reloads itself when the network returns, which can abort this navigation: retry once
-await page.goto(`${env.WEB}/fr/cart`).catch(() => sleep(1500).then(() => page.goto(`${env.WEB}/fr/cart`))); await settle(page, 1500);
+await page.goto(`${env.WEB}/fr/cart`).catch(() => until(() => page.goto(`${env.WEB}/fr/cart`).then(() => true), { timeout: 15000, interval: 500 })); await settle(page, 1500);
 t = await bodyText(page);
 check("back online: the offline strip and the estimate notice are gone", !(await page.getByTestId("offline-strip").isVisible().catch(() => false)) && !/estimation enregistrée/.test(t));
 {
@@ -234,9 +235,10 @@ const signOut = async (p) => {
 };
 await signOut(tab2);
 await tab2.waitForURL(/auth\/login|\/fr(\/)?$/, { timeout: 20000 }).catch(() => {});
-await sleep(2500);
-const afterOther = await cacheDump(page);
 const keep = (d, kind) => (d[`ana-${ENV_VERSION}-${kind}`] ?? []).map((e) => e.url);
+const purged = (d) => !keep(before, "pages").some((u) => keep(d, "pages").includes(u) && /products\/|\/fr\/cart/.test(u)) && !keep(before, "api").some((u) => keep(d, "api").includes(u) && /products/.test(u));
+// the other tab learns of the sign-out through the auth broadcast and asks the worker to purge: wait for that outcome, bounded
+const afterOther = (await until(async () => { const d = await cacheDump(page); return purged(d) ? d : null; }, { timeout: 15000, interval: 250 })) ?? (await cacheDump(page));
 check("sign-out (seen from another tab) emptied what the page and catalog caches held before", !keep(before, "pages").some((u) => keep(afterOther, "pages").includes(u) && /products\/|\/fr\/cart/.test(u)) && !keep(before, "api").some((u) => keep(afterOther, "api").includes(u) && /products/.test(u)), JSON.stringify(Object.fromEntries(Object.entries(afterOther).map(([k, v]) => [k, v.length]))));
 check("hashed build assets and the offline notice remain (they hold nothing private)", (afterOther[`ana-${ENV_VERSION}-static`]?.length ?? 0) > 0 && (afterOther[`ana-${ENV_VERSION}-shell`]?.length ?? 0) >= 3);
 await page.reload(); await settle(page, 1500);
@@ -250,20 +252,20 @@ section("F. Install guidance");
   await p.addInitScript(() => { try { if (!localStorage.getItem("ana.pwa.visits")) localStorage.setItem("ana.pwa.visits", "1"); } catch {} });
   await p.goto(`${env.WEB}/fr/products`); await settle(p, 1500);   // visit #2 counted now (1 + this session)
   await p.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "dismissed" }) })));
-  await sleep(500);
+  await p.getByTestId("install-card").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
   check("install card appears after the 2nd visit when the browser offers installation", await p.getByTestId("install-card").isVisible());
   check("install card does not overflow the 390px viewport", (await overflow(p)) <= 0, String(await overflow(p)));
   await shot(p, "pwa-install-card-390");
-  await p.getByRole("button", { name: "Pas maintenant" }).click(); await sleep(300);
+  await p.getByRole("button", { name: "Pas maintenant" }).click(); await p.getByTestId("install-card").waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
   check("'Pas maintenant' hides it and remembers for later", !(await p.getByTestId("install-card").isVisible().catch(() => false)) && !!(await p.evaluate(() => localStorage.getItem("ana.pwa.install-dismissed"))));
   await p.reload(); await settle(p, 1000);
   await p.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "dismissed" }) })));
-  await sleep(400);
+  await settle(p);
   check("it stays away after a reload (dismissal remembered)", !(await p.getByTestId("install-card").isVisible().catch(() => false)));
   await p.evaluate(() => { localStorage.removeItem("ana.pwa.install-dismissed"); });
   await p.goto(`${env.WEB}/fr/reserve`); await settle(p, 900);
   await p.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "dismissed" }) })));
-  await sleep(400);
+  await settle(p);
   check("it never interrupts the reservation flow", !(await p.getByTestId("install-card").isVisible().catch(() => false)));
   await c.close();
 
@@ -271,7 +273,7 @@ section("F. Install guidance");
   const p1 = await first.newPage();
   await p1.goto(`${env.WEB}/fr/products`); await settle(p1, 1000);
   await p1.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "dismissed" }) })));
-  await sleep(400);
+  await settle(p1);
   check("not offered on the very first visit", !(await p1.getByTestId("install-card").isVisible().catch(() => false)));
   await first.close();
 
@@ -319,7 +321,7 @@ if (process.env.PWA_REBUILD_CMD && process.env.PWA_EXPECT_NEXT) {
   check("v1 caches exist before the new build", v1.length > 0 && v1.every((n) => n.startsWith(`ana-${ENV_VERSION}-`)), v1.join(","));
   execSync(process.env.PWA_REBUILD_CMD, { stdio: "inherit", timeout: 560000 });
   await up.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  await sleep(4000);
+  await until(() => up.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r.waiting; }), { timeout: 30000, interval: 250 });
   const next = process.env.PWA_EXPECT_NEXT;
   const wait = await up.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { waiting: !!r.waiting, active: r.active?.state }; });
   check("the new worker installs and WAITS (the open tab is not swapped under the user)", wait.waiting, JSON.stringify(wait));
@@ -333,8 +335,12 @@ if (process.env.PWA_REBUILD_CMD && process.env.PWA_EXPECT_NEXT) {
   // Chromium hands over to the new worker only once the old one is idle (about 30 s after its last event; measured with no debugger attached: 31 s cold, under 1 s when already idle).
   // This harness is a debugger attached to the workers, which keeps the old one from ever going idle, so it stops idle workers itself, as the browser does. The page's code is untouched.
   const cdp = await uc.newCDPSession(up); await cdp.send("ServiceWorker.enable");
-  for (let i = 0; i < 90; i++) {
-    if (i % 3 === 2) await cdp.send("ServiceWorker.stopAllWorkers").catch(() => undefined); const names = await cacheDump(up).then((d) => Object.keys(d)).catch(() => null); if (names?.length && names.every((n) => n.startsWith(`ana-${process.env.PWA_EXPECT_NEXT}-`))) break; await sleep(1000); }
+  let polls = 0;
+  await until(async () => {
+    if (++polls % 3 === 0) await cdp.send("ServiceWorker.stopAllWorkers").catch(() => undefined);
+    const names = await cacheDump(up).then((d) => Object.keys(d)).catch(() => null);
+    return names?.length && names.every((n) => n.startsWith(`ana-${process.env.PWA_EXPECT_NEXT}-`));
+  }, { timeout: 90000, interval: 1000 });
   await settle(up, 1500);
   const after = Object.keys(await cacheDump(up));
   check("after the silent update, only the new version's caches remain (old ones deleted)", after.length > 0 && after.every((n) => n.startsWith(`ana-${next}-`)), after.join(","));

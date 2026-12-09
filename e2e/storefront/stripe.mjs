@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { chromium } from "playwright-core";
+import { settle as settleOne, settleAll as settleEvery } from "../support/wait.mjs";
 
 import { assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
 assertLocalWeb();   // the web URL must be named explicitly and be local: there is no default port
@@ -21,7 +22,10 @@ const REF = "ANA-K7M2QX", PHONE = "34567890";
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ ok: !!ok, name }); console.log(`${ok ? "PASS" : "FAIL"}  [MOCKED] ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 160)}]` : ""}`); };
 const section = (t) => console.log(`\n== ${t}`);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Every page this suite opens: `settleAll` waits for all of them (no fixed delay; e2e/support/wait.mjs). */
+const openPages = new Set();
+const settleAll = () => settleEvery([...openPages]);
+const settle = (page) => settleOne(page);
 const text = (page) => page.locator("body").innerText().then((t) => t.replace(/[\u00a0\u202f]/g, " "));
 
 function chromiumPath() {
@@ -72,6 +76,9 @@ async function newPage(browser, { width = 1280, height = 900, locale = "fr", wit
   const ctx = await browser.newContext({ viewport: { width, height } });
   if (withAccess) await ctx.addInitScript(([ref, phone]) => { try { sessionStorage.setItem("ana.guest-access.v1", JSON.stringify({ [ref]: phone })); } catch { /* none */ } }, [REF, PHONE]);
   const page = await ctx.newPage();
+  openPages.add(page);
+  // A controllable clock: "no more polling after a final answer" and "a gentle schedule" are checked by advancing the page's timers, not by waiting in real time.
+  await page.clock.install();
   const errors = [];
   page.on("pageerror", (e) => errors.push(`pageerror ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|CORS|net::/.test(m.text())) errors.push(`console ${m.text().slice(0, 140)}`); });
@@ -160,14 +167,14 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ offered: null }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await sleep(800);
+    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("Stripe disabled (payment-options: online null): no online option at all, pay-at-store text remains", (await page.getByTestId("online-pay").count()) === 0 && /payer au magasin|paiement se fait au magasin/i.test(await text(page)));
     await ctx.close();
   }
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ offered: [] }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await sleep(800);
+    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("no currency eligible (empty list): no online option", (await page.getByTestId("online-pay").count()) === 0);
     await ctx.close();
   }
@@ -181,7 +188,7 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ usdDue: "0.00", htgDue: "0.00" }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await sleep(800);
+    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("fully paid reservation: no payment prompt", (await page.getByTestId("online-pay").count()) === 0);
     await ctx.close();
   }
@@ -204,7 +211,7 @@ try {
     check(`${width}px: confirmed only after the backend answered SUCCEEDED, with the settled amount in its own currency`, /Nous avons bien reçu 18,50 USD/.test(done));
     check(`${width}px: the unpaid HTG balance is still shown separately (reservation not marked fully paid)`, /Reste à payer/.test(done) && /HTG/.test(done) && !/entièrement payée/.test(done));
     check(`${width}px: status requests carried the guest phone in the body, not in the URL`, st.calls.status.length >= 3 && st.calls.status.every((b) => b.phone === PHONE && b.attemptId === "att-1") && !page.url().includes(PHONE));
-    const calls = st.calls.status.length; await sleep(5000);
+    const calls = st.calls.status.length; await page.clock.runFor(5000); await settle(page);
     check(`${width}px: polling stopped after a final answer`, st.calls.status.length === calls, `${calls} -> ${st.calls.status.length}`);
     check(`${width}px: no overflow, no card fields`, (await overflow(page)) <= 0 && (await noCardFields(page)));
     await page.screenshot({ path: `${SHOTS}/stripe-return-success-${width}.png`, fullPage: true });
@@ -218,7 +225,7 @@ try {
     await page.getByRole("heading", { name: heading }).waitFor();
     const t = await text(page);
     check(`${status}: shown as not paid, reservation kept, balances untouched, no confirmation wording`, re.test(t) && !/Paiement confirmé/.test(t) && /Reste à payer/.test(t));
-    const calls = st.calls.status.length; await sleep(3500);
+    const calls = st.calls.status.length; await page.clock.runFor(3500); await settle(page);
     check(`${status}: terminal, so polling stops`, st.calls.status.length === calls);
     if (status === "FAILED") await page.screenshot({ path: `${SHOTS}/stripe-return-failed-390.png`, fullPage: true });
     await ctx.close();
@@ -229,10 +236,10 @@ try {
     const st = newState({ status: (route) => fulfil(route, 200, statusBody(attempt("PENDING"))) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("button", { name: "Vérifier à nouveau" }).waitFor();
-    await sleep(21000);
+    await page.clock.runFor(21000); await settle(page);
     const n = st.calls.status.length;
-    check("pending for a while: a gentle schedule (2s, 4s, 8s, 15s…) rather than aggressive polling", n >= 3 && n <= 5, `${n} requests in ~25 s`);
-    await page.getByRole("button", { name: "Vérifier à nouveau" }).click(); await sleep(600);
+    check("pending for a while: a gentle schedule (2s, 4s, 8s, 15s…) rather than aggressive polling", n >= 3 && n <= 5, `${n} requests in ~25 s of page time`);
+    await page.getByRole("button", { name: "Vérifier à nouveau" }).click(); await settleAll();
     check("the manual button asks again", st.calls.status.length > n);
     await ctx.close();
   }

@@ -2,7 +2,7 @@
  * STOREFRONT browser suite — LOCAL STACK (real Spring Boot API + local Supabase + MinIO), not mocks and not a hosted project.
  * Prerequisites and how to run: e2e/storefront/README.md. Seed data first (e2e/storefront/seed.py).
  */
-import { admin, adminProduct, blockedJourney, bodyText, check, env, hasInbox, key, newCustomerEmail, launch, mailFor, linkOf, money, newPage, overflow, pageErrors, productBySlug, publicApi, results, section, settle, shot, sleep, uniqPhone } from "./lib.mjs";
+import { admin, adminProduct, blockedJourney, bodyText, check, env, hasInbox, key, newCustomerEmail, launch, mailFor, linkOf, money, newPage, overflow, pageErrors, productBySlug, publicApi, results, section, settle, shot, uniqPhone, settleAll, until } from "./lib.mjs";
 
 const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, String(e.message).split("\n")[0]); } };
@@ -28,7 +28,7 @@ async function addFromPage(page, slug, { currency, variant, qty } = {}) {
   if (variant) await page.getByRole("radio", { name: new RegExp(`^(Taille|Gwosè) ${variant}`) }).click();
   if (qty && qty > 1) { const q = page.getByRole("group", { name: /Quantité/ }).locator("input").first(); await q.fill(String(qty)); await q.blur(); }
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-  await sleep(300);
+  await settleAll();
 }
 
 // ================= 1. anonymous browsing =================
@@ -153,32 +153,32 @@ await run("pdp", async () => {
   // on the PDP. The requirement is unchanged and still asserted: ONE product (same URL) with its OWN price in each currency, nothing converted.
   const currencySwitch = (code) => page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: code, exact: true });
   await currencySwitch("HTG").click();
-  await sleep(200);
+  await settleAll();
   t = await bodyText(page);
   const htgShown = t.includes(money(1500, "HTG"));
   await currencySwitch("USD").click();
-  await sleep(200);
+  await settleAll();
   const usdText = await bodyText(page);
   await currencySwitch("HTG").click();
-  await sleep(200);
+  await settleAll();
   check("PDP: ONE product with its own HTG price and its own USD price (header currency switch), same URL", htgShown && usdText.includes(money(10.5, "USD")) && !usdText.includes(money(1500, "HTG")) && page.url().endsWith(`/fr/products/${slugs.tee}`));
   check("PDP: sizes come from the category", (await page.getByRole("radio").count()) === 3);
   await page.getByRole("radio", { name: /Taille L/ }).click();
-  await sleep(200);
+  await settleAll();
   check("PDP: the out-of-stock size cannot be added to the cart", (await page.getByRole("button", { name: /Rupture|Épuisé|indisponible/i }).first().isDisabled()) && /Épuisé/.test(await bodyText(page)));
   await page.getByRole("radio", { name: /Taille S/ }).click();
   // Changed expectation (F4): the public API no longer exposes an exact quantity (API be01961, 2026-11-29); the PDP shows the API's availability WORD for the
   // selected variant and must not show a number of units.
-  await sleep(200);
+  await settleAll();
   t = await bodyText(page);
   const sAvail = (await productBySlug(slugs.tee)).variants.find((v) => v.sku === "TEE-001-S");
   check("PDP: availability shows the API's availability for the selected variant, without an exact quantity", sAvail.availability === "IN_STOCK" && sAvail.availableQuantity === undefined && /Disponible/.test(t) && !/\d+ pièces? disponibles?/.test(t), sAvail.availability);
   await currencySwitch("USD").click(); // F4: the header switch (see above), was a "10,50 USD" price button
-  await sleep(200);
+  await settleAll();
   t = await bodyText(page);
   check("PDP: choosing USD shows the USD price and USD wholesale tier, no HTG", t.includes(money(10.5, "USD")) && t.includes(money(9, "USD")) && !/1 300,00 HTG/.test(t));
   await page.getByRole("radio", { name: /Taille M/ }).click();
-  await sleep(200);
+  await settleAll();
   t = await bodyText(page);
   check("PDP: low-stock variant shows its own availability (no exact quantity, F4)", /Peu de stock/.test(t) && !/\d+ pièces? disponibles?/.test(t));
   await shot(page, "04-pdp-1280");
@@ -211,7 +211,7 @@ await run("cart", async () => {
   const cq = page.getByRole("group", { name: /Quantité de Casserole/ }).locator("input");
   await cq.fill("6");
   await cq.blur();
-  await sleep(300);
+  await settleAll();
   t = await bodyText(page);
   check("cart: quantity change re-prices with the wholesale tier (6 × 2 500 = 15 000 HTG)", t.includes(money(15000, "HTG")) && /gros/i.test(t));
   await shot(page, "05-cart-1280");
@@ -270,7 +270,7 @@ await run("revalidation", async () => {
     const reserve = page.getByRole("button", { name: "Commander ces produits" });
     check("reservation is blocked until the cart is updated", (await reserve.isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0);
     await page.getByRole("button", { name: "Mettre à jour les prix" }).click();
-    await sleep(800);
+    await settleAll();
     t = await bodyText(page);
     check("explicit update applies the new price (no silent change before)", /3 100,00 HTG/.test(t) && !/Des prix ont changé/.test(t));
   } finally { await setHtgRetail(P.pot.id, "2800.00"); }
@@ -314,7 +314,7 @@ await run("guest", async () => {
   check("review shows the live pickup address from the API", t.includes("Magasin de vérification (données de test)") && t.includes("1, rue de l'Essai"));
   check("review shows the API-published terms version label (and no invented legal text)", t.includes(`version ${termsVersion}`));
   await page.getByRole("button", { name: "Passer la commande" }).click();
-  await sleep(300);
+  await settleAll();
   check("submitting without acknowledging the terms is refused, nothing sent", /Cochez la case/.test(await bodyText(page)) && posts.length === 0);
   await shot(page, "07-reserve-review-1280");
   await acceptTerms(page);
@@ -353,7 +353,7 @@ await run("tracking", async () => {
     await page.getByLabel("Référence").fill(reference);
     await page.getByLabel("Téléphone").fill(phone);
     await page.getByRole("button", { name: "Afficher ma commande" }).click();
-    await sleep(900);
+    await settleAll();
     return bodyText(page);
   };
   const wrongPhone = await lookup(guestRef, "39999999");
@@ -493,7 +493,7 @@ await run("insufficient", async () => {
     // published (lib/cart.ts checkLine: "the server rejects an oversell"); a line is flagged only when it is out of stock, and this one still has units. The
     // guard that blocks sending is the server: sending again is refused again, with the same translated message, and still nothing is reserved.
     await page.getByRole("button", { name: "Passer la commande" }).click();
-    await sleep(1500);
+    await settleAll();
     const t2 = await bodyText(page);
     check("sending again is refused again by the server (the oversell guard), with the translated message, and nothing is reserved",
       /Commande non enregistrée/.test(t2) && /Le stock ne suffit plus/.test(t2) && !page.url().includes("/confirmation/") && (await admin("GET", `/admin/reservations?q=${c.phone}`)).body.items.length === 0);
@@ -510,13 +510,16 @@ await run("pickup-disabled", async () => {
   await addFromPage(page, slugs.pot, { qty: 1 });
   check("owner disables pickup with a public message", (await put({ enabled: false, unavailableMessage: { fr: "Fermé pour inventaire.", ht: "Fèmen pou envantè." } })).status === 200);
   try {
-    await sleep(31000); // the storefront caches the pickup answer for 30 s
-    await page.goto(`${env.WEB}/fr/reserve`);
-    await settle(page);
-    await page.getByLabel("Prénom").fill("A"); await page.getByLabel("Nom", { exact: true }).fill("B"); await page.getByLabel("Téléphone").fill(uniqPhone());
-    await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
-    await settle(page);
-    const t = await bodyText(page);
+    // The storefront may serve the pickup answer it read up to 30 s ago: re-open the step until the owner's change is visible (bounded), instead of waiting out the cache.
+    const t = (await until(async () => {
+      await page.goto(`${env.WEB}/fr/reserve`);
+      await settle(page);
+      await page.getByLabel("Prénom").fill("A"); await page.getByLabel("Nom", { exact: true }).fill("B"); await page.getByLabel("Téléphone").fill(uniqPhone());
+      await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
+      await settle(page);
+      const body = await bodyText(page);
+      return /Retrait temporairement indisponible/.test(body) ? body : null;
+    }, { timeout: 45000, interval: 2000 })) ?? await bodyText(page);
     check("the owner's message is shown, no address is invented", /Retrait temporairement indisponible/.test(t) && /Fermé pour inventaire/.test(t) && !t.includes("1, rue de l'Essai"));
     check("the customer cannot continue", await page.getByRole("button", { name: "Continuer vers la vérification" }).isDisabled());
     await shot(page, "13-pickup-disabled-1280");
@@ -651,7 +654,7 @@ await run("accounts", async () => {
   await page.getByLabel("Nom", { exact: true }).fill("Client");
   await page.getByLabel("Téléphone").fill(customerPhone);
   await page.getByRole("button", { name: "Enregistrer les modifications" }).click(); // F4 (6568313, 2026-11-29): the profile page also has the currency-preference form ("Enregistrer la préférence")
-  await sleep(1200);
+  await settleAll();
   const prof = await (await fetch(`${env.API}/api/v1/me/profile`, { headers: { Authorization: `Bearer ${customerToken}` } })).json();
   check("profile is saved in the BACKEND (not the browser)", prof.firstName === "Chloé" && prof.phone === customerPhone, JSON.stringify(prof));
   await page.reload();
@@ -690,7 +693,7 @@ await run("accounts", async () => {
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push(r.url()); });
   await ctx.clearCookies(); // the session disappears (expired / revoked) while the page is open
   await page.getByRole("button", { name: "Passer la commande" }).click();
-  await sleep(1200);
+  await settleAll();
   t = await bodyText(page);
   check("expired session: the customer is told so, NOT silently submitted as a guest", /Votre session a expiré/.test(t) && posts.length === 0);
   check("expired session: the cart is kept", (await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"))).length === 1);
@@ -746,7 +749,7 @@ await run("mobile", async () => {
   await page.goto(`${env.WEB}/fr/products`);
   await settle(page);
   await page.getByRole("button", { name: /Filtres/ }).click();
-  await sleep(400);
+  await settleAll();
   check("390px: the filters drawer opens", (await page.getByRole("dialog").count()) > 0);
   await shot(page, `${n++}-mobile-filters-390`);
   await page.keyboard.press("Escape");
@@ -754,7 +757,7 @@ await run("mobile", async () => {
   await page.goto(`${env.WEB}/fr`);
   await settle(page);
   const trigger = page.getByRole("button", { name: /Rechercher/ }).first();
-  if (await trigger.count()) { await trigger.click(); await sleep(300); }
+  if (await trigger.count()) { await trigger.click(); await settleAll(); }
   const box = page.getByRole("combobox").first();
   await box.fill("tap");
   await page.getByRole("option", { name: /Tapis de sol/ }).waitFor({ timeout: 6000 });
@@ -795,7 +798,7 @@ await run("creole", async () => {
   await page.getByLabel(/Referans|Nimewo/).first().fill(guestRef ?? "ANA-XXXXXX");
   await page.getByLabel(/Telefòn/).fill("39999999");
   await page.getByRole("button").filter({ hasText: /Montre|Afiche/ }).first().click();
-  await sleep(900);
+  await settleAll();
   t = await bodyText(page);
   check("ht tracking: wrong credentials give the Creole not-found message", /Nou pa jwenn okenn kòmand/.test(t));
   await page.getByLabel(/Telefòn/).fill(guest.phone);
@@ -830,7 +833,7 @@ await run("rate-limit", async () => {
   await page.getByLabel("Référence").fill(guestRef);
   await page.getByLabel("Téléphone").fill(guest.phone);
   await page.getByRole("button", { name: "Afficher ma commande" }).click();
-  await sleep(1200);
+  await settleAll();
   const t = await bodyText(page);
   check("the real 429 is shown as a translated 'too many requests' message", /Trop de demandes/.test(t) && !/rate_limited/.test(t));
   await shot(page, "31-real-429-1280");

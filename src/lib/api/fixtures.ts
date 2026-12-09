@@ -19,18 +19,18 @@ export const mattress: ProductDto = {
     { currency: "USD", retailPrice: "180.00", salePrice: null, minOrderQuantity: 2, wholesaleEnabled: true, wholesaleTiers: [{ minQuantity: 5, unitPrice: "165.00" }] },
   ],
   variants: [
-    { id: "v-s", sku: "MAT-001-S", axisValues: { "a-size": "o-s" }, retailPrices: [], availability: "IN_STOCK", availableQuantity: 12 },
-    { id: "v-l", sku: "MAT-001-L", axisValues: { "a-size": "o-l" }, retailPrices: [{ currency: "HTG", retailPrice: "30000.00" }], availability: "LOW_STOCK", availableQuantity: 3 },
+    { id: "v-s", sku: "MAT-001-S", axisValues: { "a-size": "o-s" }, retailPrices: [], availability: "IN_STOCK" },
+    { id: "v-l", sku: "MAT-001-L", axisValues: { "a-size": "o-l" }, retailPrices: [{ currency: "HTG", retailPrice: "30000.00" }], availability: "LOW_STOCK" },
   ],
   images: [{ id: "i2", url: "https://images.example/b.jpg", alt: {}, position: 1 }, { id: "i1", url: "https://images.example/a.jpg", alt: { fr: "Vue de face" }, position: 0 }],
   attributes: [{ attributeId: "a-thick", optionId: null, text: null, number: 20 }, { attributeId: "a-note", optionId: null, text: "Ferme", number: null }],
-  availability: "IN_STOCK", availableQuantity: 15, createdAt: "2026-11-16T12:00:00Z",
+  availability: "IN_STOCK", createdAt: "2026-11-16T12:00:00Z",
 };
 
 export const simple: ProductDto = {
   id: "p2", sku: "CAS-1", slug: "casserole", categoryId: "c2", categorySlug: "kitchen", name: { fr: "Casserole" }, description: {}, brand: null, sellingUnit: "SET", unitNote: {},
   prices: [{ currency: "HTG", retailPrice: "2800.00", salePrice: null, minOrderQuantity: null, wholesaleEnabled: false, wholesaleTiers: [] }],
-  variants: [], images: [], attributes: [], availability: "UNTRACKED_AVAILABLE", availableQuantity: null, createdAt: "2026-11-15T12:00:00Z",
+  variants: [], images: [], attributes: [], availability: "UNTRACKED_AVAILABLE", createdAt: "2026-11-15T12:00:00Z",
 };
 
 export const pickupAvailable: PickupDto = {

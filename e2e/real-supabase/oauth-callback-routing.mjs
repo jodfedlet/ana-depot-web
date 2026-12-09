@@ -15,6 +15,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { chromium } from "@playwright/test";
 import { assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { domQuiet, emailWindowOpen, until } from "../support/wait.mjs";
 
 assertLocalWeb();
 assertLocalUrls(process.env, ["SUPABASE_URL", "MAIL_URL", "API_URL"]);
@@ -24,7 +25,6 @@ if (!KEY || !STAFF) { console.error("Set SUPABASE_PUBLIC_KEY and STAFF_EMAIL (lo
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? `  [${String(extra).replace(/\s+/g, " ").replace(/code=[^&\s]+/g, "code=<redacted>").slice(0, 190)}]` : ""}`); };
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script error`, false, e.message.split("\n")[0]); } };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NOT_FOUND = /Page introuvable|Nou pa jwenn paj sa a/;
 const browser = await chromium.launch();
 
@@ -41,7 +41,7 @@ async function controlledPage() {
   await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 20000 }).catch(async () => { await page.reload(); await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 10000 }); });
   return { ctx, page, docs, me };
 }
-const settle = async (page, ms = 600) => { await page.waitForLoadState("networkidle").catch(() => {}); await sleep(ms); };
+const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await domQuiet(page); };
 const h1 = async (page) => ((await page.locator("h1").first().textContent({ timeout: 8000 }).catch(() => "")) ?? "").trim();
 /** The localized not-found view (its title is a heading, not necessarily the page's h1). */
 const notFoundShown = async (page) => page.getByRole("heading", { name: NOT_FOUND }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
@@ -53,12 +53,11 @@ async function magicLink(email, locale, next) {
   const jar = new Map();
   const client = createServerClient(SB, KEY, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (all) => all.forEach((c) => (c.value ? jar.set(c.name, c.value) : jar.delete(c.name))) }, cookieOptions: { sameSite: "lax", path: "/", secure: false } });
   const before = new Set((await mailsFor(email)).map((m) => m.ID));
-  await sleep(1300); // GoTrue's per-address frequency limit
+  await emailWindowOpen(MAIL, email); // GoTrue's per-address frequency limit
   const redirect = `${WEB}/${locale}/auth/callback${next === null ? "" : `?next=${encodeURIComponent(next)}`}`;
   const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirect } });
   if (error) throw new Error("signInWithOtp failed: " + error.message);
-  let mail;
-  for (let i = 0; i < 40 && !mail; i++) { mail = (await mailsFor(email)).find((m) => !before.has(m.ID)); if (!mail) await sleep(400); }
+  const mail = await until(async () => (await mailsFor(email)).find((m) => !before.has(m.ID)), { timeout: 16000, interval: 200 });
   if (!mail) throw new Error("no magic-link e-mail");
   const full = await (await fetch(`${MAIL}/api/v1/message/${mail.ID}`)).json();
   const link = [...(full.HTML ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&")).find((h) => /\/auth\/v1\/verify/.test(h));
