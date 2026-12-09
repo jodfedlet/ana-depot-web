@@ -6,12 +6,14 @@
  * anything about Stripe's real API, hosted page, currency support for the real merchant account, or real card payments.
  *
  * Needs: web build with VITE_CHECKOUT_TEST_ORIGIN=<fake stripe origin> (WEB_URL), the API (API_URL) with Stripe enabled against the fake, the fake (FAKE_STRIPE_URL),
+ * One reservation uses exactly ONE currency (decided 2026-12-09, API `mixed_currency`): every flow reserves USD only or HTG only; section 1 also proves a
+ * mixed HTG+USD cart can NOT be submitted (UI blocks it, the API refuses it).
  * a seeded catalog (product TAP-001 priced in HTG and USD) and the staff env of the other suites. Run on a SCRATCH database only.
  */
 import { admin, bodyText, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, uniqPhone, settleAll } from "./lib.mjs";
 
 const FAKE = process.env.FAKE_STRIPE_URL ?? "http://127.0.0.1:9199";
-const check = (name, ok, extra = "") => { results.push({ ok: !!ok, name }); console.log(`${ok ? "PASS" : "FAIL"}  [REAL-LOCAL-FAKE-STRIPE] ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 180)}]` : ""}`); };
+const check = (name, ok, extra = "") => { results.push({ ok: !!ok, name }); console.log(`${ok ? "PASS" : "FAIL"}  [REAL-LOCAL-FAKE-STRIPE] ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 900)}]` : ""}`); };
 const norm = (t) => t.replace(/[\u00a0\u202f]/g, " ");
 const text = async (page) => norm(await bodyText(page));
 const fakeJson = async (path, method = "GET") => (await fetch(`${FAKE}${path}`, { method })).json();
@@ -24,10 +26,13 @@ const product = await publicApi(`/products/${slug}`);
 const productId = product.id;
 const guest = (name) => ({ firstName: name, lastName: "Stripe", dialCode: "+509", phone: uniqPhone() });
 
-async function reserveByApi(lines, who) {
+async function postReservation(lines, who) {
   const r = await fetch(`${env.API}/api/v1/reservations`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ lines, contact: who, locale: "fr", acknowledgedTerms: true }) });
-  const body = await r.json();
-  if (r.status !== 201) throw new Error(`reserve failed ${r.status} ${JSON.stringify(body).slice(0, 200)}`);
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+async function reserveByApi(lines, who) {
+  const { status, body } = await postReservation(lines, who);
+  if (status !== 201) throw new Error(`reserve failed ${status} ${JSON.stringify(body).slice(0, 200)}`);
   return body;
 }
 async function makeReady(view) {
@@ -55,9 +60,9 @@ const sessionIdOf = (url) => new URL(url).pathname.split("/").pop();
 
 try {
   // ----------------------------------------------------------------------------------------------------------------------------------------
-  section("1. Guest reserves by the real UI (HTG + USD lines), chooses pay at pickup: no card, no Stripe session");
+  section("1. One currency per reservation: a mixed cart is blocked (UI + API); the guest keeps USD, reserves by the real UI, pay at pickup: no card, no Stripe session");
   const who = { first: "Ana", last: "Stripe", phone: uniqPhone() };
-  let mixed, mixedPhone = who.phone;
+  let order, orderPhone = who.phone;
   {
     const { ctx, page } = await newPage(browser, { width: 1280 });
     const before = (await sessions()).length;
@@ -68,24 +73,41 @@ try {
       await page.getByRole("button", { name: new RegExp(cur) }).click();
       await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
     }
+    // negative: the mixed HTG+USD cart is never submitted (the browser blocks it), and the API refuses it on its own
+    const posts = [];
+    page.on("request", (q) => { if (q.method() === "POST" && /\/api\/v1\/reservations$/.test(q.url())) posts.push(q.url()); });
+    await page.goto(`${env.WEB}/fr/reserve`); await settle(page);
+    await page.getByLabel("Prénom").fill(who.first); await page.getByLabel("Nom", { exact: true }).fill(who.last); await page.getByLabel("Téléphone").fill(who.phone);
+    await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
+    await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
+    await page.getByRole("button", { name: /Passer la commande/ }).waitFor();
+    check("mixed cart, review step: 'Choisissez une seule devise' shown (nothing converted)", /Choisissez une seule devise/.test(await text(page)) && !/convers|taux de change/i.test(await text(page)));
+    await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check(); await settleAll();
+    check("mixed cart: 'Passer la commande' stays disabled even with the terms accepted, no reservation request sent, still on the review step", (await page.getByRole("button", { name: "Passer la commande" }).isDisabled()) && posts.length === 0 && /\/fr\/reserve$/.test(new URL(page.url()).pathname), `${posts.length} POST, ${page.url()}`);
+    const refused = await postReservation([usd(productId), htg(productId)], guest("Mixed"));
+    check("API refuses a mixed HTG+USD reservation (422 mixed_currency), nothing created", refused.status === 422 && refused.body?.code === "mixed_currency", `${refused.status} ${refused.body?.code}`);
+    await page.goto(`${env.WEB}/fr/cart`); await settle(page);
+    await page.getByRole("button", { name: "Garder seulement USD" }).click(); await settleAll();
+    const cartText = await text(page);
+    check("cart: the customer chose USD (the HTG line is removed only by that choice): the warning and the choice buttons are gone", !/Choisissez une seule devise|Garder seulement/.test(cartText) && /USD/.test(cartText), cartText.slice(0, 400));
     await page.goto(`${env.WEB}/fr/reserve`); await settle(page);
     check("reserve page: no card fields", await noCard(page));
     await page.getByLabel("Prénom").fill(who.first); await page.getByLabel("Nom", { exact: true }).fill(who.last); await page.getByLabel("Téléphone").fill(who.phone);
     await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
     await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
-    check("pickup step: no card fields; the reservation is made without paying, and the card option is announced for when it is ready (the real capability answer says BOTH)", (await noCard(page)) && /Vous commandez sans payer maintenant\. Quand votre commande est prête, vous payez par carte en ligne ou au magasin/.test(await text(page)) && /Carte en ligne \(Stripe\)/.test(await text(page)));
+    check("pickup step: no card fields; the reservation is made without paying, and the card option is announced for when it is ready (the real capability answer says BOTH)", (await noCard(page)) && /Rien n'est payé maintenant\. Lorsque la commande est prête, payez par carte en ligne ou au magasin lors du retrait/.test(await text(page)), (await text(page)).slice(250, 1100));
     await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
     await page.getByRole("button", { name: /Passer la commande/ }).waitFor();
     const review = await text(page);
-    check("review step: 'Payer au retrait' with the online option only announced; no card fields", /Payer au retrait/.test(review) && /payer en ligne par carte \(Stripe\) une fois votre commande prête/.test(review) && (await noCard(page)));
+    check("review step: paid at the store at pickup, nothing paid now, the card option only announced for when it is ready; no card fields", /Le paiement se fait au magasin, au moment du retrait\. Rien n'est payé maintenant\. Lorsque la commande est prête, payez par carte en ligne/.test(review) && /Total à payer au magasin\s+28,00 USD/.test(review) && (await noCard(page)), review.slice(250, 1100));
     await shot(page, "stripe-real-01-review-1280");
     await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
     await page.getByRole("button", { name: "Passer la commande" }).click();
     await page.waitForURL(/reserve\/confirmation\/ANA-/, { timeout: 20000 }); await settle(page);
-    const ref = page.url().match(/ANA-[A-Z0-9]{6}/)[0];
+    const ref = page.url().match(/ANA-[A-Z0-9]+/)[0];
     const row = (await admin("GET", `/admin/reservations?q=${ref}`)).body.items[0];
-    mixed = await reservationOf(row.id);
-    check("reservation created through the real API, status pending review, one balance per currency", mixed.status === "PENDING_REVIEW" && mixed.balances.length === 2, mixed.balances.map((b) => `${b.currency} ${b.due}`).join(" / "));
+    order = await reservationOf(row.id);
+    check("reservation created through the real API, status pending review, exactly ONE currency (USD)", order.status === "PENDING_REVIEW" && order.balances.length === 1 && order.balances[0].currency === "USD", order.balances.map((b) => `${b.currency} ${b.due}`).join(" / "));
     check("confirmation page: no online payment button yet (not ready), no card fields", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0 && (await noCard(page)));
     check("no Stripe Checkout Session was created by reserving", (await sessions()).length === before);
     await shot(page, "stripe-real-02-confirmation-1280");
@@ -93,20 +115,20 @@ try {
   }
 
   // ----------------------------------------------------------------------------------------------------------------------------------------
-  section("2. Reservation ready: guest pays the USD balance online (fake hosted page, signed webhook, ledger)");
-  await makeReady(mixed);
+  section("2. USD reservation ready: guest pays it online (fake hosted page, signed webhook, ledger)");
+  await makeReady(order);
   const usdBefore = await netUsd();
   let successSession;
   for (const width of [390, 1280]) {
     const { ctx, page } = await newPage(browser, { width });
     const reqs = [];
     page.on("request", (r) => { if (r.url().includes("/payments/checkout-session")) reqs.push({ body: r.postData(), headers: r.headers() }); });
-    await page.goto(`${env.WEB}/fr/reservations/${mixed.reference}`);
-    await page.evaluate(([ref, ph]) => sessionStorage.setItem("ana.guest-access.v1", JSON.stringify({ [ref]: ph })), [mixed.reference, mixedPhone]);
-    await page.goto(`${env.WEB}/fr/reservations/${mixed.reference}`);
+    await page.goto(`${env.WEB}/fr/reservations/${order.reference}`);
+    await page.evaluate(([ref, ph]) => sessionStorage.setItem("ana.guest-access.v1", JSON.stringify({ [ref]: ph })), [order.reference, orderPhone]);
+    await page.goto(`${env.WEB}/fr/reservations/${order.reference}`);
     await page.getByTestId("online-pay").waitFor({ timeout: 15000 });
     const t = await text(page);
-    check(`${width}px: ready reservation shows ONE online button (USD, server amount) and HTG stays at-store`, (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 1 && /Payer en ligne — 28,00 USD/.test(t) && /pas proposé pour HTG/.test(t));
+    check(`${width}px: ready USD reservation shows ONE online button with the server amount`, (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 1 && /Payer en ligne — 28,00 USD/.test(t));
     check(`${width}px: opening the page sent no session request`, reqs.length === 0);
     check(`${width}px: no card fields`, await noCard(page));
     await shot(page, `stripe-real-03-track-${width}`);
@@ -117,29 +139,29 @@ try {
       check("redirected to the hosted page URL returned by the backend (fake origin)", page.url().startsWith(`${FAKE}/pay/cs_test_`));
       check("request carried only phone + currency and an Idempotency-Key (no amount)", reqs.length === 1 && JSON.stringify(Object.keys(JSON.parse(reqs[0].body)).sort()) === JSON.stringify(["currency", "phone"]) && !!reqs[0].headers["idempotency-key"], reqs[0]?.body);
       check("the backend created the session with the server-calculated amount, one currency (28.00 USD)", s?.amount_total === 2800 && s?.currency === "usd", s ? `${s.amount_total} ${s.currency}` : "no session");
-      check("session success/cancel URLs point at the web origin and the locale", String(s?.success_url).startsWith(`${env.WEB}/fr/payment/return?reference=${mixed.reference}`) && String(s?.cancel_url).startsWith(`${env.WEB}/fr/payment/cancelled?reference=${mixed.reference}`), `${s?.success_url}`);
-      const midway = (await paymentsOf(mixed.id));
+      check("session success/cancel URLs point at the web origin and the locale", String(s?.success_url).startsWith(`${env.WEB}/fr/payment/return?reference=${order.reference}`) && String(s?.cancel_url).startsWith(`${env.WEB}/fr/payment/cancelled?reference=${order.reference}`), `${s?.success_url}`);
+      const midway = (await paymentsOf(order.id));
       check("a Checkout Session alone is not a payment: nothing on the ledger yet", midway.payments.length === 0 && midway.paymentStatus === "UNPAID");
       await page.getByRole("button", { name: /Pay \(success\)/ }).click();
       await page.waitForURL(/\/fr\/payment\/return\?reference=/, { timeout: 15000 });
       await page.getByRole("heading", { name: "Paiement confirmé" }).waitFor({ timeout: 30000 });
       const done = await text(page);
-      check("return page: confirmed, 28,00 USD received (from the backend), HTG still shown as remaining", /Nous avons bien reçu 28,00 USD/.test(done) && /Reste à payer/.test(done) && /3 500,00 HTG/.test(done) && !/entièrement payée/.test(done));
+      check("return page: confirmed, 28,00 USD received (from the backend), reservation fully paid", /Nous avons bien reçu 28,00 USD/.test(done) && /entièrement payée/.test(done), done.slice(0, 400));
       check("return page: no card fields, no overflow", (await noCard(page)) && (await overflow(page)) <= 0);
       await shot(page, "stripe-real-04-return-success-1280");
     }
     await ctx.close();
   }
   {
-    const p = await paymentsOf(mixed.id);
+    const p = await paymentsOf(order.id);
     const stripePays = p.payments.filter((x) => x.method === "STRIPE_CHECKOUT");
     check("ledger: exactly one STRIPE_CHECKOUT payment of 28.00 USD with the PaymentIntent reference", stripePays.length === 1 && stripePays[0].amount === "28.00" && stripePays[0].currency === "USD" && /^pi_/.test(stripePays[0].reference ?? ""), JSON.stringify(stripePays.map((x) => [x.amount, x.currency, x.reference])));
-    check("reservation is PARTIAL (USD settled, HTG still due): never marked fully paid", p.paymentStatus === "PARTIAL" && p.balances.find((b) => b.currency === "HTG").due === "3500.00" && p.balances.find((b) => b.currency === "USD").due === "0.00");
+    check("reservation is PAID: its one (USD) balance is settled", p.paymentStatus === "PAID" && p.balances.length === 1 && p.balances[0].currency === "USD" && p.balances[0].due === "0.00", JSON.stringify(p.balances));
     await fakeJson(`/control/replay/${successSession}`, "POST");
     await settleAll();
-    const again = await paymentsOf(mixed.id);
-    check("duplicate webhook delivery (replay): still exactly one payment", again.payments.filter((x) => x.method === "STRIPE_CHECKOUT").length === 1 && (await admin("GET", `/admin/reservations/${mixed.id}/ledger`)).body.filter((e) => e.type === "PAYMENT_RECEIVED").length === 1);
-    check("reconciliation is consistent", (await reconcile(mixed.id)).consistent === true);
+    const again = await paymentsOf(order.id);
+    check("duplicate webhook delivery (replay): still exactly one payment", again.payments.filter((x) => x.method === "STRIPE_CHECKOUT").length === 1 && (await admin("GET", `/admin/reservations/${order.id}/ledger`)).body.filter((e) => e.type === "PAYMENT_RECEIVED").length === 1);
+    check("reconciliation is consistent", (await reconcile(order.id)).consistent === true);
     check("reports: payments received moved by exactly the settled 28.00 USD (not by session creation)", Math.round((await netUsd() - usdBefore) * 100) === 2800, `${usdBefore} -> ${await netUsd()}`);
   }
 
@@ -231,15 +253,27 @@ try {
   // ----------------------------------------------------------------------------------------------------------------------------------------
   section("6. Staff screens: Stripe vs cash, attempts, no reversal of a Stripe payment");
   {
-    // cash on the mixed reservation's remaining HTG balance, recorded the existing way
-    await admin("POST", `/admin/reservations/${mixed.id}/payments`, { amount: "3500.00", currency: "HTG", method: "CASH_AT_PICKUP" }, key());
+    // one USD reservation, paid partly in cash at the counter (10.00 USD) and the rest online (18.00 USD): both methods on ONE currency
+    const w6 = guest("Mixte"); const both = await reserveByApi([usd(productId)], w6); await makeReady(both);
+    const cash = await admin("POST", `/admin/reservations/${both.id}/payments`, { amount: "10.00", currency: "USD", method: "CASH_AT_PICKUP" }, key());
+    if (cash.status >= 300) throw new Error(`cash payment failed ${cash.status} ${cash.body?.code}`);
+    {
+      const { ctx, page } = await newPage(browser, { width: 1280 });
+      await payOnline(page, both, w6.phone);
+      await page.getByRole("button", { name: /Pay \(success\)/ }).click();
+      await page.getByRole("heading", { name: "Paiement confirmé" }).waitFor({ timeout: 30000 });
+      check("online payment covers exactly the remaining 18,00 USD after the cash part", /Nous avons bien reçu 18,00 USD/.test(await text(page)));
+      await ctx.close();
+    }
+    const mixed6 = await reservationOf(both.id);
+    check("cash + card on one USD reservation: PAID, one balance", mixed6.paymentStatus === "PAID" && mixed6.balances.length === 1, JSON.stringify(mixed6.balances));
     for (const width of [1280, 390]) {
       const { ctx, page } = await newPage(browser, { width });
       await page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin`); await settle(page);
       await page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
       await page.getByRole("button", { name: "Se connecter", exact: true }).click();
       await page.waitForURL(/\/fr\/admin/, { timeout: 20000 }); await settle(page);
-      await page.goto(`${env.WEB}/fr/admin/reservations/${mixed.reference}`); await settle(page, 1200);
+      await page.goto(`${env.WEB}/fr/admin/reservations/${both.reference}`); await settle(page, 1200);
       let t = await text(page);
       check(`${width}px: reservation payment panel shows both methods as separate badges`, /Stripe/.test(t) && /Espèces/.test(t));
       check(`${width}px: the Stripe payment shows its PaymentIntent reference and the no-reversal explanation`, /Identifiant PaymentIntent Stripe pi_/.test(t) && /ne peut pas être annulé depuis cet écran/.test(t));
@@ -267,14 +301,14 @@ try {
       await ctx.close();
     }
     // reversal of the Stripe payment is refused by the backend, and no refund endpoint exists
-    const pay = (await paymentsOf(mixed.id)).payments.find((p) => p.method === "STRIPE_CHECKOUT");
+    const pay = (await paymentsOf(both.id)).payments.find((p) => p.method === "STRIPE_CHECKOUT");
     const rev = await admin("POST", `/admin/payments/${pay.id}/reversal`, { reason: "test" }, key());
     check("the backend refuses to reverse a Stripe payment (online_payment_reversal_unsupported)", rev.status === 409 && rev.body?.code === "online_payment_reversal_unsupported", `${rev.status} ${rev.body?.code}`);
-    const manual = await admin("POST", `/admin/reservations/${mixed.id}/payments`, { amount: "1.00", currency: "USD", method: "STRIPE_CHECKOUT" }, key());
+    const manual = await admin("POST", `/admin/reservations/${both.id}/payments`, { amount: "1.00", currency: "USD", method: "STRIPE_CHECKOUT" }, key());
     check("staff cannot record a Stripe payment by hand (refused)", manual.status >= 400, `${manual.status} ${manual.body?.code}`);
 
     // D1: the reservation ends without collection -> the card money is flagged "refund due" (the refund is done in the Stripe dashboard)
-    const ended = await admin("POST", `/admin/reservations/${mixed.id}/cancel`, { reason: "e2e: customer asked" }, key());
+    const ended = await admin("POST", `/admin/reservations/${both.id}/cancel`, { reason: "e2e: customer asked" }, key());
     check("cancelling the card-paid reservation answers its refund-due figure (USD only, never cash)", ended.status === 200 && ended.body?.refundDue?.length === 1 && ended.body.refundDue[0].currency === "USD", JSON.stringify(ended.body?.refundDue));
     for (const width of [1280, 390]) {
       const { ctx, page } = await newPage(browser, { width });
@@ -282,7 +316,7 @@ try {
       await page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
       await page.getByRole("button", { name: "Se connecter", exact: true }).click();
       await page.waitForURL(/\/fr\/admin/, { timeout: 20000 }); await settle(page);
-      await page.goto(`${env.WEB}/fr/admin/reservations/${mixed.reference}`); await settle(page, 1200);
+      await page.goto(`${env.WEB}/fr/admin/reservations/${both.reference}`); await settle(page, 1200);
       const t = await text(page);
       check(`${width}px: the screen says a card refund is due, the amount, and that it is done in the Stripe dashboard`, /Remboursement à faire/.test(t) && /tableau de bord Stripe/.test(t) && new RegExp(String(ended.body.refundDue[0].amount).replace(".", "[.,]")).test(t));
       check(`${width}px: no horizontal page overflow`, (await overflow(page)) <= 0, await overflow(page));

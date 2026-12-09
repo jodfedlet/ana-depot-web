@@ -56,8 +56,11 @@ Design: `docs/design-system.md` (read before changing UI). Business decisions st
 - A product has one price set PER currency (see "Per-currency pricing" below); retail/sale/tiers of one set share its currency. `PricingSnapshot`, cart lines and reservation lines carry the currency.
 - **No exchange rate, no conversion, no cross-currency arithmetic.** `addMoney` throws on mixed currencies; totals use `sumByCurrency` (cart:
   `cartSubtotals`, reservation: `totals: Money[]`). Never reintroduce a single `total`.
-- Payments: `recordPayment` needs `currency` (must be one of the reservation's); `balances(r)` is per currency; status is `paid` only when every
-  currency is settled. Collection requires `paid`.
+- **One reservation = exactly ONE currency (HTG or USD)** — decided 2026-12-09; the API refuses a mixed submission with 422 `mixed_currency` (API `be01961`). The cart
+  may hold HTG and USD lines while browsing; checkout then asks the customer to choose one currency (nothing is converted, split or removed silently) and the submit
+  is blocked until the cart has one currency. Totals/balances stay keyed by currency (one entry for a reservation).
+- Payments: `recordPayment` needs `currency` (the reservation's currency); `balances(r)` is per currency; status is `paid` only when the balance is
+  settled. Collection requires `paid`.
 - Display always through `formatMoney`/`MoneyText`/`MoneyTotals`/`MoneyRows` (ISO code shown). Do not hand-format money, do not hardcode "HTG"/"USD".
   The only currency literals live in `SUPPORTED_CURRENCIES` (`lib/money.ts`) and `market.defaultProductCurrency` (form pre-selection).
 - Catalog: `currency` filter; price min/max only with a selected (or the only) currency; price sort groups by currency. Admin reservation list has no amount sort.

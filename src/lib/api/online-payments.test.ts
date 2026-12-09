@@ -57,18 +57,19 @@ describe("online payment calls (MOCKED fetch: proves wiring, not the real backen
 });
 
 const dto = (over: Partial<PaymentStatusDto> = {}): PaymentStatusDto => ({
-  reservation: { reference: "ANA-K7M2QX", status: "READY_FOR_PICKUP", paymentStatus: "PARTIAL", balances: [{ currency: "HTG", total: "1500.00", paid: "0.00", due: "1500.00" }, { currency: "USD", total: "18.50", paid: "18.50", due: "0.00" }] },
+  reservation: { reference: "ANA-K7M2QX", status: "READY_FOR_PICKUP", paymentStatus: "PAID", balances: [{ currency: "USD", total: "18.50", paid: "18.50", due: "0.00" }] }, // one currency per reservation
   attempt: { id: "a1", currency: "USD", amount: "18.50", status: "SUCCEEDED", settledAt: "2026-11-17T10:00:00Z", createdAt: "2026-11-17T09:58:00Z" },
   attempts: [],
   ...over,
 });
 
 describe("payment status -> view", () => {
-  it("keeps one balance per currency and the settled amount in its own currency (minor units)", () => {
+  it("keeps the reservation's one balance and the settled amount in its own currency (minor units)", () => {
     const v = toPaymentStatusView(dto())!;
     expect(v.reservationStatus).toBe("ready_for_pickup");
-    expect(v.paymentStatus).toBe("partial");
-    expect(v.balances.map((b) => [b.currency, b.due.amount])).toEqual([["HTG", 150000], ["USD", 0]]);
+    expect(v.paymentStatus).toBe("paid");
+    expect(v.balances.map((b) => [b.currency, b.due.amount])).toEqual([["USD", 0]]);
+    expect(toPaymentStatusView(dto({ reservation: { ...dto().reservation, paymentStatus: "PARTIAL", balances: [{ currency: "USD", total: "18.50", paid: "5.00", due: "13.50" }] } }))!.paymentStatus).toBe("partial");
     expect(v.attempt).toMatchObject({ status: "SUCCEEDED", amount: { amount: 1850, currency: "USD" } });
   });
   it("is null (an error, never made-up figures) for unknown statuses or unreadable money", () => {
