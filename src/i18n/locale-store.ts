@@ -38,9 +38,12 @@ export function createLocaleStore(start: () => Locale, load = loaders, persist: 
   const switchTo = async (locale: Locale): Promise<void> => {
     requested = locale;
     if (get().locale === locale) return;
-    const wanted = [...scopes];
-    const loaded = await Promise.all(wanted.map(async (s) => [s, await load[s](locale)] as const));
-    if (requested !== locale) return;
+    const loaded = new Map<Scope, ClientMessages>();
+    // a route may ask for another dictionary while these are loading: repeat until every scope in use is covered
+    for (let missing = [...scopes]; missing.length > 0; missing = [...scopes].filter((s) => !loaded.has(s))) {
+      await Promise.all(missing.map(async (s) => loaded.set(s, await load[s](locale))));
+      if (requested !== locale) return;
+    }
     publish({ locale, messages: Object.fromEntries(loaded) });
   };
 
