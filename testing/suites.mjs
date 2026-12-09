@@ -87,6 +87,12 @@ export const SUITES = [
     cmd: () => ["node", "testing/contract/check.mjs"], env: (ctx) => ({ CONTRACT_OUT: ctx.dir("contract/live"), OPENAPI_FILE: `${ctx.apiDir}/target/openapi/openapi.json` }) },
   { id: "public-surface", title: "Security regression of the public surface: headers, API exposure, hostile input, tracking", groups: ["security", "smoke"], phase: "stack", category: "security",
     cmd: () => ["node", "e2e/storefront/public-surface.mjs"], env: (ctx) => ({ E2E_PUBLIC_ONLY: "1", SHOTS_DIR: ctx.dir("security/public-surface") }) },
+  { id: "zap-baseline", title: "OWASP ZAP baseline (passive) of the web app and the API", groups: ["security", "full-regression"], phase: "stack", category: "security",
+    cmd: () => ["node", "testing/security/zap.mjs", "baseline"], env: (ctx) => ({ ZAP_OUT: ctx.dir("security/zap-baseline") }), timeoutMin: 30 },
+  { id: "zap-active", title: "OWASP ZAP active scan of the LOCAL web app and API (opt-in: npm run test:security:active)", groups: ["security-active"], phase: "stack", category: "security",
+    cmd: () => ["node", "testing/security/zap.mjs", "active"], env: (ctx) => ({ ZAP_OUT: ctx.dir("security/zap-active") }), timeoutMin: 90 },
+  { id: "k6-baseline", title: "k6 baseline load of the critical APIs: p95/p99 and error-rate thresholds", groups: ["performance", "full-regression"], phase: "stack", category: "performance",
+    cmd: () => ["node", "testing/performance/k6.mjs"], env: (ctx) => ({ ANA_LOAD_OUT: ctx.dir("performance/k6-baseline") }), timeoutMin: 20 },
   { id: "concurrency", title: "Concurrency invariants: no overselling, idempotent submits, no over-payment, read load", groups: ["performance", "full-regression"], phase: "stack", category: "performance",
     cmd: () => ["node", "scripts/measure-concurrency.mjs", "10"], env: (ctx) => ({ E2E_TARGET_CONFIRM: ctx.env.API_URL }), timeoutMin: 20 },
 

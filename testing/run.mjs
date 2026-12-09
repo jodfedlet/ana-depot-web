@@ -418,7 +418,7 @@ const main = async () => {
       if (!exists(path.join(WEB_DIR, "node_modules/.package-lock.json"))) runSync("npm", ["ci"]);
       runSync("npx", ["playwright", "install", "chromium", ...(typeof opt("browser") === "string" ? opt("browser").split(",") : [])]);
       if (exists(mvnw)) runSync(mvnw, ["-B", "-ntp", "-DskipTests", "package"], { cwd: API_DIR });
-      for (const image of ["postgres:17-alpine", "bitnamilegacy/minio:2025.7.23-debian-12-r3"]) runSync("docker", ["pull", image]);
+      for (const image of ["postgres:17-alpine", "bitnamilegacy/minio:2025.7.23-debian-12-r3", "grafana/k6:1.4.2", "ghcr.io/zaproxy/zaproxy:stable"]) runSync("docker", ["pull", image]);
       return runGroupValidate();
     }
     case "up": case "down": case "reset": case "status": return stackCommand(command);

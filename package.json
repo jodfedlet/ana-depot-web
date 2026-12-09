@@ -68,6 +68,7 @@
     "test:contract": "node testing/run.mjs contract",
     "test:e2e": "node testing/run.mjs e2e",
     "test:security": "node testing/run.mjs security",
+    "test:security:active": "node testing/run.mjs security-active",
     "test:performance": "node testing/run.mjs performance",
     "test:accessibility": "node testing/run.mjs accessibility",
     "test:visual": "node testing/run.mjs visual",
