@@ -65,7 +65,7 @@ export const adminCatalog: typeof frAdminCatalog = {
     form: {
       titleNew: "Nouvo pwodwi",
       titleEdit: "Modifye pwodwi a",
-      intro: "Ranpli etap yo youn apre lòt. Se sèlman kategori, non, referans ak pri ki obligatwa pou anrejistre.",
+      intro: "Ranpli etap yo youn apre lòt. Se sèlman kategori, non ak pri ki obligatwa pou anrejistre.",
       stepsLabel: "Etap fòm lan",
       steps: {
         category: "Kategori",

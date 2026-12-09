@@ -63,7 +63,7 @@ export const adminCatalog = {
     form: {
       titleNew: "Nouveau produit",
       titleEdit: "Modifier le produit",
-      intro: "Remplissez les étapes dans l'ordre. Seuls la catégorie, le nom, la référence et le prix sont obligatoires pour enregistrer.",
+      intro: "Remplissez les étapes dans l'ordre. Seuls la catégorie, le nom et le prix sont obligatoires pour enregistrer.",
       stepsLabel: "Étapes du formulaire",
       steps: {
         category: "Catégorie",
