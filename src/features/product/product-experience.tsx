@@ -95,7 +95,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
       <div className="min-w-0">
         {allOffers.brand && <p className="text-eyebrow text-brand-700">{allOffers.brand}</p>}
         <h1 className="text-h1 mt-1.5 text-balance">{allOffers.name}</h1>
-        <p className="text-caption mt-1.5 text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</p>
+        {(variant?.sku || allOffers.sku) && <p className="text-caption mt-1.5 text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</p>}
 
         <div className="mt-5 rounded-panel border border-line bg-surface shadow-card">
           <div className="p-4 sm:p-6">

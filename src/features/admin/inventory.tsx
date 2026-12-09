@@ -14,9 +14,10 @@ import { Link } from "@/i18n/link";
 import { useLText, useT } from "@/i18n/provider";
 import type { AdminPosition, AdminProduct, AdminProductSummary } from "@/lib/api/admin/dto";
 import { useAdminSession } from "./admin-identity";
-import { adjustInventory, getProduct, listInventory, listMovements, listProducts, registerInventory, setInventoryThreshold } from "@/lib/api/admin/endpoints";
+import { adjustInventory, getCategory, getProduct, listInventory, listMovements, listProducts, registerInventory, setInventoryThreshold } from "@/lib/api/admin/endpoints";
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { announceAdminChange } from "@/lib/api/admin/signals";
+import { variantName } from "@/lib/admin/product-form";
 import { isTransientError } from "@/lib/api/errors";
 import { attemptKey, endAttempt } from "@/lib/api/idempotency";
 import { useUrlState } from "./common";
@@ -50,7 +51,8 @@ export function InventoryView() {
   const [register, setRegister] = useState<string | null>(null);
   const refresh = () => { res.reload(); missing.reload(); announceAdminChange(); };
   const base = (p: AdminPosition) => lt({ fr: p.productName.fr ?? "", ht: p.productName.ht ?? "" });
-  const name = (p: AdminPosition) => `${base(p)}${p.variantSku ? ` · ${p.variantSku}` : ""}`;
+  const variantOf = (p: AdminPosition) => p.variantSku || (p.variantLabel ? lt({ fr: p.variantLabel.fr ?? "", ht: p.variantLabel.ht ?? "" }) : "");
+  const name = (p: AdminPosition) => [base(p), variantOf(p)].filter(Boolean).join(" · ");
   const actions = (p: AdminPosition) => (
     <div className="flex flex-wrap gap-1.5">
       {canAdjust && p.tracked && <Button size="sm" variant="outline" onClick={() => setAdjust(p)}>{t("admin.inventory.adjust")}</Button>}
@@ -107,7 +109,7 @@ export function InventoryView() {
               <tbody className="divide-y divide-line">
                 {res.data.items.map((p) => (
                   <tr key={p.id} className="text-label align-top font-normal hover:bg-sand-50">
-                    <th scope="row" className="px-3 py-3 text-left font-normal"><Link href={`/admin/products/${p.productId}`} className="font-semibold hover:underline">{base(p)}</Link><p className="text-caption text-ink-soft">{p.variantSku ?? p.productSku} · {t(`admin.products.statuses.${p.productStatus.toLowerCase() as "draft"}`)}</p></th>
+                    <th scope="row" className="px-3 py-3 text-left font-normal"><Link href={`/admin/products/${p.productId}`} className="font-semibold hover:underline">{base(p)}</Link><p className="text-caption text-ink-soft">{[variantOf(p) || p.productSku, t(`admin.products.statuses.${p.productStatus.toLowerCase() as "draft"}`)].filter(Boolean).join(" · ")}</p></th>
                     <td className="px-3 py-3"><Badge tone={stateTone[p.state]}>{t(`admin.inventory.states.${p.state.toLowerCase() as "ok"}`)}</Badge></td>
                     <td className="px-3 py-3 text-right tabular-nums">{p.onHand ?? "—"}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{p.reserved ?? "—"}</td>
@@ -123,7 +125,7 @@ export function InventoryView() {
             {res.data.items.map((p) => (
               <li key={p.id} className="rounded-card border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><Link href={`/admin/products/${p.productId}`} className="text-label font-semibold hover:underline">{base(p)}</Link><p className="text-caption text-ink-soft">{p.variantSku ?? p.productSku}</p></div>
+                  <div className="min-w-0"><Link href={`/admin/products/${p.productId}`} className="text-label font-semibold hover:underline">{base(p)}</Link><p className="text-caption text-ink-soft">{variantOf(p) || p.productSku}</p></div>
                   <Badge tone={stateTone[p.state]}>{t(`admin.inventory.states.${p.state.toLowerCase() as "ok"}`)}</Badge>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -249,6 +251,8 @@ function RegisterDialog({ productId, onClose, onDone }: { productId: string; onC
   const [initial, setInitial] = useState("0");
   const [threshold, setThreshold] = useState("");
   const p = res.data;
+  // a variant without a SKU is named by its options, which live on the category
+  const category = useAdminResource(`stock-category:${p?.categoryId ?? ""}`, (signal) => (p ? getCategory(p.categoryId, { signal }) : Promise.resolve(undefined)));
   const free = p ? p.variants.filter((v) => !p.stock.positions.some((s) => s.variantId === v.id)) : [];
   const needsVariant = !!p && p.variants.length > 0;
   const n = intOf(initial);
@@ -271,7 +275,7 @@ function RegisterDialog({ productId, onClose, onDone }: { productId: string; onC
         <div className="space-y-4">
           <p className="text-label font-semibold">{lt({ fr: p.name.fr ?? "", ht: p.name.ht ?? "" })}</p>
           {needsVariant && (free.length === 0 ? <Alert tone="info">{t("adminInv.allVariantsRegistered")}</Alert> : (
-            <SelectField label={t("adminInv.variant")} value={variantId} onChange={(e) => setVariantId(e.target.value)}><option value="">{t("admin.products.form.attributes.select")}</option>{free.map((v) => <option key={v.id} value={v.id}>{v.sku}</option>)}</SelectField>
+            <SelectField label={t("adminInv.variant")} value={variantId} onChange={(e) => setVariantId(e.target.value)}><option value="">{t("admin.products.form.attributes.select")}</option>{free.map((v) => <option key={v.id} value={v.id}>{variantName(v, category.data, (l) => lt({ fr: l.fr ?? "", ht: l.ht ?? "" }))}</option>)}</SelectField>
           ))}
           <Checkbox label={t("admin.products.form.stock.tracked")} description={t("admin.products.form.stock.trackedHint")} checked={tracked} onChange={(e) => setTracked(e.target.checked)} />
           {tracked && <>

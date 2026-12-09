@@ -184,7 +184,7 @@ await run("products", async () => {
   check("choosing the category loads ITS attributes and variant axes from the API", /Couleur E2E/.test(await bodyText(page)) && /Taille E2E/.test(await bodyText(page)));
   await page.getByLabel("Nom (français)").fill(E2E.prodFr);
   await page.getByLabel("Nom (créole haïtien)").fill(E2E.prodHt);
-  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);
   await page.getByLabel("Couleur E2E").selectOption({ label: "Rouge" });
   await page.getByLabel("Prix de détail (HTG)").fill("1500.00");
   await page.getByLabel("Vendre en USD").check();
@@ -272,14 +272,13 @@ await run("products", async () => {
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Doublon ${stamp}`);
-  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);
   await page.getByLabel("Prix de détail (HTG)").fill("100.00");
   await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
   await settleAll();
   check("a duplicate SKU is refused with a translated message", /déjà utilisée/.test(await bodyText(page)) && (await admin("GET", `/admin/products?q=Doublon ${stamp}`)).body.items.length === 0);
 
-  // SKU is mandatory to publish (owner decision 2026-12-08): the form blocks publishing and names the SKU; a draft may still be saved without one;
-  // the API refuses to activate it (422 sku_required) and PostgreSQL refuses a published product without one (products_sku_required_unless_draft).
+  // The SKU is optional (owner decision 2026-12-09): the form publishes a product without one.
   await page.goto(`${env.WEB}/fr/admin/products/new`);
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
@@ -289,20 +288,8 @@ await run("products", async () => {
   await page.getByLabel("Prix de détail (HTG)").fill("100.00");
   await page.getByRole("button", { name: "Publier" }).last().click();
   await settleAll();
-  const gapBox = await page.locator("#publish-gaps").innerText().catch(() => "");
-  check("publishing without a SKU is blocked in the form, which names the missing reference", /Il manque ceci pour publier/.test(gapBox) && /Référence \(SKU\)/.test(gapBox)
-    && (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items.length === 0, gapBox.slice(0, 160));
-  await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
-  await settleAll();
-  const noSkuDraft = (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items[0];
-  check("a DRAFT can still be saved without a SKU", !!noSkuDraft && noSkuDraft.status === "DRAFT" && !noSkuDraft.sku, JSON.stringify(noSkuDraft ?? null).slice(0, 120));
-  if (noSkuDraft) {
-    const act = await admin("PATCH", `/admin/products/${noSkuDraft.id}/status`, { status: "ACTIVE" });
-    check("the API refuses to publish it: 422 sku_required, and it stays a draft", act.status === 422 && act.body?.code === "sku_required" && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).body.status === "DRAFT", `${act.status} ${act.body?.code}`);
-    // Remove it: it shares this run's category, so the SKU search further down would otherwise list it too.
-    const rm = await admin("DELETE", `/admin/products/${noSkuDraft.id}`, undefined, key());
-    check("the SKU-less draft is removed again (no test data left in this run's category)", rm.status === 204 && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).status === 404, String(rm.status));
-  }
+  const noSku = (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items[0];
+  check("a product without a SKU is published", !!noSku && noSku.status === "ACTIVE" && !noSku.sku, JSON.stringify(noSku ?? null).slice(0, 120));
 
   // concurrency on products
   await page.goto(`${env.WEB}/fr/admin/products/${state.prodId}`);

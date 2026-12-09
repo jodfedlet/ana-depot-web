@@ -78,7 +78,7 @@ export function formToRequest(f: ProductForm, opts: { status?: ProductForm["stat
       };
     }),
     variants: f.variants.map((v, i) => ({
-      id: v.id, sku: v.sku.trim(), active: v.active, position: i + 1, axisValues: Object.fromEntries(Object.entries(v.axisValues).filter(([, o]) => o)),
+      id: v.id, sku: v.sku.trim() || undefined, active: v.active, position: i + 1, axisValues: Object.fromEntries(Object.entries(v.axisValues).filter(([, o]) => o)),
       retailOverrides: Object.fromEntries(enabled.filter((c) => trimmed(v.overrides[c])).map((c) => [c, trimmed(v.overrides[c])])),
     })),
     attributes: Object.entries(f.attributes).flatMap(([attributeId, v]): ProductRequest["attributes"] => (v.optionId ? [{ attributeId, optionId: v.optionId }] : v.text.trim() ? [{ attributeId, text: v.text.trim() }] : v.number.trim() ? [{ attributeId, number: trimmed(v.number) }] : [])),
@@ -89,25 +89,22 @@ export function formToRequest(f: ProductForm, opts: { status?: ProductForm["stat
 export const axesOf = (category: AdminCategory | undefined): AdminAttribute[] =>
   (category?.attributes ?? []).filter((a) => a.active && a.type === "CHOICE" && a.variantAxis).sort((a, b) => a.displayOrder - b.displayOrder);
 
-export type PublishGapCode = "nameFr" | "nameHt" | "sku" | "price" | "variant" | "variantSku" | "attribute";
+export type PublishGapCode = "nameFr" | "nameHt" | "price" | "variant" | "attribute";
 
 /** One thing the server will refuse when this product is published. `section` is the form block to scroll to. */
 export interface PublishGap { code: PublishGapCode; section: string; attributeId?: string }
 
 /**
- * What is still missing before a draft can be published. Matches the server: both names, the product reference (SKU),
- * one active price, an active variant when variants exist, and every required category characteristic that is not a variant axis.
- * Owner decision 2026-12-08: the SKU is mandatory to publish (API `sku_required`, database `products_sku_required_unless_draft`); only a draft may lack it.
+ * What is still missing before a draft can be published. Matches the server: both names, one active price, an active variant when
+ * variants exist, and every required category characteristic that is not a variant axis. The SKU is never required (owner decision 2026-12-09).
  */
 export function publishGaps(form: ProductForm, category: AdminCategory | undefined): PublishGap[] {
   const gaps: PublishGap[] = [];
   if (!form.nameFr.trim()) gaps.push({ code: "nameFr", section: "sec-basics" });
   if (!form.nameHt.trim()) gaps.push({ code: "nameHt", section: "sec-basics" });
-  if (!form.sku.trim()) gaps.push({ code: "sku", section: "sec-basics" });
   const priced = SUPPORTED_CURRENCIES.some((c) => form.prices[c].enabled && looksLikeAmount(form.prices[c].retail));
   if (!priced) gaps.push({ code: "price", section: "sec-pricing" });
   if (form.variants.length > 0 && !form.variants.some((v) => v.active)) gaps.push({ code: "variant", section: "sec-variants" });
-  if (form.variants.some((v) => v.active && !v.sku.trim())) gaps.push({ code: "variantSku", section: "sec-variants" });
   for (const attribute of productAttributesOf(category, form.variants)) {
     if (!attribute.required) continue;
     const value = form.attributes[attribute.id];
@@ -123,7 +120,7 @@ export function productAttributesOf(category: AdminCategory | undefined, variant
   return (category?.attributes ?? []).filter((a) => a.active && !used.has(a.id)).sort((a, b) => a.displayOrder - b.displayOrder);
 }
 
-/** Every combination of the axes' active options that is not already a variant (the "generate" helper). SKUs are PROPOSED from the product SKU and the option codes. */
+/** Every combination of the axes' active options that is not already a variant (the "generate" helper). SKUs are PROPOSED from the product SKU and the option codes; without a product SKU none is proposed (option codes alone would collide between products). */
 export function missingCombinations(axes: AdminAttribute[], existing: VariantForm[], baseSku: string): VariantForm[] {
   if (axes.length === 0) return [];
   let combos: Record<string, string>[] = [{}];
@@ -135,8 +132,14 @@ export function missingCombinations(axes: AdminAttribute[], existing: VariantFor
   const have = new Set(existing.map((v) => key(v.axisValues)));
   return combos.filter((c) => !have.has(key(c))).map((c) => ({
     ...emptyVariant(), axisValues: c,
-    sku: [baseSku.trim(), ...axes.map((x) => x.options.find((o) => o.id === c[x.id])?.code ?? "")].filter(Boolean).join("-").toUpperCase(),
+    sku: baseSku.trim() ? [baseSku.trim(), ...axes.map((x) => x.options.find((o) => o.id === c[x.id])?.code ?? "")].filter(Boolean).join("-").toUpperCase() : "",
   }));
+}
+
+/** How staff recognise a variant: its SKU when it has one, otherwise its options in the category's order ("S · Rouge"). */
+export function variantName(variant: { sku: string | null; axisValues: Record<string, string> }, category: AdminCategory | undefined, text: (label: AdminAttribute["label"]) => string): string {
+  if (variant.sku) return variant.sku;
+  return axesOf(category).flatMap((axis) => { const option = axis.options.find((o) => o.id === variant.axisValues[axis.id]); return option ? [text(option.label)] : []; }).join(" · ");
 }
 
 /** Light, language-free hints shown before sending (the server remains the validator): a price must look like a decimal amount. */

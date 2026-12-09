@@ -103,7 +103,7 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
   };
 
   const gaps = publishGaps(form, loaded);
-  const gapText = (code: "nameFr" | "nameHt" | "sku") => (showGaps && gaps.some((g) => g.code === code) ? t("fieldErrors.required_to_publish") : undefined);
+  const gapText = (code: "nameFr" | "nameHt") => (showGaps && gaps.some((g) => g.code === code) ? t("fieldErrors.required_to_publish") : undefined);
   const askPublish = () => {
     life.clear();
     if (gaps.length > 0) {
@@ -176,7 +176,7 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
             <TextField label={t("admin.products.form.basics.nameHt")} lang="ht" value={form.nameHt} onChange={(e) => setForm((f) => ({ ...f, nameHt: e.target.value }))} error={fe("name.ht") ?? gapText("nameHt")} />
             <TextAreaField label={t("admin.products.form.basics.descFr")} lang="fr" optional rows={4} value={form.descFr} onChange={(e) => setForm((f) => ({ ...f, descFr: e.target.value }))} />
             <TextAreaField label={t("admin.products.form.basics.descHt")} lang="ht" optional rows={4} value={form.descHt} onChange={(e) => setForm((f) => ({ ...f, descHt: e.target.value }))} />
-            <TextField label={t("adminProd.sku")} value={form.sku} hint={t("admin.products.form.basics.skuHint")} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} error={fe("sku") ?? gapText("sku")} />
+            <TextField label={t("adminProd.sku")} optional value={form.sku} hint={t("admin.products.form.basics.skuHint")} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} error={fe("sku")} />
             <TextField label={t("admin.products.form.basics.brand")} value={form.brand} onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))} />
             {product && <TextField label={t("adminProd.slug")} value={form.slug} readOnly hint={t("adminProd.slugHint")} />}
           </div>

@@ -43,7 +43,6 @@ export const adminCatalog: typeof frAdminCatalog = {
     },
     errors: {
       nameRequired: "Ekri non pwodwi a (omwen an franse).",
-      skuRequired: "Ekri yon referans (SKU).",
       skuDuplicate: "Yon lòt pwodwi deja itilize referans sa a.",
       categoryRequired: "Chwazi yon kategori.",
       retailInvalid: "Ekri yon pri detay ki pi gran pase zewo.",
@@ -92,7 +91,7 @@ export const adminCatalog: typeof frAdminCatalog = {
         descHt: "Deskripsyon (kreyòl ayisyen)",
         brand: "Mak (si w vle)",
         sku: "Referans (SKU)",
-        skuHint: "Yon kòd inik pou w ka jwenn pwodwi a. Li pa oblije parèt devan kliyan yo.",
+        skuHint: "Pa obligatwa. Yon kòd inik pou w ka jwenn pwodwi a ; li pa oblije parèt devan kliyan yo.",
         translationHint: "Ekri non an nan de lang yo. Si yon lang manke, yo ap make l nan lis la.",
       },
       images: {

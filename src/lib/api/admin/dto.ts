@@ -30,7 +30,7 @@ export interface CategoryProductLine { id: string; sku: string; slug: string; na
 export type ProductStatus = "DRAFT" | "ACTIVE" | "INACTIVE";
 export interface AdminTier { minQuantity: number; unitPrice: string }
 export interface AdminPrice { currency: string; retail: string; sale: string | null; minOrderQuantity: number; wholesaleEnabled: boolean; tiers: AdminTier[]; active: boolean }
-export interface AdminVariant { id: string; sku: string; active: boolean; position: number; axisValues: Record<string, string>; retailOverrides: Record<string, string> | null }
+export interface AdminVariant { id: string; sku: string | null; active: boolean; position: number; axisValues: Record<string, string>; retailOverrides: Record<string, string> | null }
 export interface AdminAttributeValue { attributeId: string; optionId: string | null; text: string | null; number: string | number | null }
 export interface AdminImage { id: string; url: string; alt: LTextDto; position: number }
 export interface StockPosition { id: string; variantId: string | null; tracked: boolean; lowStockThreshold: number | null; onHand: number; reserved: number; available: number }
@@ -46,13 +46,13 @@ export interface AdminProduct {
 export interface ProductRequest {
   version?: number; sku?: string; slug?: string; categoryId: string; name: LText; description?: LText; brand?: string | null; unit: string; unitNote?: LText; status?: ProductStatus;
   prices: { currency: string; retail: string; sale?: string | null; minOrderQuantity?: number; wholesaleEnabled?: boolean; tiers: AdminTier[]; active?: boolean }[];
-  variants: { id?: string; sku: string; active?: boolean; position?: number; axisValues: Record<string, string>; retailOverrides?: Record<string, string> }[];
+  variants: { id?: string; sku?: string; active?: boolean; position?: number; axisValues: Record<string, string>; retailOverrides?: Record<string, string> }[];
   attributes: { attributeId: string; optionId?: string | null; text?: string | null; number?: string | null }[];
 }
 
 // ---- inventory ----
 export interface AdminPosition {
-  id: string; productId: string; variantId: string | null; productSku: string; productName: LTextDto; productStatus: string; categoryId: string; variantSku: string | null; tracked: boolean;
+  id: string; productId: string; variantId: string | null; productSku: string | null; productName: LTextDto; productStatus: string; categoryId: string; variantSku: string | null; variantLabel?: LTextDto | null; tracked: boolean;
   onHand: number | null; reserved: number | null; available: number | null; lowStockThreshold: number | null; state: "OK" | "LOW" | "OUT" | "UNTRACKED"; version: number; updatedAt: string;
 }
 export interface AdminMovement { id: string; inventoryItemId: string; type: string; delta: number; balanceAfter: number; reason: string; reservationId: string | null; note: string | null; at: string; recordedBy: string | null }
