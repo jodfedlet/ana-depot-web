@@ -1,0 +1,13 @@
+{
+  "_comment": "Medium ZAP alerts accepted after review. Each entry names the exact alert (pluginId AND name), the targets, why it is accepted, who decided it and when, and the remediation that would remove it. High alerts are never accepted here. docs/testing/security.md, 'False positives and accepted findings'.",
+  "accepted": [
+    {
+      "pluginId": "10055",
+      "name": "CSP: style-src unsafe-inline",
+      "targets": ["web"],
+      "reason": "deliberate (src/lib/security/csp.ts): inline style attributes are emitted by React style props and the prerendered pages; styles cannot execute script and script-src stays 'self' only",
+      "decidedBy": "existing CSP decision recorded in src/lib/security/csp.ts; accepted for the scan on 2026-12-09",
+      "remediation": "remove inline style attributes (or hash them) and drop 'unsafe-inline' from style-src; tracked in docs/testing/security.md"
+    }
+  ]
+}

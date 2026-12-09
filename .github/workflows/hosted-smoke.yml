@@ -1,0 +1,25 @@
+# Post-deployment gate for the DEPLOYED development site (read-only GETs): every route answers the app shell with its security headers, unknown pages are real 404s,
+# _redirects/_headers are applied by the host. Catches the incident of 2026-12-09 (a host that ignores _redirects: /auth/callback and /admin were 404s).
+# Same command locally: npm run smoke:hosted -- https://dev.anadepot.com --api=<VITE_API_BASE_URL of that build>
+name: Hosted smoke (dev)
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com

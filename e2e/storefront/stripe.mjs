@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { chromium } from "playwright-core";
-import { settle as settleOne, settleAll as settleEvery } from "../support/wait.mjs";
+import { settle as settleOne, settleAll as settleEvery, until } from "../support/wait.mjs";
 
 import { assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
 assertLocalWeb();   // the web URL must be named explicitly and be local: there is no default port
@@ -38,20 +38,22 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers
 const fulfil = (route, status, body) => route.fulfill({ status, headers: { ...CORS, "content-type": status >= 400 ? "application/problem+json" : "application/json" }, body: JSON.stringify(body) });
 
 const line = (currency, total) => ({ productId: "p1", variantId: null, name: "Article d'essai", sku: "X", variantLabel: null, unit: "UNIT", quantity: 1, currency, unitPrice: total, pricingKind: "RETAIL", tierMinQuantity: null, lineTotal: total });
-/** A reservation view as the API's lookup would return it (fixture, not real data). */
-const reservation = ({ status = "READY_FOR_PICKUP", usdDue = "18.50", htgDue = "1500.00" } = {}) => ({
-  id: "res-1", reference: REF, status, paymentStatus: usdDue === "0.00" && htgDue === "0.00" ? "PAID" : "UNPAID", locale: "fr", createdAt: "2026-11-17T09:00:00Z", readyAt: null, expiresAt: null,
+/** One reservation = ONE currency (decided 2026-12-09; the API refuses a mixed one with `mixed_currency`). */
+const TOTAL = { USD: "18.50", HTG: "1500.00" };
+/** A reservation view as the API's lookup would return it (fixture, not real data): one currency, USD by default. */
+const reservation = ({ status = "READY_FOR_PICKUP", currency = "USD", paid = false } = {}) => ({
+  id: "res-1", reference: REF, status, paymentStatus: paid ? "PAID" : "UNPAID", locale: "fr", createdAt: "2026-11-17T09:00:00Z", readyAt: null, expiresAt: null,
   contact: { firstName: "Test", lastName: "Client", dialCode: "+509", phone: PHONE, email: null },
-  lines: [line("HTG", "1500.00"), line("USD", "18.50")], totals: [{ currency: "HTG", amount: "1500.00" }, { currency: "USD", amount: "18.50" }],
-  balances: [{ currency: "HTG", total: "1500.00", paid: "0.00", due: htgDue }, { currency: "USD", total: "18.50", paid: usdDue === "0.00" ? "18.50" : "0.00", due: usdDue }],
+  lines: [line(currency, TOTAL[currency])], totals: [{ currency, amount: TOTAL[currency] }],
+  balances: [{ currency, total: TOTAL[currency], paid: paid ? TOTAL[currency] : "0.00", due: paid ? "0.00" : TOTAL[currency] }],
   pickup: null, canCancel: false, events: [{ type: "SUBMITTED", at: "2026-11-17T09:00:00Z", note: null, rejectReason: null, cancelledBy: null }],
 });
 const attempt = (status, over = {}) => ({ id: "att-1", currency: "USD", amount: "18.50", status, settledAt: status === "SUCCEEDED" ? "2026-11-17T10:00:00Z" : null, createdAt: "2026-11-17T09:58:00Z", ...over });
-const statusBody = (att, over = {}) => ({ reservation: { reference: REF, status: "READY_FOR_PICKUP", paymentStatus: att?.status === "SUCCEEDED" ? "PARTIAL" : "UNPAID", balances: [{ currency: "HTG", total: "1500.00", paid: "0.00", due: "1500.00" }, { currency: "USD", total: "18.50", paid: att?.status === "SUCCEEDED" ? "18.50" : "0.00", due: att?.status === "SUCCEEDED" ? "0.00" : "18.50" }] }, attempt: att, attempts: att ? [att] : [], ...over });
+const statusBody = (att, over = {}) => { const ok = att?.status === "SUCCEEDED"; return { reservation: { reference: REF, status: "READY_FOR_PICKUP", paymentStatus: ok ? "PAID" : "UNPAID", balances: [{ currency: "USD", total: "18.50", paid: ok ? "18.50" : "0.00", due: ok ? "0.00" : "18.50" }] }, attempt: att, attempts: att ? [att] : [], ...over }; };
 
 /** Installs the mocked API on a page. `state` is mutable so a test can change the answers between requests. */
 async function mockApi(page, state) {
-  state.calls = { options: 0, session: [], status: [], lookup: 0 };
+  state.calls = { options: 0, session: [], status: [], lookup: 0, unmocked: [] };
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -61,8 +63,11 @@ async function mockApi(page, state) {
     if (url.pathname === "/api/v1/reservations/lookup") { state.calls.lookup++; return body?.phone === PHONE ? fulfil(route, 200, state.reservation) : fulfil(route, 404, { status: 404, code: "reservation_not_found" }); }
     if (url.pathname.endsWith("/payments/checkout-session")) { state.calls.session.push({ body, headers: req.headers() }); return state.session(route, body); }
     if (url.pathname.endsWith("/payments/status")) { state.calls.status.push(body); return state.status(route, body); }
+    // The manual-payment state the tracking page also reads (MonCash/NatCash, API docs/api.md): this reservation has none, as the real API answers for it.
+    if (url.pathname.endsWith("/manual-payment/status")) return fulfil(route, 200, { reference: REF, reservationStatus: state.reservation.status ?? null, payment: null });
     if (url.pathname === "/api/v1/categories") return fulfil(route, 200, []);
     if (url.pathname === "/api/v1/store/pickup") return fulfil(route, 200, { status: "available", unavailableMessage: null, location: { storeName: "Magasin test", addressLine: "1 rue Test", city: "Ville", region: "Ouest", country: "HT", phone: "+509 0000 0000", additionalLocationInfo: { fr: "", ht: "" }, schedule: [] }, instructions: { general: { fr: "", ht: "" } } });
+    state.calls.unmocked.push(`${req.method()} ${url.pathname}`);
     return fulfil(route, 404, { status: 404, code: "not_found" });
   });
   // The hosted Stripe page is replaced too: nothing leaves this machine.
@@ -92,7 +97,7 @@ const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["
 const consoleErrors = [];
 try {
   // ------------------------------------------------------------------------------------------------------------------------------------------
-  section("A. Reservation ready, USD offered, HTG not offered (390px and 1280px)");
+  section("A. USD reservation ready, USD offered (390px and 1280px)");
   for (const width of [390, 1280]) {
     const { page, ctx } = await newPage(browser, { width });
     const st = newState(); await mockApi(page, st);
@@ -101,8 +106,7 @@ try {
     check(`${width}px: pay at pickup is presented first, and online payment has its own heading`, /Payer au retrait/.test(t) && /Payer en ligne/.test(t) && t.indexOf("Payer au retrait") < t.indexOf("Payer en ligne"));
     check(`${width}px: "Paiement sécurisé par Stripe" is shown`, /Paiement sécurisé par Stripe/.test(t));
     check(`${width}px: exactly one online button, in the offered currency, with the server's amount`, (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 1 && /Payer en ligne — 18,50 USD/.test(t));
-    check(`${width}px: HTG (not offered) stays payable at the store, no button, no conversion`, /pas proposé pour HTG/.test(t) && !/Payer en ligne — .*HTG/.test(t) && !/convers|taux de change/i.test(t));
-    check(`${width}px: no combined HTG+USD total anywhere in the payment block`, !/\b1\s?518/.test(t));
+    check(`${width}px: a USD reservation: the payment block shows no HTG figure and no conversion wording`, !/HTG/.test(await page.getByTestId("online-pay").innerText()) && !/convers|taux de change/i.test(t));
     check(`${width}px: no checkout session was created just by opening the page`, st.calls.session.length === 0);
     check(`${width}px: no card fields, iframes or Stripe script on the page`, await noCardFields(page));
     check(`${width}px: no horizontal overflow`, (await overflow(page)) <= 0, await overflow(page));
@@ -139,7 +143,8 @@ try {
     const st = newState({ session: (route) => fulfil(route, status, { status, code }) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
     await page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor();
-    check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /Payer au retrait/.test(await text(page)));
+    const alerts = (await page.getByRole("alert").allInnerTexts()).join(" | ");
+    check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /Payer au retrait/.test(await text(page)), expected.test(await text(page)) ? "" : `${alerts} | unmocked: ${st.calls.unmocked.join(", ")} | lookups: ${st.calls.lookup}`);
     await ctx.close();
   }
   {
@@ -155,13 +160,21 @@ try {
   }
 
   // ------------------------------------------------------------------------------------------------------------------------------------------
-  section("C. Mixed currencies, disabled Stripe, not-ready reservation");
+  section("C. HTG reservation, disabled Stripe, not-ready reservation");
   {
     const { page, ctx } = await newPage(browser);
-    const st = newState({ offered: ["HTG", "USD"] }); await mockApi(page, st);
+    const st = newState({ reservation: reservation({ currency: "HTG" }) }); await mockApi(page, st);
+    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    const t = await text(page);
+    check("HTG reservation, online offered for USD only: no button, HTG stays payable at the store, no conversion", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0 && /pas proposé pour HTG/.test(t) && !/USD/.test(await page.getByTestId("online-pay").innerText()) && !/convers|taux de change/i.test(t));
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await newPage(browser);
+    const st = newState({ offered: ["HTG", "USD"], reservation: reservation({ currency: "HTG" }) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     const buttons = (await page.getByRole("button", { name: /Payer en ligne —/ }).allInnerTexts()).map((b) => b.replace(/[\u00a0\u202f]/g, " "));
-    check("both currencies offered: one separate button each, never a combined amount", buttons.length === 2 && buttons.some((b) => /1\s?500,00 HTG/.test(b)) && buttons.some((b) => /18,50 USD/.test(b)), buttons.join(" | "));
+    check("both currencies offered, HTG reservation: exactly one button, in the reservation's own currency", buttons.length === 1 && /1\s?500,00 HTG/.test(buttons[0]), buttons.join(" | "));
     await ctx.close();
   }
   {
@@ -187,7 +200,7 @@ try {
   }
   {
     const { page, ctx } = await newPage(browser);
-    const st = newState({ reservation: reservation({ usdDue: "0.00", htgDue: "0.00" }) }); await mockApi(page, st);
+    const st = newState({ reservation: reservation({ paid: true }) }); await mockApi(page, st);
     await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("fully paid reservation: no payment prompt", (await page.getByTestId("online-pay").count()) === 0);
     await ctx.close();
@@ -209,7 +222,7 @@ try {
     await page.getByRole("heading", { name: "Paiement confirmé" }).waitFor({ timeout: 14000 });
     const done = await text(page);
     check(`${width}px: confirmed only after the backend answered SUCCEEDED, with the settled amount in its own currency`, /Nous avons bien reçu 18,50 USD/.test(done));
-    check(`${width}px: the unpaid HTG balance is still shown separately (reservation not marked fully paid)`, /Reste à payer/.test(done) && /HTG/.test(done) && !/entièrement payée/.test(done));
+    check(`${width}px: the backend says the single-currency reservation is settled: shown fully paid, nothing left to pay`, /entièrement payée/.test(done) && !/Chaque devise reste séparée/.test(done));
     check(`${width}px: status requests carried the guest phone in the body, not in the URL`, st.calls.status.length >= 3 && st.calls.status.every((b) => b.phone === PHONE && b.attemptId === "att-1") && !page.url().includes(PHONE));
     const calls = st.calls.status.length; await page.clock.runFor(5000); await settle(page);
     check(`${width}px: polling stopped after a final answer`, st.calls.status.length === calls, `${calls} -> ${st.calls.status.length}`);
@@ -231,16 +244,43 @@ try {
     await ctx.close();
   }
   {
-    // Still undecided when the (shortened) schedule ends: a manual "check again" button, no endless polling. Uses the real schedule's total, so it is time-bounded rather than waited out.
+    // Still undecided: the page re-asks on the gentle schedule (POLL_DELAYS_MS: 2 s, 4 s, 8 s, then 15 s) and offers a manual "check again".
+    // The hook arms the next poll only AFTER the previous answer arrived (never two requests at once). One big clock jump therefore raced the asynchronous
+    // answers and counted 2-3 polls depending on machine load (investigated 2026-12-09: docs/testing/troubleshooting.md). So the schedule is walked one step
+    // at a time on a PAUSED page clock, each answer awaited before the clock moves, and each step is exact: nothing 1 ms before the delay, one request at it.
+    // Every answer takes 400 ms of real time, like a slow network, so the check also holds when answers are slow.
     const { page, ctx } = await newPage(browser, { width: 390 });
-    const st = newState({ status: (route) => fulfil(route, 200, statusBody(attempt("PENDING"))) }); await mockApi(page, st);
+    const answered = { n: 0 };
+    const st = newState({ status: async (route) => { await new Promise((r) => setTimeout(r, 400)); await fulfil(route, 200, statusBody(attempt("PENDING"))); answered.n++; } });
+    await mockApi(page, st);
     await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
-    await page.getByRole("button", { name: "Vérifier à nouveau" }).waitFor();
-    await page.clock.runFor(21000); await settle(page);
-    const n = st.calls.status.length;
-    check("pending for a while: a gentle schedule (2s, 4s, 8s, 15s…) rather than aggressive polling", n >= 3 && n <= 5, `${n} requests in ~25 s of page time`);
-    await page.getByRole("button", { name: "Vérifier à nouveau" }).click(); await settleAll();
-    check("the manual button asks again", st.calls.status.length > n);
+    const again = page.getByRole("button", { name: "Vérifier à nouveau" });
+    await again.waitFor();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1)); // page timers now move ONLY when this test moves them (no drift from real time)
+    // the answer was rendered (button no longer busy) and React's passive effects ran (they are flushed through MessageChannel tasks queued before these two)
+    const armed = async (count) => {
+      await until(() => answered.n >= count, { timeout: 10000 });
+      await until(async () => !(await again.getAttribute("aria-busy")), { timeout: 10000 });
+      for (let i = 0; i < 2; i++) await page.evaluate(() => new Promise((res) => { const c = new MessageChannel(); c.port1.onmessage = () => res(); c.port2.postMessage(0); }));
+    };
+    // The first timer was armed by the page load BEFORE the pause (real time already ran part of it), so the schedule is restarted on the paused clock:
+    // "Vérifier à nouveau" asks once and starts again from the first delay (checkAgain resets the schedule).
+    await armed(st.calls.status.length);
+    const n0 = st.calls.status.length;
+    await again.click();
+    check("the manual button asks again", !!(await until(() => st.calls.status.length === n0 + 1, { timeout: 10000 })));
+    const steps = [];
+    for (const delay of [2000, 4000, 8000, 15000]) {
+      const before = st.calls.status.length;
+      await armed(before);
+      await page.clock.runFor(delay - 1);
+      const early = await until(() => st.calls.status.length !== before, { timeout: 700 });
+      await page.clock.runFor(1);
+      const fired = await until(() => st.calls.status.length === before + 1, { timeout: 10000 });
+      steps.push(`${delay / 1000}s:${early ? "EARLY" : fired ? "ok" : "missing"}`);
+    }
+    const n = st.calls.status.length - n0 - 1;
+    check("pending for a while: a gentle schedule, exactly one request after 2 s, 4 s, 8 s and 15 s, never earlier (not aggressive polling)", n === 4 && steps.every((x) => x.endsWith(":ok")), `${steps.join(" ")}; ${n} scheduled requests`);
     await ctx.close();
   }
   {

@@ -4,8 +4,32 @@ The web app (storefront + administration) is a **static single-page application*
 nothing else. There is no server code, no request-time rendering, no `/api` route and no proxy: the browser calls the Spring Boot API directly at the origin fixed at
 build time (`VITE_API_BASE_URL`), and Supabase directly for identity.
 
-Status (2026-12-06): **built and verified locally on the same static-assets runtime Cloudflare uses (workerd through `wrangler dev`), including against the real
+Status (2026-12-09): **built and verified locally on the same static-assets runtime Cloudflare uses (workerd through `wrangler dev`), including against the real
 development API. Not deployed**: deploying and moving a domain need the owner's authorization (see "Cutover"). Evidence: [migration/report.md](migration/report.md).
+
+**Current state of `dev.anadepot.com` (observed 2026-12-09, read-only):** the `anadepot.com` zone is on Cloudflare DNS (`adam`/`paislee.ns.cloudflare.com`), and
+`dev.anadepot.com` is a **proxied** record (`server: cloudflare`, target hidden by the proxy) whose origin is **Render** (every answer carries `rndr-id`). It is not a
+Cloudflare Worker. Render serves the files of `dist/` but ignores `_redirects` and `_headers`: only prerendered public pages answer, while `/fr|ht/auth/*`, `/account`,
+`/admin`, `/cart` are 404, no CSP is sent, and `_redirects`/`_headers` are downloadable (`npm run smoke:hosted -- https://dev.anadepot.com …`: 16/65 checks pass).
+That is the cause of the 2026-12-09 authentication incident ([incidents/2026-12-09-auth-admin-access.md](incidents/2026-12-09-auth-admin-access.md)).
+
+**Intended architecture:** `dev.anadepot.com` → Worker **`ana-depot-web-spa-dev`** (Workers static assets, `wrangler.dev.jsonc`). Production → Worker `ana-depot-web-spa`
+(`wrangler.jsonc`) once a production API exists.
+
+## 0. Three origins
+
+Each origin is a different site for the browser, CORS, CSP and Supabase. Configure them separately and never with a wildcard.
+
+| | Preview (isolated) | Development (permanent) | Production |
+|---|---|---|---|
+| Origin | `https://ana-depot-web-spa-dev.<workers-subdomain>.workers.dev`, the exact URL `wrangler deploy` prints. `<workers-subdomain>` is the account's workers.dev subdomain (Workers & Pages → Overview) | `https://dev.anadepot.com` | **not defined yet** (domain and API to be decided) |
+| Served by | Worker `ana-depot-web-spa-dev` on its workers.dev route | today Render (proxied DNS record); after the cutover the same Worker `ana-depot-web-spa-dev` | Worker `ana-depot-web-spa` |
+| Build | the development build (section 2): `VITE_SITE_URL=https://dev.anadepot.com`, so the preview serves the SAME files the cutover will serve. Canonical/sitemap URLs name the development domain, and the auth callbacks are relative, so they stay on the preview | development build | production build (never the dev API) |
+| API CORS (`ANA_CORS_ALLOWED_ORIGINS` of the dev API on Heroku) | **added temporarily** (the SPA calls Spring Boot directly from the browser, so without it every API call fails) | permanent | the production API's own list |
+| Supabase Redirect URLs (dev project `fkffuvmedrqpttqtrxgt`) | **added temporarily**: `<preview>/fr/auth/callback`, `<preview>/ht/auth/callback` | permanent: `https://dev.anadepot.com/fr/auth/callback`, `…/ht/auth/callback`; Site URL `https://dev.anadepot.com` | the production project's |
+| Google OAuth client "Authorized redirect URIs" | **unchanged**: Google only ever redirects to the Supabase OAuth callback `https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/callback`, never to a site | unchanged | the production Supabase project's callback |
+| R2 bucket CORS (presigned `PUT`) | add temporarily only if image upload is tested on the preview | permanent | production bucket |
+| Lifetime | until the development cutover is accepted (section 5, step 6); then remove every temporary entry above | permanent | permanent |
 
 ## 1. What is deployed
 
@@ -49,9 +73,10 @@ All configuration is **build time** (it is inlined; change = rebuild + deploy). 
 The build **refuses** to run with a missing/invalid API origin (not an origin, `http://` in production, the site's own origin) or with a Supabase secret/service-role key.
 It never needs a Supabase secret, database URL, R2 credential or Stripe secret.
 
-Matching settings outside this repository (all must name the **exact** site origin):
-- API: `ANA_CORS_ALLOWED_ORIGINS` (direct browser requests; checked for dev: `https://dev.anadepot.com` is allowed, `http://127.0.0.1` is refused);
-- Supabase: *Site URL* and *Redirect URLs* `https://<origin>/fr/auth/callback`, `https://<origin>/ht/auth/callback`;
+Matching settings outside this repository name the **exact** origin. The values for each origin are in section 0:
+- API: `ANA_CORS_ALLOWED_ORIGINS`, for direct browser requests. Checked for dev: `https://dev.anadepot.com` is allowed and `http://127.0.0.1` is refused.
+- Supabase: *Site URL* and *Redirect URLs* `https://<origin>/fr/auth/callback` and `https://<origin>/ht/auth/callback`.
+- Google OAuth client: only the Supabase callback `https://<project>.supabase.co/auth/v1/callback`.
 - R2 bucket CORS: `PUT` from the site origin (presigned uploads).
 
 ## 3. Cloudflare setup
@@ -72,44 +97,58 @@ With Workers Builds (Git integration), one project per Worker:
 
 Or from a machine: `npm ci && <variables> npm run build && npm run cf:deploy:dev`.
 
-## 4. Verify before cutover
+## 4. Verify before cutover (isolated preview)
 
-A new Worker answers on its `*.workers.dev` URL only. Verify the build there and locally before any domain moves:
+A new Worker answers on its `*.workers.dev` URL only, and deploying it changes nothing on `dev.anadepot.com`. The full procedure, with every command and the pass
+conditions, is the runbook [incidents/2026-12-09-preview-and-identity-runbook.md](incidents/2026-12-09-preview-and-identity-runbook.md). In short:
 
-1. `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets`.
-2. `node scripts/cf-smoke.mjs https://ana-depot-web-spa-dev.<account>.workers.dev --api=<VITE_API_BASE_URL>`: every route 200 with the shell, unknown pages real 404s,
-   `/api/*` a 404, headers (CSP `connect-src` names the API), private sections `no-store`, hashed assets immutable.
-3. The API from the real site origin, without a proxy: the `workers.dev` origin is NOT in the API's CORS allow-list (and must not be added just for this), so API data is
-   verified with the same build served under the real origin locally — `e2e/spa/real-dev-api.spec.ts` (Chromium maps `dev.anadepot.com` to the local static host; no
-   stubs). The run of 2026-12-06 is in `docs/migration/evidence/real-dev-network.json`.
-4. In a browser on the workers.dev URL: pages, language switch, cart, sign-in screens render (API calls fail by CORS there, which is expected and itself proves the
-   requests go to the API origin, not to the site).
+1. Local gates: `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets`.
+2. Deploy the development build to the preview: `npm run cf:deploy:dev`.
+3. Add the preview origin to the dev API's `ANA_CORS_ALLOWED_ORIGINS` and to the dev Supabase Redirect URLs (section 0). This is **required**: the SPA calls Spring Boot
+   directly from the browser, there is no proxy, and the preview is a different origin. (Before 2026-12-09 this document said the preview must not be added. That rule
+   is withdrawn: without the entry, nothing that needs the API or a sign-in can be accepted on the preview.)
+4. `npm run smoke:hosted -- <preview> --api=https://ana-depot-api-671ab563217a.herokuapp.com`: 65/65 checks. This covers every route returning 200 with the shell,
+   unknown pages returning real 404s, `/api/*` returning 404, headers (CSP `connect-src` names the API), `no-store` on private sections, and immutable hashed assets.
+5. Real sign-ins (Google staff and customer, e-mail staff), staff identity, hosted API authorization, service worker: runbook sections 4–6.
 
-## 5. Cutover (needs the owner's authorization)
+## 5. Cutover of `dev.anadepot.com` from Render to `ana-depot-web-spa-dev` (needs the owner's authorization)
 
-Moving the custom domain changes DNS-managed records: **do not do it without explicit authorization.**
+Moving the custom domain changes DNS records: **do not do it without explicit authorization**, and only after every preview check of section 4 passed.
 
-1. Cloudflare → Workers & Pages → `ana-depot-web-dev` (OpenNext) → Settings → Domains & Routes → remove `dev.anadepot.com`.
-2. `ana-depot-web-spa-dev` → Settings → Domains & Routes → add `dev.anadepot.com`.
-3. Immediately: `node scripts/cf-smoke.mjs https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`, then open `https://dev.anadepot.com/fr/products`
-   and check in DevTools → Network that `categories` / `products` go to the API origin with status 200 (this is the request that answered **503** before: see "Root cause").
-4. Open tabs of the old site: the old service worker serves its cached shell until it checks for an update (at most one navigation); the new `sw.js` replaces it and deletes
-   the old caches.
+1. **Record the current state for rollback.** In Cloudflare → `anadepot.com` → DNS → Records, write down the `dev` record exactly: type, target (the Render
+   host), proxy status and TTL. Leave the Render service and its custom-domain setting untouched.
+2. Cloudflare → DNS → delete that `dev` record. A Worker custom domain cannot be attached to a hostname that already has a DNS record. From here until step 3,
+   `dev.anadepot.com` does not resolve, so do steps 2 and 3 back to back.
+3. Workers & Pages → `ana-depot-web-spa-dev` → Settings → Domains & Routes → Add → Custom domain → `dev.anadepot.com`. Cloudflare creates the record and the certificate.
+4. Immediately run `npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`. It must pass 65/65, and the response must
+   no longer carry `rndr-id`. Then run the Google staff and customer checks of the runbook against `https://dev.anadepot.com`.
+5. Open tabs of the old site keep the Render shell until the next navigation. The new `sw.js` then takes over (`docs/pwa.md`).
+6. After acceptance, remove the temporary preview entries:
+   - the preview origin from `ANA_CORS_ALLOWED_ORIGINS`;
+   - the two preview callback URLs from the Supabase Redirect URLs;
+   - the preview origin from the R2 bucket CORS, if it was added.
 
-Production: the same steps for `ana-depot-web` → `ana-depot-web-spa`, once a production API origin exists and the development cutover has been accepted.
+   Optionally disable the workers.dev route of the Worker (Settings → Domains & Routes).
+   The scheduled `hosted-smoke.yml` workflow already targets `https://dev.anadepot.com`. It fails until this cutover is done, and passes once it is.
+
+Production: the same steps for `ana-depot-web-spa` once a production domain and production API exist and the development cutover has been accepted. The production
+domain and its DNS record are not defined yet; this document does not assume them.
 
 ## 6. Rollback
 
 | Situation | Action | Time |
 |---|---|---|
-| A static release is bad | Workers & Pages → `ana-depot-web-spa(-dev)` → Deployments → roll back to the previous version (each version is complete and self-contained) | seconds |
-| Back to the Next.js/OpenNext site | Move the custom domain back to the untouched `ana-depot-web(-dev)` Worker (reverse of section 5). Its R2 cache bucket and Durable Objects were never touched | minutes |
+| A static release on the Worker is bad | Workers & Pages → `ana-depot-web-spa-dev` → Deployments → roll back to the previous version (each version is complete and self-contained), or `npx wrangler rollback --config wrangler.dev.jsonc` | seconds |
+| The Worker preview is bad (before any cutover) | nothing to roll back on `dev.anadepot.com`. Fix and redeploy, or delete the preview deployment. Remove the temporary CORS/Supabase entries if the preview is abandoned | — |
+| The cutover is bad | Workers & Pages → `ana-depot-web-spa-dev` → Domains & Routes → remove `dev.anadepot.com`, then DNS → recreate the record recorded in section 5 step 1 (same type, Render target, proxy status). Render was never changed, so it serves again as before. Run `npm run smoke:hosted` to confirm `rndr-id` is back | minutes |
 | Back to the Next.js source | `git revert` the migration merge (the old app is in history: `git log --diff-filter=D -- next.config.ts`) | |
 
-Keep the OpenNext Workers, their R2 cache buckets (`ana-depot-web-cache`, `ana-depot-web-dev-cache`) and Durable Objects until the static site has been accepted in
-production; only then delete them (Workers & Pages → the old Worker → Settings → Delete; R2 → bucket → Delete).
+Keep the Render service and the older OpenNext Workers (`ana-depot-web(-dev)`, with their R2 cache buckets and Durable Objects) until the static site has been
+accepted in production. Only then delete them, as a separately authorized step.
 
 ## 7. Root cause of the `dev.anadepot.com/api/v1/categories` 503 (and why it cannot recur)
+
+(Historical: on 2026-12-06 the domain was served by the OpenNext Worker. By 2026-12-09 it was served by Render, which causes a different failure: see the status at the top.)
 
 Observed before the migration (2026-12-06): `GET https://dev.anadepot.com/api/v1/categories` → **503** `{"status":503,"code":"api_not_configured"}` with header
 `x-opennext: 1`. The deployed development Worker was an **older OpenNext build** that still contained a same-origin `/api/*` proxy route and expected a runtime

@@ -45,5 +45,7 @@ export default tseslint.config(
   { files: ["public/**/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.browser } } },
   { files: ["scripts/**/*.{js,mjs}", "testing/**/*.mjs", "vite/**/*.ts", "*.config.{ts,mjs}", "vitest.setup.ts"], languageOptions: { globals: { ...globals.node } } },
   // Browser suites: Node scripts whose page.evaluate() callbacks run in the page (document, window, caches, axe).
+  // k6 scripts run inside k6, which provides these globals (testing/performance)
+  { files: ["testing/performance/*.js"], languageOptions: { globals: { __ENV: "readonly", __VU: "readonly", __ITER: "readonly" } } },
   { files: ["e2e/**/*.{js,mjs,ts}", "scripts/generate-pwa-icons.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser, caches: "readonly", axe: "readonly" } } },
 );

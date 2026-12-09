@@ -19,13 +19,9 @@ const mailJson = async (path, init) => (await fetch(`${MAIL}${path}`, init)).jso
 const clearMail = () => fetch(`${MAIL}/api/v1/messages`, { method: "DELETE" });
 async function mailsTo(address) { const list = (await mailJson("/api/v1/messages?limit=200")).messages ?? []; return list.filter((m) => (m.To ?? []).some((t) => t.Address === address)); }
 async function waitForMail(address, subjectPart, ms = 40000) {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    const hit = (await mailsTo(address)).find((m) => (m.Subject ?? "").includes(subjectPart));
-    if (hit) return mailJson(`/api/v1/message/${hit.ID}`);
-    await settleAll();
-  }
-  return null;
+  // a condition on the catcher (polled once a second), not a delay: returns as soon as the message is there
+  const hit = await until(async () => (await mailsTo(address)).find((m) => (m.Subject ?? "").includes(subjectPart)) ?? null, { timeout: ms, interval: 1000 });
+  return hit ? mailJson(`/api/v1/message/${hit.ID}`) : null;
 }
 const docker = (cmd) => execSync(`docker ${cmd} ${CONTAINER}`, { stdio: "ignore" });
 const norm = (t) => t.replace(/[  ]/g, " ");
@@ -74,8 +70,9 @@ await run("delivery", async () => {
   const d = await detailOf(ref);
   const post = (path, body, extra) => admin("POST", `/admin/reservations/${d.id}${path}`, body, extra);
   check("staff accept", (await post("/accept", {})).status < 300);
-  const confirmed = await waitForMail(guest, "acceptée");
-  check("accepted e-mail arrives", !!confirmed && norm(confirmed.Text).includes(ref));
+  // subject since API bfd4ae4 (order vocabulary): "Commande <ref> confirmée"; matched whole, so the rejection subject "… non confirmée" can never satisfy it
+  const confirmed = await waitForMail(guest, `Commande ${ref} confirmée`);
+  check("accepted e-mail arrives", !!confirmed && confirmed.Subject === `Commande ${ref} confirmée` && norm(confirmed.Text).includes(ref), confirmed?.Subject ?? "none");
   check("staff mark ready", (await post("/ready", {})).status < 300);
   const ready = await waitForMail(guest, "prête à retirer");
   check("ready e-mail arrives with the pickup address, hours and the amount still due", !!ready && /Port-au-Prince|Essai/.test(norm(ready.Text)) && /Reste à payer/.test(norm(ready.Text)) && /Lundi/.test(norm(ready.Text)));

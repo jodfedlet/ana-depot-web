@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { pickupAvailable, reservationView } from "./fixtures";
+import { pickupAvailable, reservationView, reservationViewUsd } from "./fixtures";
 import type { ReservationViewDto } from "./dto";
 import { toCustomerReservation, toPickupView } from "./map-reservation";
 
 describe("toCustomerReservation (MOCKED contract fixtures, not the real server)", () => {
   const v = toCustomerReservation(reservationView)!;
 
-  it("keeps one total, one balance and its own lines per currency; nothing is summed across currencies", () => {
-    expect(v.totals).toEqual([{ amount: 5000000, currency: "HTG" }, { amount: 82500, currency: "USD" }]);
-    expect(v.balances.map((b) => [b.currency, b.total.amount, b.paid.amount, b.due.amount])).toEqual([["HTG", 5000000, 0, 5000000], ["USD", 82500, 0, 82500]]);
-    expect(v.lines.map((l) => [l.unitPrice.currency, l.lineTotal.amount])).toEqual([["HTG", 5000000], ["USD", 82500]]);
+  it("maps a single-currency reservation: one total, one balance, every line in that currency (HTG and USD alike)", () => {
+    expect(v.totals).toEqual([{ amount: 15000000, currency: "HTG" }]);
+    expect(v.balances.map((b) => [b.currency, b.total.amount, b.paid.amount, b.due.amount])).toEqual([["HTG", 15000000, 0, 15000000]]);
+    expect(v.lines.map((l) => [l.unitPrice.currency, l.lineTotal.amount])).toEqual([["HTG", 5000000], ["HTG", 10000000]]);
+    const u = toCustomerReservation(reservationViewUsd)!;
+    expect([u.totals, u.balances.map((b) => [b.currency, b.due.amount]), u.lines.map((l) => l.unitPrice.currency)]).toEqual([[{ amount: 18000, currency: "USD" }], [["USD", 18000]], ["USD"]]);
     expect(v.lines[1]).toMatchObject({ priceKind: "wholesale", tierMinQty: 5, unit: "unit" });
   });
 
@@ -49,11 +51,11 @@ describe("toCustomerReservation (MOCKED contract fixtures, not the real server)"
 
   it("maps the payment history, each payment in its own currency, and shows nothing when the API sent none", () => {
     expect(v.payments).toEqual([]);
-    const paid = toCustomerReservation({ ...reservationView, payments: [
+    const paid = toCustomerReservation({ ...reservationViewUsd, payments: [
       { currency: "USD", amount: "180.00", method: "STRIPE_CHECKOUT", receivedAt: "2026-11-17T15:00:00Z", reversed: false },
-      { currency: "HTG", amount: "25000.00", method: "CASH_AT_PICKUP", receivedAt: "2026-11-17T16:00:00Z", reversed: true },
+      { currency: "USD", amount: "25.00", method: "CASH_AT_PICKUP", receivedAt: "2026-11-17T16:00:00Z", reversed: true },
     ] })!;
-    expect(paid.payments.map((p) => [p.method, p.money.currency, p.money.amount, p.reversed])).toEqual([["STRIPE_CHECKOUT", "USD", 18000, false], ["CASH_AT_PICKUP", "HTG", 2500000, true]]);
+    expect(paid.payments.map((p) => [p.method, p.money.currency, p.money.amount, p.reversed])).toEqual([["STRIPE_CHECKOUT", "USD", 18000, false], ["CASH_AT_PICKUP", "USD", 2500, true]]);
     expect(JSON.stringify(paid.payments)).not.toMatch(/reference|recordedBy|note/i);   // the view model cannot hold a payment reference or a staff identity
     expect(toCustomerReservation({ ...reservationView, payments: [{ currency: "USD", amount: "??", method: "STRIPE_CHECKOUT", receivedAt: "2026-11-17T15:00:00Z", reversed: false }] })).toBeNull();
   });

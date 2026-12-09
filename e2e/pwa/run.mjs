@@ -170,12 +170,27 @@ check("offline: a product page visited before opens, with its name", (await body
   check("offline: a product answer older than 24 hours is NOT shown (no stale product presented)", !(await bodyText(page)).includes(productName) && (await page.locator("h1", { hasText: productName }).count()) === 0);
 }
 // pages never visited, and every transactional/private page: the notice, with HTTP 503, never a stale page
+// Diagnosed 2026-12-09 (navigation log of three runs): a few ms after an offline-notice document commits, Chromium sometimes starts a SECOND document for
+// the same URL by itself. No page script does it (navigator.onLine stays false, no "online" event, offline.js only reloads on "online"). When the next goto starts
+// inside that window, the repeat of the PREVIOUS url interrupts it. So each check reads the document the tab finally SHOWS: main-frame navigations quiet,
+// the tab on the target path, and that document's own answer (status of its navigation response). The goto is repeated only if the tab ended elsewhere.
+const docStatus = new Map();
+let lastNavAt = Date.now();
+page.on("framenavigated", (f) => { if (f === page.mainFrame()) lastNavAt = Date.now(); });
+page.on("response", (res) => { try { const q = res.request(); if (q.isNavigationRequest() && q.frame() === page.mainFrame()) docStatus.set(new URL(res.url()).pathname, res.status()); } catch { /* a service-worker request has no frame */ } });
+const navigationsQuiet = () => until(() => Date.now() - lastNavAt > 300, { timeout: 10000, interval: 50 });
 for (const [label, path] of [["never-visited public page", "/fr/info/never-visited"], ["reservation form", "/fr/reserve"], ["tracking", "/fr/reservations"], ["administration", "/fr/admin"], ["account", "/fr/account"], ["sign-in", "/fr/auth/login"]]) {
-  const visit = () => page.goto(`${env.WEB}${path}`).catch((e) => { console.log("   goto error:", String(e).slice(0, 160)); return null; });
-  const r = (await visit()) ?? (await visit()); // a navigation interrupted by the previous notice page's own retry is repeated once
+  let attempts = 0;
+  for (; attempts < 2; attempts++) {
+    docStatus.delete(path);
+    await page.goto(`${env.WEB}${path}`).catch((e) => console.log("   goto interrupted:", String(e).slice(0, 160)));
+    await navigationsQuiet();
+    await page.waitForLoadState("load").catch(() => undefined);
+    if (new URL(page.url()).pathname === path && docStatus.has(path)) break;
+  }
   const body = await bodyText(page);
   const ht = await page.locator("section.ht").textContent().catch(() => "");
-  check(`offline: ${label} shows the offline notice (503, French shown, Creole present), not a page`, r?.status() === 503 && /Vous êtes hors connexion/.test(body) && /Ou pa gen koneksyon/.test(ht ?? ""), `${r?.status()}`);
+  check(`offline: ${label} shows the offline notice (503, French shown, Creole present), not a page`, new URL(page.url()).pathname === path && docStatus.get(path) === 503 && /Vous êtes hors connexion/.test(body) && /Ou pa gen koneksyon/.test(ht ?? ""), `${docStatus.get(path)}${attempts ? " (goto repeated once)" : ""}`);
 }
 check("offline: the notice states reservations/tracking/sign-in/admin are unavailable and nothing is queued", /impossible/.test(await bodyText(page)) && /Rien n'est envoyé en attente/.test(await bodyText(page)));
 await shot(page, "pwa-offline-notice");

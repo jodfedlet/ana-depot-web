@@ -8,16 +8,23 @@ import { expect, requireStack, test } from "../framework/fixtures";
 
 requireStack();
 
+// Precondition of every reservation journey: the store's pickup is configured (the seed of the stack does it). Without it the server refuses reservations and the
+// checkout is blocked, which is correct behaviour but not what these journeys verify: fail at once with the reason instead of timing out on a disabled button.
+test.beforeAll(async ({ request }) => {
+  const pickup = await (await request.get(`${process.env.API_URL}/api/v1/store/pickup`)).json();
+  expect(pickup.status, "the test store's pickup is not configured: seed the stack (e2e/storefront/seed.py)").toBe("available");
+});
+
 test("guest: product → cart (USD) → reservation → tracking; the server holds the stock and snapshots the USD price", async ({ page, catalog, staff, pages }) => {
   const product = await catalog.product({ label: "Lanterne", prices: [{ currency: "HTG", retail: "1250.00" }, { currency: "USD", retail: "9.50" }], stock: 10 });
 
-  // Each currency has its own price; nothing is converted.
+  // Each currency has its own price; nothing is converted. The page shows the price of the currency chosen in the header (HTG by default).
   await pages.product.open(product.slug);
   await expect(pages.product.heading).toHaveText(product.name.fr);
   await expect(page.getByText(/1\s?250,00\sHTG/).first()).toBeVisible();
-  await expect(page.getByText(/9,50\sUSD/).first()).toBeVisible();
-
   await pages.product.chooseCurrency("USD");
+  await expect(page.getByText(/9,50\sUSD/).first()).toBeVisible();
+  await expect(page.getByText(/1\s?250,00\sHTG/)).toHaveCount(0);            // the USD view never shows a converted or leftover HTG figure
   await pages.product.addToCart();
   await pages.cart.open();
   await expect(page.getByText(product.name.fr).first()).toBeVisible();

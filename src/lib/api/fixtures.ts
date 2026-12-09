@@ -39,16 +39,25 @@ export const pickupAvailable: PickupDto = {
   instructions: { general: { fr: "Apportez votre référence.", ht: "" } },
 };
 
+/** One reservation = ONE currency (decided 2026-12-09; the API refuses a mixed one with `mixed_currency`). */
 export const reservationView: ReservationViewDto = {
   id: "r1", reference: "ANA-K7M2QX", status: "PENDING_REVIEW", paymentStatus: "UNPAID", locale: "fr", createdAt: "2026-11-16T18:30:00Z", readyAt: null, expiresAt: null,
   contact: { firstName: "Marie", lastName: "Exemple", dialCode: "+509", phone: "3700 0000", email: "marie@example.test" },
   lines: [
     { productId: "p1", variantId: null, name: "Matelas", sku: "MAT-001", variantLabel: null, unit: "UNIT", quantity: 2, currency: "HTG", unitPrice: "25000.00", pricingKind: "RETAIL", tierMinQuantity: null, lineTotal: "50000.00" },
-    { productId: "p1", variantId: null, name: "Matelas", sku: "MAT-001", variantLabel: null, unit: "UNIT", quantity: 5, currency: "USD", unitPrice: "165.00", pricingKind: "WHOLESALE", tierMinQuantity: 5, lineTotal: "825.00" },
+    { productId: "p1", variantId: null, name: "Matelas", sku: "MAT-001", variantLabel: null, unit: "UNIT", quantity: 5, currency: "HTG", unitPrice: "20000.00", pricingKind: "WHOLESALE", tierMinQuantity: 5, lineTotal: "100000.00" },
   ],
-  totals: [{ currency: "HTG", amount: "50000.00" }, { currency: "USD", amount: "825.00" }],
-  balances: [{ currency: "HTG", total: "50000.00", paid: "0.00", due: "50000.00" }, { currency: "USD", total: "825.00", paid: "0.00", due: "825.00" }],
+  totals: [{ currency: "HTG", amount: "150000.00" }],
+  balances: [{ currency: "HTG", total: "150000.00", paid: "0.00", due: "150000.00" }],
   pickup: { location: { storeName: "Magasin test", addressLine: "1 rue Test", city: "Ville", phone: "+509 0000 0000" }, instructions: {}, capturedAt: "2026-11-16T18:30:00Z", origin: "default" },
   canCancel: false,
   events: [{ type: "SUBMITTED", at: "2026-11-16T18:30:00Z", note: null, rejectReason: null, cancelledBy: null }],
+};
+
+/** The same reservation made in USD (the currency online card payment can settle). */
+export const reservationViewUsd: ReservationViewDto = {
+  ...reservationView, id: "r2", reference: "ANA-USD2QX",
+  lines: [{ ...reservationView.lines[0], quantity: 1, currency: "USD", unitPrice: "180.00", lineTotal: "180.00" }],
+  totals: [{ currency: "USD", amount: "180.00" }],
+  balances: [{ currency: "USD", total: "180.00", paid: "0.00", due: "180.00" }],
 };

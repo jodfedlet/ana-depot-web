@@ -1,0 +1,56 @@
+# Weekly and on demand: the OWASP ZAP ACTIVE scan of the LOCAL stack (never a hosted environment) and the performance group
+# (k6 baseline, concurrency invariants, API search performance). Same npm scripts as on a laptop.
+name: Security and performance
+
+on:
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ["test:security:active", "test:performance"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ana-depot-web
+      - uses: actions/checkout@v4
+        with:
+          repository: jodfedlet/ana-depot-api
+          path: ana-depot-api
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: ana-depot-api/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ana-depot-web/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.67.1
+      - name: Install web dependencies and Chromium
+        working-directory: ana-depot-web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - working-directory: ana-depot-web
+        run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.script }}-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: ana-depot-web/artifacts/testing

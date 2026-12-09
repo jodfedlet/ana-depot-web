@@ -4,7 +4,7 @@
  * GitHub Actions call the same npm scripts; nothing here depends on CI.
  *
  *   node testing/run.mjs <group> [--suite id[,id]] [--browser firefox|webkit] [--update-snapshots] [--keep-stack] [--id <execution-id>]
- *       groups: unit integration api contract e2e accessibility visual performance security security-active smoke full-regression
+ *       groups: pr unit integration api contract e2e accessibility visual performance security security-active smoke full-regression
  *   node testing/run.mjs validate            prerequisites for every phase, without starting anything
  *   node testing/run.mjs setup               installs what is missing and can be installed (npm ci, Playwright browsers, the API jar, scanner images)
  *   node testing/run.mjs up | down | reset | status    the disposable local stack on its own (for manual work or a single suite)
@@ -33,7 +33,7 @@ const ART_ROOT = path.join(WEB_DIR, "artifacts/testing");
 const STATE = path.resolve(process.env.E2E_STATE_DIR ?? path.join(WEB_DIR, ".e2e-state"));   // stack state (mode-600 env files): never under artifacts, never uploaded
 const LOCK = path.join(STATE, "runner.lock.json");
 const PORTS = { web: 3100, api: 8086, ciWeb: 4173, pwaProxy: 3198, stub: 54399, pg: 55432, minio: 59000, mailpitSmtp: 54325, mailpitHttp: 54326, fakeStripe: 9199 };
-const GROUPS = ["unit", "integration", "api", "contract", "e2e", "accessibility", "visual", "performance", "security", "security-active", "smoke", "full-regression"];
+const GROUPS = ["pr", "unit", "integration", "api", "contract", "e2e", "accessibility", "visual", "performance", "security", "security-active", "smoke", "full-regression"];
 const PHASE_ORDER = ["static", "api", "ci-build", "stub", "stub-oauth", "unavailable", "stack", "stack-smtp", "stack-mfa", "stack-fake-stripe", "stack-api-stub"];
 const STACK_PHASES = PHASE_ORDER.filter((p) => p.startsWith("stack"));
 
@@ -196,6 +196,9 @@ const PHASES = {
       ctx.stackUp = true;
       ctx.env = { ...sb, ...readEnvFiles(path.join(STATE, "env.sh")), MAIL_URL: sb.MAILPIT_URL ?? sb.MAIL_URL, E2E_STATE_DIR: STATE, E2E_API_PORT: String(PORTS.api) };
       ctx.web = ctx.env.WEB_URL;
+      // The deterministic seed of the test store, through the staff API (idempotent: the acceptance runner calls it again and it is then a no-op).
+      if (runSync("python3", [path.join(WEB_DIR, "e2e/storefront/seed.py")], { env: ctx.env, logFile: path.join(ctx.logs, "seed.log"), timeoutMs: 5 * 60000 }) !== 0) throw new Error("the test store could not be seeded: see logs/seed.log");
+      log("  seeded the test store through the staff API");
     },
     async teardown() { /* the stack stays up for its variants; stopped once at the end (finally) */ },
   },
@@ -206,7 +209,7 @@ const PHASES = {
       if (r.status !== 0) throw new Error(`the test Mailpit container did not start: ${r.stderr.trim()}`);
       await waitFor(() => httpOk(`http://127.0.0.1:${PORTS.mailpitHttp}/api/v1/messages`), { timeoutMs: 30000, what: "the test Mailpit" });
       await restartApi(ctx, { ANA_MAIL_MODE: "smtp", ANA_MAIL_SMTP_HOST: "127.0.0.1", ANA_MAIL_SMTP_PORT: PORTS.mailpitSmtp, ANA_MAIL_SMTP_AUTH: "false", ANA_MAIL_SMTP_STARTTLS: "false",
-        ANA_MAIL_FROM_ADDRESS: "boutique@ana-depot.test", ANA_MAIL_MAX_ATTEMPTS: 3, ANA_MAIL_INITIAL_BACKOFF: "PT3S", ANA_MAIL_POLL_INTERVAL: "PT2S" });
+        ANA_MAIL_FROM_ADDRESS: "no-reply@ana-depot.test", ANA_MAIL_MAX_ATTEMPTS: 3, ANA_MAIL_INITIAL_BACKOFF: "PT3S", ANA_MAIL_POLL_INTERVAL: "PT2S" });
     },
     async teardown(ctx) { spawnSync("docker", ["rm", "-f", "ana-e2e-mailpit"], { stdio: "ignore" }); await restartApi(ctx, null); },
   },
@@ -268,21 +271,29 @@ function select(group) {
   return list.sort((a, b) => PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase));
 }
 
-function collect(ctx, suite) {
+/** Plain byte copy (fs.cpSync fails with EACCES on some shared/virtualized mounts because it also copies modes and times). */
+function copyTree(src, dest) {
+  if (fs.statSync(src).isDirectory()) { fs.mkdirSync(dest, { recursive: true }); for (const e of fs.readdirSync(src)) copyTree(path.join(src, e), path.join(dest, e)); }
+  else { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, fs.readFileSync(src)); }
+}
+/** Copies a suite's own reports into the execution folder. A copy problem is recorded in the suite's log; it never aborts the run. */
+function collect(ctx, suite, logFile) {
   for (const [from, to] of suite.collect ?? []) {
     const src = path.isAbsolute(from) ? from : path.join(suite.cwd ? suite.cwd(ctx) : WEB_DIR, from);
-    if (exists(src)) fs.cpSync(src, path.join(ctx.root, to), { recursive: true });
+    try { if (exists(src)) copyTree(src, path.join(ctx.root, to)); } catch (e) { fs.appendFileSync(logFile, `\n[runner] note: could not copy ${from} into the artifacts: ${e.message}\n`); }
   }
 }
 const summaryLine = (file) => {
   // eslint-disable-next-line no-control-regex -- strips terminal colour codes from suite logs
-  const lines = fs.readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = fs.readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("[runner]"));
   return [...lines].reverse().find((l) => /(passed|failed|ACCEPTED|BUILD SUCCESS|BUILD FAILURE|Tests run:|PASS|FAIL|gate|NOT RUN)/.test(l))?.slice(0, 200) ?? lines.at(-1)?.slice(0, 200) ?? "";
 };
 
 async function runGroup(group) {
   if (!GROUPS.includes(group)) throw new Error(`unknown group '${group}'. Groups: ${GROUPS.join(", ")}`);
   const suites = select(group);
+  // a group without a registered suite (e.g. security-active before the optional ZAP/k6 tooling is adopted) is an error, never an empty "pass"
+  if (suites.length === 0) throw new Error(`group '${group}' has no suite registered in testing/suites.mjs (optional suites: docs/testing/local-setup.md section 7)`);
   const phases = [...new Set(suites.map((s) => s.phase))];
   const ex = newExecution();
   const ctx = { ...ex, apiDir: API_DIR, mvnw, state: STATE, env: {}, stackEnv: {}, browsers: typeof opt("browser") === "string" ? opt("browser").split(",") : [], updateSnapshots: !!opt("update-snapshots") };
@@ -331,7 +342,7 @@ async function runGroup(group) {
         const [cmd, ...args] = s.cmd(ctx);
         const code = await runSuiteProcess(cmd, args, { cwd: s.cwd ? s.cwd(ctx) : WEB_DIR, logFile, timeoutMs: (s.timeoutMin ?? 30) * 60000,
           env: { ...ctx.env, ...(s.env ? s.env(ctx) : {}), E2E_EXECUTION_ID: ex.id, FORCE_COLOR: "0" } });
-        collect(ctx, s);
+        collect(ctx, s, logFile);
         const status = code === 0 ? "PASS" : code === 2 && /NOT RUN|BLOCKED|not run/i.test(fs.readFileSync(logFile, "utf8").slice(-4000)) ? "NOT RUN" : "FAIL";
         const r = { id: s.id, title: s.title, category: s.category, phase, status, optional: !!s.optional, exitCode: code, seconds: Math.round((Date.now() - t0) / 1000), log: path.relative(ex.root, logFile), summary: summaryLine(logFile) };
         results.push(r);

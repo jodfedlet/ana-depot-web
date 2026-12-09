@@ -39,8 +39,8 @@ export class ReservePage {
   }
   /** The reference the SERVER assigned, read from the confirmation URL. */
   async reference(): Promise<string> {
-    await this.page.waitForURL(/\/fr\/reserve\/confirmation\/ANA-[A-Z2-9]{6}/, { timeout: 30_000 });
-    return this.page.url().match(/ANA-[A-Z2-9]{6}/)![0];
+    await this.page.waitForURL(/\/fr\/reserve\/confirmation\/ANA-[A-Z0-9]+/, { timeout: 30_000 });
+    return this.page.url().match(/ANA-[A-Z0-9]+/)![0];
   }
 }
 

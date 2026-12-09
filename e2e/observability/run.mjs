@@ -6,7 +6,7 @@
  *   4. A failed API request is diagnosable       (safe translated message + reference in the page, structured line in the console with the same reference)
  *   5. Retry really sends a new request and the page recovers (and a failed WRITE-style call is never repeated by the client)
  *   6. No Next.js development indicator remains  (run against `vite` (dev server); reports N/A against a production build)
- *   7. No excessive or duplicate requests        (no identical API call twice, bounded `_rsc` prefetch traffic)
+ *   7. No excessive or duplicate requests        (no identical API call twice, no API traffic on hover)
  *
  * Environment (no defaults except where noted):
  *   WEB_URL, API_URL                     loopback URLs of the web app and the API (the suite WRITES seed data through the staff API: anything else is refused)
@@ -20,6 +20,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { chromium } from "playwright-core";
+import { SEED_STORE_NAME } from "../../scripts/e2e-target-guard.mjs";
 import { settle, until as untilCondition } from "../support/wait.mjs";
 
 const need = ["WEB_URL", "API_URL", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY", "STAFF_EMAIL", "STAFF_PASSWORD"].filter((n) => !process.env[n]);
@@ -56,7 +57,7 @@ async function seed() {
   const pickup = await api("GET", "/admin/settings/pickup");
   if (!pickup.body?.location?.addressLine) {
     const r = await api("PUT", "/admin/settings/pickup", { enabled: true, unavailableMessage: { fr: "", ht: "" }, version: pickup.body?.version ?? null, holdPeriodDays: null,
-      location: { storeName: "Magasin de vérification", addressLine: "1, rue de l'Essai", city: "Port-au-Prince", region: "Ouest", country: "HT", phone: "+509 0000 0000", email: "test@example.test", additionalLocationInfo: { fr: "Adresse fictive.", ht: "Adrès fo." },
+      location: { storeName: SEED_STORE_NAME, addressLine: "1, rue de l'Essai", city: "Port-au-Prince", region: "Ouest", country: "HT", phone: "+509 0000 0000", email: "test@example.test", additionalLocationInfo: { fr: "Adresse fictive.", ht: "Adrès fo." },
         schedule: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, open: d <= 5, from: d <= 5 ? "09:00" : "", to: d <= 5 ? "17:00" : "" })), closureInfo: { fr: "", ht: "" } },
       instructions: { general: { fr: "Apportez votre référence.", ht: "Pote referans ou." }, contact: { fr: "", ht: "" }, accepted: { fr: "", ht: "" }, ready: { fr: "Prêt.", ht: "Pare." }, rejected: { fr: "", ht: "" } } });
     if (r.status >= 300) throw new Error(`pickup settings: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
@@ -85,13 +86,11 @@ const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
 const apiCalls = [];      // browser requests to API paths at the backend or storefront origin
-const rscCalls = [];
 const consoleLines = [];
 const pageErrors = [];
 page.on("request", (r) => {
   const u = new URL(r.url());
   if ((u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) apiCalls.push({ method: r.method(), url: r.url(), origin: u.origin, path: u.pathname, query: u.search, headers: r.headers(), t: Date.now(), status: null, cid: null });
-  if (u.searchParams.has("_rsc")) rscCalls.push({ path: u.pathname, t: Date.now() });
 });
 page.on("response", (r) => { const c = apiCalls.findLast((x) => x.url === r.url() && x.status === null); if (c) { c.status = r.status(); c.cid = r.headers()["x-correlation-id"] ?? null; } });
 page.on("console", (m) => consoleLines.push({ type: m.type(), text: m.text() }));
@@ -154,11 +153,11 @@ if (MODE === "dev") {
 } else {
   check("(production build) URLs carry no debug label", browserCalls.every((c) => !new URLSearchParams(c.query).has("_op")), "");
 }
-// Page diagnostics have their own ID; business API requests have a per-operation ID visible in Network.
-const doc = await ctx.request.get(`${WEB}/fr/admin/dashboard`, { headers: { "x-correlation-id": "e2e-page-corr-0001" } });
-check("the page response echoes the correlation id", doc.headers()["x-correlation-id"] === "e2e-page-corr-0001", doc.headers()["x-correlation-id"]);
-const hostile = await ctx.request.get(`${WEB}/fr/products`, { headers: { "x-correlation-id": "bad id\twith spaces" } });
-check("a malformed inbound id is replaced, not echoed", /^[A-Za-z0-9_-]{8,64}$/.test(hostile.headers()["x-correlation-id"] ?? ""), hostile.headers()["x-correlation-id"]);
+// There is no web server (static host): documents carry no correlation id. The API is where ids are logged, so the API must not echo a malformed inbound id.
+const hostile = await ctx.request.get(`${API}/api/v1/products?size=1`, { headers: { "x-correlation-id": "bad id\twith spaces" } });
+check("the API replaces a malformed inbound correlation id instead of echoing it", /^[A-Za-z0-9_-]{8,64}$/.test(hostile.headers()["x-correlation-id"] ?? ""), hostile.headers()["x-correlation-id"]);
+const valid = await ctx.request.get(`${API}/api/v1/products?size=1`, { headers: { "x-correlation-id": "e2e-api-corr-0001" } });
+check("the API echoes a well-formed inbound correlation id", valid.headers()["x-correlation-id"] === "e2e-api-corr-0001", valid.headers()["x-correlation-id"]);
 if (process.env.E2E_API_LOG) {
   const meId = browserMe?.headers["x-correlation-id"];
   const logged = meId && await until(() => fs.readFileSync(process.env.E2E_API_LOG, "utf8").split("\n").some((l) => l.includes(`correlationId=${meId}`) && l.includes("path=/api/v1/me")), 5000);
@@ -255,21 +254,20 @@ check("the Ana Dépôt interface itself is intact (header, navigation, title)", 
 // ------------------------------------------------------------------------------------------------ 7. duplicates
 section("7. No excessive or duplicate requests");
 const fresh = await ctx.newPage();
-const freshApi = [], freshRsc = [];
-fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); if (u.searchParams.has("_rsc")) freshRsc.push(u.pathname); });
+const freshApi = [];
+fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); });
 await fresh.goto(`${WEB}/fr/admin/dashboard`);
 // every request the load starts has finished (network idle, no loading placeholder, DOM quiet): a duplicate would be among them
 await settle(fresh);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());
 const dup = [...counts].filter(([, n]) => n > 1);
 check("on a fresh dashboard load no identical API call is sent twice", dup.length === 0, dup.map(([k, n]) => `${k} x${n}`).join(" | ") || `${freshApi.length} calls, all distinct`);
-const adminRsc = freshRsc.filter((p) => /^\/fr\/admin\/.+/.test(p));
-check(`administration pages are not prefetched all at once (≤ 6 admin _rsc requests on load; got ${adminRsc.length})`, adminRsc.length <= 6, [...new Set(adminRsc)].join(", "));
-console.log(`INFO  dashboard load: ${freshApi.length} API calls, ${freshRsc.length} _rsc requests (${adminRsc.length} for admin pages)`);
+console.log(`INFO  dashboard load: ${freshApi.length} API calls`);
+// The SPA has no server render to prefetch: route code loads on navigation (src/i18n/link.tsx). Hovering the menu must not start API traffic.
+const beforeHover = freshApi.length;
 await fresh.hover('aside nav a[href="/fr/admin/payments"]');
-if (MODE === "prod") await until(() => freshRsc.includes("/fr/admin/payments"), 5000);
 await settle(fresh);
-if (MODE === "prod") check("hovering a menu entry prefetches it (intent-based prefetch still works)", freshRsc.some((p) => p === "/fr/admin/payments"), "");
+check("hovering a menu entry sends no API request (nothing is fetched before the staff member navigates)", freshApi.length === beforeHover, freshApi.slice(beforeHover).map((c) => c.key).join(" | "));
 check("no uncaught page error in the whole run", pageErrors.length === 0, pageErrors.join(" | "));
 
 await browser.close();
