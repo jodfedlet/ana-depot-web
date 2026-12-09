@@ -1,31 +1,37 @@
 import { Navigate, type RouteObject } from "react-router";
-import { LegacyAuthRedirect } from "./legacy-auth-redirect";
 import { AdminLayout, adminLoader } from "../layouts/admin-layout";
 import { AccountLayout } from "../layouts/account-layout";
 import { EmbedLayout } from "../layouts/embed-layout";
-import { LocaleLayout, localeLoader } from "../layouts/locale-layout";
+import { RootLayout } from "../layouts/root-layout";
 import { StoreLayout } from "../layouts/store-layout";
-import { LEGACY_AUTH_PATHS } from "./locale";
+import { LEGACY_AUTH_PATHS, LEGACY_PREFIXES, PATH_ALIASES } from "./legacy";
+import { aliasLoader, legacyAuthLoader, legacyLocaleLoader, rootLoader } from "./loaders";
 import { RouteError } from "./route-error";
-import { rootRedirectLoader } from "./root-redirect";
 
 /**
- * The route table (replaces the Next.js `src/app/[locale]` tree; every public URL is unchanged). Every screen is a lazily-loaded chunk, so the home page never
- * downloads the administration and the administration's dictionary is only loaded under /admin.
+ * The route table: ONE URL per page, the same in every language (the language is application state, src/i18n/locale-store.ts). Every screen is a lazily-loaded
+ * chunk, so the home page never downloads the administration and the administration's dictionary is only loaded under /admin.
+ *
+ * The static host's files and rewrite rules are derived from this table (src/app/router/shell-paths.ts, vite/hosting.ts): a page added here is served on a
+ * direct visit and everything else stays a real 404. `handle.redirect` marks the addresses that only forward to a canonical one.
  *
  * Route protection (account, admin) is a UX mechanism: Spring Boot authorizes every protected API operation independently.
  */
 const page = (load: () => Promise<{ Component: React.ComponentType }>): Pick<RouteObject, "lazy"> => ({ lazy: load });
 
-/** Legacy auth URLs under a language (`/fr/login`) -> the Supabase UI block routes (previously next.config `redirects()`). */
-const legacyAuthRoutes: RouteObject[] = Object.keys(LEGACY_AUTH_PATHS).map((from) => ({ path: from.slice(1), element: <LegacyAuthRedirect from={from} /> }));
+const redirectRoute = (path: string, loader: RouteObject["loader"]): RouteObject => ({ path, loader, element: null, handle: { redirect: true } });
+
+/** `/fr/*`, `/ht/*`, `/en/*`: the former locale-prefixed addresses. */
+const legacyLocaleRoutes: RouteObject[] = LEGACY_PREFIXES.map((l) => ({ ...redirectRoute(`/${l}/*`, legacyLocaleLoader), errorElement: <RouteError />, hydrateFallbackElement: null }));
 
 export const routes: RouteObject[] = [
-  { path: "/", loader: rootRedirectLoader, errorElement: <RouteError /> },
+  ...legacyLocaleRoutes,
   {
-    path: "/:locale",
-    loader: localeLoader,
-    element: <LocaleLayout />,
+    path: "/",
+    loader: rootLoader,
+    // the loader only answers `?lang=` and loads the dictionary: moving between pages or filtering a list does not need it again
+    shouldRevalidate: ({ nextUrl }) => nextUrl.searchParams.has("lang"),
+    element: <RootLayout />,
     errorElement: <RouteError />,
     hydrateFallbackElement: null,
     children: [
@@ -38,6 +44,7 @@ export const routes: RouteObject[] = [
               { index: true, ...page(() => import("../pages/home")) },
               { path: "products", ...page(() => import("../pages/products")) },
               { path: "products/:slug", ...page(() => import("../pages/product")) },
+              { path: "categories", ...page(() => import("../pages/categories")) },
               { path: "categories/:slug", ...page(() => import("../pages/category")) },
               { path: "search", ...page(() => import("../pages/search")) },
               { path: "cart", ...page(() => import("../pages/cart")) },
@@ -99,7 +106,8 @@ export const routes: RouteObject[] = [
               { path: "team", ...page(() => import("../pages/admin/team")) },
             ],
           },
-          ...legacyAuthRoutes,
+          ...Object.keys(LEGACY_AUTH_PATHS).map((from) => redirectRoute(from.slice(1), legacyAuthLoader(from))),
+          ...Object.keys(PATH_ALIASES).map((from) => redirectRoute(from.slice(1), aliasLoader(from))),
           { path: "missing", ...page(() => import("../pages/not-found")) },
           { path: "*", ...page(() => import("../pages/not-found")) },
         ],

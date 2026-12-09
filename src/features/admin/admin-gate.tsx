@@ -1,20 +1,20 @@
 
 import { useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
-import type { Locale } from "@/i18n/config";
 import { useT } from "@/i18n/provider";
 import { ShieldAlert, ServerCrash } from "lucide-react";
 import { AdminSignOutButton } from "./admin-actions";
 import { AdminIdentityProvider } from "./admin-identity";
 import { AdminLoading, AdminShell } from "./admin-shell";
 import { StaffMfa } from "./staff-mfa";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { authStore } from "@/lib/auth/auth-store";
 import { appContext, useAppContext } from "@/lib/auth/use-app-context";
 import { adminGateState } from "@/lib/auth/admin-gate-state";
+import { loginPath } from "@/lib/auth/paths";
 
 const displayName = (email: string) => {
   const local = email.split("@")[0] ?? "";
@@ -25,17 +25,19 @@ const displayName = (email: string) => {
  * Client-side display gate. Spring Boot remains the authorization boundary and checks every admin API request.
  * The server renders only the loading state; staff data is fetched after Supabase confirms the browser session.
  */
-export function AdminGate({ locale, children }: { locale: Locale; children: ReactNode }) {
+export function AdminGate({ children }: { children: ReactNode }) {
   const context = useAppContext();
   const state = adminGateState(context);
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const t = useT();
+  const requested = `${pathname}${search}`; // sign-in returns to the page that was asked for
 
   useEffect(() => {
     if (authStore.isSigningOut()) return;
-    if (state === "login") void navigate(`/${locale}/auth/login?next=%2Fadmin`, { replace: true });
-    if (state === "expired") void navigate(`/${locale}/auth/login?status=expired&next=%2Fadmin`, { replace: true });
-  }, [locale, navigate, state]);
+    if (state === "login") void navigate(loginPath(requested), { replace: true });
+    if (state === "expired") void navigate(loginPath(requested, "expired"), { replace: true });
+  }, [navigate, requested, state]);
 
   if (state === "loading" || state === "login" || state === "expired") {
     return <AdminLoading />;

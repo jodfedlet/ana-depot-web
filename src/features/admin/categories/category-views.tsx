@@ -9,8 +9,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { Checkbox, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useLText, useT } from "@/i18n/provider";
 import { type CategoryForm, categoryToForm, emptyAttribute, emptyCategoryForm, formToRequest } from "@/lib/admin/category-form";
 import { slugify } from "@/lib/admin/slug";
@@ -102,7 +102,7 @@ export function CategoryEditor({ id }: { id?: string }) {
 
 function CategoryFormView({ initial, saved, categories, onReload }: { initial: CategoryForm; saved?: AdminCategory; categories: AdminCategorySummary[]; onReload: () => void; loadingLabel?: string }) {
   const t = useT();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const action = useAction();
   const [f, setF] = useState<CategoryForm>(initial);

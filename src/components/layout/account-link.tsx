@@ -1,7 +1,7 @@
 
 import { User } from "lucide-react";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { useAppContext } from "@/lib/auth/use-app-context";
 import { useSession } from "@/lib/auth/use-session";

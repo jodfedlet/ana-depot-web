@@ -1,6 +1,6 @@
 
 import { ShoppingBag } from "lucide-react";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { useCart } from "@/lib/stores/cart-store";
 

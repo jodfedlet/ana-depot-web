@@ -7,7 +7,7 @@ import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
 import { PriceTiersTable } from "@/components/ui/price-tiers";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { useToast } from "@/components/ui/toast";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { formatMoney } from "@/lib/money";
 import { useLocale, useT } from "@/i18n/provider";
 import { buildCartLine } from "@/lib/cart";
@@ -35,7 +35,7 @@ function initialSelection(product: Product): Record<string, string> {
 export function ProductExperience({ product: allOffers, children }: { product: Product; children: ReactNode }) {
   const t = useT();
   const unitLabel = useUnitLabel();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const locale = useLocale();
   const cart = useCart();
   const toast = useToast();

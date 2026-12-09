@@ -10,7 +10,7 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useFormat } from "@/i18n/format";
-import { useLocale, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { apiErrorKey } from "@/lib/api/errors";
 import type { IssuedInvitationDto, StaffInvitationDto, StaffMemberDto } from "@/lib/api/admin/dto";
 import { createInvitation, listInvitations, listStaff, revokeInvitation, setStaffActive, setStaffRole } from "@/lib/api/admin/endpoints";
@@ -133,7 +133,6 @@ export function TeamView() {
 function InviteDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
-  const locale = useLocale();
   const toast = useToast();
   const action = useAction();
   const choices = assignableRoles(useAdminSession().role);
@@ -144,7 +143,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
     const r = await action.run(() => createInvitation(note.trim(), role));
     if (r.ok) setIssued(r.value);
   };
-  const joinUrl = issued ? `${window.location.origin}/${locale}/account/join-team#code=${issued.code}` : "";
+  const joinUrl = issued ? `${window.location.origin}/account/join-team#code=${issued.code}` : "";
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast.show({ tone: "success", message: t("adminTeam.copied") }); } catch { /* the code stays visible to copy by hand */ }
   };

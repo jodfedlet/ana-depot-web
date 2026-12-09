@@ -5,7 +5,7 @@ import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { ButtonLink } from "@/components/ui/button";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { ProductGrid } from "@/features/catalog/product-card";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import { useCardOffered } from "@/lib/api/payment-capabilities";
 import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";

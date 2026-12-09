@@ -8,7 +8,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ReservationMessages } from "./notifications";
 import { PaymentStatusBadge, PickupInfo, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { Locale } from "@/i18n/config";
 import type { AdminReservation } from "@/lib/api/admin/dto";

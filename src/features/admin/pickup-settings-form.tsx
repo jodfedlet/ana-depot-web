@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { PickupInfo } from "@/features/reservations/shared";
 import { countryOptions } from "@/config/market";
-import { type Locale, locales } from "@/i18n/config";
+import { type ContentLocale, contentLocales } from "@/i18n/config";
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/types";
 import { getPickupSettings, savePickupSettings } from "@/lib/api/admin/endpoints";
@@ -42,7 +42,7 @@ function BilingualField({ label, value, onChange, optional, hint }: { label: str
     <fieldset>
       <legend className="text-label mb-1.5 flex w-full justify-between"><span>{label}</span>{optional && <span className="text-caption font-normal text-ink-muted">{t("common.optional")}</span>}</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        {locales.map((l) => (
+        {contentLocales.map((l) => (
           <TextAreaField key={l} lang={l} rows={3} label={t(`admin.pickupSettings.instructions.${l}`)} value={value[l]} onChange={(e) => onChange({ ...value, [l]: e.target.value })} />
         ))}
       </div>
@@ -68,7 +68,7 @@ function PickupSettingsForm({ settings, version, hoursAreDefault, onReload }: { 
   const [draft, setDraft] = useState<PickupSettings>(settings);
   const [errors, setErrors] = useState<PickupErrors>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [previewLocale, setPreviewLocale] = useState<Locale>("fr");
+  const [previewLocale, setPreviewLocale] = useState<ContentLocale>("fr");
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   useUnsavedChanges(dirty);
@@ -174,7 +174,7 @@ function PickupSettingsForm({ settings, version, hoursAreDefault, onReload }: { 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 id="pv" className="text-h3">{t("admin.pickupSettings.preview.title")}</h2>
               <div role="group" aria-label={t("admin.pickupSettings.preview.language")} className="inline-flex rounded-full border border-line-strong p-0.5">
-                {locales.map((l) => <button key={l} type="button" lang={l} aria-pressed={previewLocale === l} onClick={() => setPreviewLocale(l)} className={cn("text-caption min-h-8 rounded-full px-3 font-semibold", previewLocale === l ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-sand-100")}>{l.toUpperCase()}</button>)}
+                {contentLocales.map((l) => <button key={l} type="button" lang={l} aria-pressed={previewLocale === l} onClick={() => setPreviewLocale(l)} className={cn("text-caption min-h-8 rounded-full px-3 font-semibold", previewLocale === l ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-sand-100")}>{l.toUpperCase()}</button>)}
               </div>
             </div>
             <PickupInfo location={draft.location} instructions={draft.instructions} status="ready_for_pickup" localeOverride={previewLocale} />

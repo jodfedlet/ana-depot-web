@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { mapAuthError } from "@/lib/auth/errors";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
@@ -12,15 +12,15 @@ import { Label } from "./ui/label";
 
 /**
  * Official Supabase UI block `password-based-auth-nextjs`: components/update-password-form.tsx. Same state and the same `supabase.auth.updateUser({ password })`
- * call. It relies on the recovery session that the locale callback route creates from the e-mailed link; without one Supabase answers "session missing", which is
- * shown as the "link invalid or expired" message. Deviations: i18n strings, shared browser client, locale-aware router, `/account` instead of `/protected`.
+ * call. It relies on the recovery session that the app's callback route creates from the e-mailed link; without one Supabase answers "session missing", which is
+ * shown as the "link invalid or expired" message. Deviations: i18n strings, shared browser client, the app's router, `/account` instead of `/protected`.
  */
 export function UpdatePasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const t = useT();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useLocaleRouter();
+  const router = useAppRouter();
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();

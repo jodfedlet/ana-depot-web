@@ -1,6 +1,6 @@
 
 import { ChevronRight } from "lucide-react";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { Fragment } from "react";
 

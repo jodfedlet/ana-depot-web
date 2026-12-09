@@ -2,7 +2,7 @@
 import { MapPin } from "lucide-react";
 import { useUnitLabel } from "@/components/ui/price";
 import { PaymentNotice } from "@/features/reservations/payment-notice";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { Product } from "@/lib/catalog-types";
 import { usePickupView } from "@/lib/api/pickup-hooks";

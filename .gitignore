@@ -62,3 +62,6 @@ wrangler.log
 # local test runner (testing/run.mjs): evidence of each execution, and the disposable stack state (mode-600 env files)
 /artifacts/
 /.e2e-state/
+
+# generated hosting rules (vite/hosting.ts)
+/.hosting/

@@ -5,7 +5,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LanguageSelector } from "@/i18n/language-selector";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { useAdminEntry } from "@/lib/auth/use-admin-entry";
 import { useSession } from "@/lib/auth/use-session";

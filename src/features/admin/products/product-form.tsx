@@ -9,8 +9,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useLText, useT } from "@/i18n/provider";
 import { emptyCategoryForm, formToRequest as categoryRequest } from "@/lib/admin/category-form";
 import { type ProductForm as Form, axesOf, emptyProductForm, formToRequest, productToForm, publishGaps } from "@/lib/admin/product-form";
@@ -37,7 +37,7 @@ export function ProductEditor({ id }: { id?: string }) {
 function ProductFormView({ product, initial, onReload }: { product: AdminProduct | undefined; initial: Form; onReload: () => void }) {
   const t = useT();
   const lt = useLText();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const save = useAction();
   const life = useAction();

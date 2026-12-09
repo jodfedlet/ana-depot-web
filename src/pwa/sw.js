@@ -20,7 +20,7 @@ var OFFLINE_URL = "/offline";
 var name = function (kind) { return P.cacheName(VERSION, kind); };
 
 /** Public pages that are pre-fetched at install so the cart and home open offline even if the visitor never opened them. */
-var PRECACHE_PAGES = P.LOCALES.flatMap(function (l) { return ["/" + l, "/" + l + "/cart"]; });
+var PRECACHE_PAGES = ["/", "/cart"];
 
 self.addEventListener("install", function (event) {
   // No skipWaiting here: a new version waits until a page says it is a safe moment (SKIP_WAITING message from lib/pwa/update.ts, never while the person is busy) or every tab is closed.
@@ -151,7 +151,7 @@ async function networkFirst(event, cacheKind, kind, isPage) {
     event.waitUntil(network.catch(function () {})); // let a slow answer still refresh the copy
     if (cached) { await tellStale(event); return cached; }
     if (isPage) {
-      var alt = await fallbackPage(req) || await catalogShell(req);
+      var alt = await catalogShell(req);
       if (alt) { await tellStale(event); return alt; }
       return offlineNotice();
     }
@@ -198,7 +198,7 @@ async function storeCatalog(key, res) {
 
 /**
  * Offline navigation to a product/category page that has no saved HTML of its own (the person reached it inside the app, so no page request was made):
- * when its catalog data is saved and not expired, answer with the saved app shell of that language, which then reads the data through `catalogRead`.
+ * when its catalog data is saved and not expired, answer with the saved home page (the app), which then reads the data through `catalogRead`.
  * A product never seen keeps getting the offline notice.
  */
 async function catalogShell(req) {
@@ -207,9 +207,8 @@ async function catalogShell(req) {
   var c = await caches.open(name("api"));
   var hit = await c.match(keys[0], { ignoreVary: true });
   if (!hit || P.catalogFreshness(hit.headers.get(P.CACHED_AT_HEADER), Date.now()) !== "stale") return null;
-  var loc = P.localeOf(new URL(req.url).pathname);
   var pages = await caches.open(name("pages"));
-  return (await pages.match(self.location.origin + "/" + loc, { ignoreVary: true })) || null;
+  return (await pages.match(self.location.origin + "/", { ignoreVary: true })) || null;
 }
 
 /** Navigation that must never be served from a cache (admin, account, auth, reservations…): network, or the offline notice. */
@@ -224,17 +223,10 @@ async function lookup(cacheKind, req, key) {
   return hit;
 }
 
-async function fallbackPage(req) {
-  var c = await caches.open(name("pages"));
-  var keys = P.fallbackKeys(req.url, req.headers.get("accept-language"));
-  for (var i = 0; i < keys.length; i++) { var hit = await c.match(keys[i], { ignoreVary: true }); if (hit) return hit; }
-  return null;
-}
-
 async function offlineNotice() {
   var c = await caches.open(name("shell"));
   var page = await c.match(OFFLINE_URL);
-  var body = page ? await page.text() : "<!doctype html><meta charset=utf-8><title>Hors connexion</title><p>Hors connexion / Pa gen koneksyon.";
+  var body = page ? await page.text() : "<!doctype html><meta charset=utf-8><title>Offline</title><p>Offline / Hors connexion / Pa gen koneksyon.";
   return new Response(body, { status: 503, statusText: "Offline", headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 

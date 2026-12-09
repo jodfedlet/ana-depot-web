@@ -1,6 +1,7 @@
 import { appEnv } from "@/core/config/env";
 import type { Provider } from "@supabase/supabase-js";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { authCallbackUrl } from "./paths";
 
 /**
  * OAuth providers: ONE metadata table and a few pure functions. Nothing in the UI is provider-specific: the sign-in and sign-up cards iterate the list this module
@@ -125,16 +126,11 @@ export function providerLabel(id: OAuthProviderId): string {
   return id.replace(/^custom:/, "").split(/[-_.]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || id;
 }
 
-/** Where Supabase must send the browser back to: this site's callback for the current language, with a checked `next`. Pure so it can be tested without a browser. */
-export function oauthRedirectTo(origin: string, locale: string, next: string): string {
-  return `${origin}/${locale}/auth/callback?next=${encodeURIComponent(next)}`;
-}
-
 /**
- * The exact argument of `supabase.auth.signInWithOAuth` for a provider: the id is passed through unchanged, `redirectTo` is this site's callback for the current language and
- * `next` (from the page's `?next=`) goes through the official `safeNextPath` (an open redirect is replaced by `/account`). Pure, so every provider's initiation is testable.
+ * The exact argument of `supabase.auth.signInWithOAuth` for a provider: the id is passed through unchanged, `redirectTo` is this site's callback and `next`
+ * (from the page's `?next=`) goes through the official `safeNextPath` (an open redirect is replaced by `/account`). Pure, so every provider's initiation is testable.
  */
-export function oauthRequest(provider: OAuthProviderId, page: { origin: string; locale: string; search: string }): { provider: OAuthProviderId; options: { redirectTo: string } } {
+export function oauthRequest(provider: OAuthProviderId, page: { origin: string; search: string }): { provider: OAuthProviderId; options: { redirectTo: string } } {
   const next = new URLSearchParams(page.search).get("next");
-  return { provider, options: { redirectTo: oauthRedirectTo(page.origin, page.locale, safeNextPath(next, "/account", page.origin)) } };
+  return { provider, options: { redirectTo: authCallbackUrl(page.origin, safeNextPath(next, "/account", page.origin)) } };
 }

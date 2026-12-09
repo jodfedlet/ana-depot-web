@@ -1,6 +1,6 @@
 
 import { CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 

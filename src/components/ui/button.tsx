@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 

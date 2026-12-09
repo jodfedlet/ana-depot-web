@@ -2,7 +2,7 @@
 import { Compass, PackageSearch, SearchX } from "lucide-react";
 import type { Crumb } from "@/components/ui/breadcrumbs";
 import { PageHeader } from "@/components/ui/page-header";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { cn } from "@/lib/cn";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { ButtonLink } from "@/components/ui/button";

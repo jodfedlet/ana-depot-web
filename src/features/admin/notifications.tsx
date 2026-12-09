@@ -9,7 +9,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { apiErrorKey } from "@/lib/api/errors";
 import type { NotificationDto, NotificationStatusDto, NotificationTypeDto } from "@/lib/api/admin/dto";

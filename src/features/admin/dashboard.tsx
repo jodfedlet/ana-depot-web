@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/states";
 import { ReservationStatusBadge, reservationStatusTone } from "@/features/reservations/shared";
 import { launchReadiness } from "@/lib/admin/launch-readiness";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import { useAdminResource } from "@/lib/api/admin/hooks";
 import { NotificationsAlert } from "./notifications";

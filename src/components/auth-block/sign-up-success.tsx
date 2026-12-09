@@ -1,7 +1,8 @@
 
+import { authCallbackUrl } from "@/lib/auth/paths";
 import { useState, useSyncExternalStore } from "react";
-import { Link } from "@/i18n/link";
-import { useLocale, useT } from "@/i18n/provider";
+import { Link } from "@/components/navigation/link";
+import { useT } from "@/i18n/provider";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
@@ -16,7 +17,6 @@ const readPending = () => { try { return window.sessionStorage.getItem(PENDING_E
  */
 export function SignUpSuccess() {
   const t = useT();
-  const locale = useLocale();
   const email = useSyncExternalStore(() => () => {}, readPending, () => null);
   const [state, setState] = useState<"idle" | "loading" | "sent" | "failed">("idle");
 
@@ -24,7 +24,7 @@ export function SignUpSuccess() {
     const supabase = getBrowserClient();
     if (!email || !supabase) return;
     setState("loading");
-    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/${locale}/auth/callback?next=${encodeURIComponent("/account")}` } });
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: authCallbackUrl(window.location.origin, "/account") } });
     setState(error ? "failed" : "sent");
   };
 

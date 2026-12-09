@@ -14,14 +14,11 @@
 (function (root) {
   "use strict";
 
-  var LOCALES = ["fr", "ht"];
-  var DEFAULT_LOCALE = "fr";
+  /** First path segments that are private or transactional: never cached, never served offline. */
+  var PRIVATE_SEGMENTS = ["admin", "account", "auth", "checkout", "reserve", "reservations", "payment"];
 
-  /** Path segments (after the locale) that are private or transactional: never cached, never served offline. */
-  var PRIVATE_SEGMENTS = ["admin", "account", "auth", "reserve", "reservations", "payment"];
-
-  /** Public pages that may be kept for offline reading (after the locale): home, catalog, product, cart, search, info pages. The bare `/` (the manifest's start_url, redirected to a language by the app) is allowed so an installed app can open offline; the redirect itself is never stored, `fallbackKeys` answers from the saved language home. */
-  var PUBLIC_PAGE = /^(\/|\/(fr|ht)(\/(products(\/[^/]+)?|categories\/[^/]+|cart|search|info\/[^/]+))?\/?)$/;
+  /** Public pages that may be kept for offline reading: home (the manifest's start_url), catalog, product, categories, cart, search, info pages. Page addresses carry no language. */
+  var PUBLIC_PAGE = /^(\/|\/(products(\/[^/]+)?|categories(\/[^/]+)?|cart|search|info\/[^/]+)\/?)$/;
 
   /**
    * Public catalog reads of the API that may be kept for offline reading (path only; the API origin is checked separately).
@@ -48,19 +45,9 @@
   /** True for a cache of this app that belongs to another (older) version: deleted on activation. */
   function isObsoleteCache(name, version) { return name.indexOf(PREFIX) === 0 && name.indexOf(PREFIX + version + "-") !== 0; }
 
-  function localeOf(pathname) {
-    var m = /^\/(fr|ht)(\/|$)/.exec(pathname);
-    return m ? m[1] : null;
-  }
-  /** Path without the locale prefix ("/fr/admin/x" -> "/admin/x"; "/fr" -> "/"). */
-  function pathWithoutLocale(pathname) {
-    var loc = localeOf(pathname);
-    if (!loc) return pathname;
-    var rest = pathname.slice(loc.length + 1);
-    return rest === "" ? "/" : rest;
-  }
+  /** An old language-prefixed address (`/fr/admin`) is only ever redirected by the app; it is judged by what it points to, so a private one stays private. */
   function isPrivatePath(pathname) {
-    var rest = pathWithoutLocale(pathname);
+    var rest = pathname.replace(/^(\/(fr|ht|en)(?=\/|$))+/, "");
     var first = rest.split("/")[1] || "";
     return PRIVATE_SEGMENTS.indexOf(first) !== -1;
   }
@@ -144,34 +131,18 @@
 
   /**
    * The saved catalog answers that make an offline product or category PAGE readable (the SPA reads its data from the API, not from the HTML):
-   * `/fr/products/x` -> the API's `/api/v1/products/x`; `/ht/categories/y` -> `/api/v1/categories/y`. Any other page -> [] (it needs its own saved copy).
+   * `/products/x` -> the API's `/api/v1/products/x`; `/categories/y` -> `/api/v1/categories/y`. Any other page -> [] (it needs its own saved copy).
    */
   function catalogKeysForPage(pageUrl, apiOrigin) {
     if (!apiOrigin) return [];
     var u;
     try { u = new URL(pageUrl); } catch { return []; }
-    var m = /^\/(fr|ht)\/(products|categories)\/([^/]+)\/?$/.exec(u.pathname);
-    return m ? [apiOrigin + "/api/v1/" + m[2] + "/" + m[3]] : [];
+    var m = /^\/(products|categories)\/([^/]+)\/?$/.exec(u.pathname);
+    return m ? [apiOrigin + "/api/v1/" + m[1] + "/" + m[2]] : [];
   }
 
   /** Cache key for a page request: the URL without its fragment. */
   function keyOf(url) { var u = new URL(url); u.hash = ""; return u.toString(); }
-
-  /**
-   * Cached pages to try, in order, when a navigation fails. A bare path ("/", "/cart") has no language: try the visitor's language first.
-   * (A navigation to a locale path only ever falls back to ITSELF.)
-   */
-  function fallbackKeys(url, acceptLanguage) {
-    var u = new URL(url);
-    if (localeOf(u.pathname)) return [keyOf(url)];
-    var preferred = /(^|[,;\s])ht\b/i.test(acceptLanguage || "") && !/(^|[,;\s])fr\b/i.test(acceptLanguage || "") ? "ht" : DEFAULT_LOCALE;
-    var order = [preferred].concat(LOCALES.filter(function (l) { return l !== preferred; }));
-    return order.map(function (l) {
-      var c = new URL(u.toString());
-      c.pathname = "/" + l + (u.pathname === "/" ? "" : u.pathname);
-      return c.toString();
-    });
-  }
 
   /** `/assets/...` URLs (Vite's hashed build output) mentioned in an HTML document (scripts, stylesheets, modulepreloads), de-duplicated. */
   function extractStaticUrls(html) {
@@ -186,11 +157,11 @@
   function purgeNames(version) { return PRIVATE_KINDS.map(function (k) { return cacheName(version, k); }); }
 
   var api = {
-    SHELL_FILES: SHELL_FILES, LOCALES: LOCALES, KINDS: KINDS, PRIVATE_KINDS: PRIVATE_KINDS, MAX_ENTRIES: MAX_ENTRIES, NETWORK_TIMEOUT_MS: NETWORK_TIMEOUT_MS,
+    SHELL_FILES: SHELL_FILES, KINDS: KINDS, PRIVATE_KINDS: PRIVATE_KINDS, MAX_ENTRIES: MAX_ENTRIES, NETWORK_TIMEOUT_MS: NETWORK_TIMEOUT_MS,
     CATALOG_MAX_AGE_MS: CATALOG_MAX_AGE_MS, CACHED_AT_HEADER: CACHED_AT_HEADER,
-    cacheName: cacheName, isObsoleteCache: isObsoleteCache, localeOf: localeOf, isPrivatePath: isPrivatePath, isPublicPage: isPublicPage, isCatalogPath: isCatalogPath,
+    cacheName: cacheName, isObsoleteCache: isObsoleteCache, isPrivatePath: isPrivatePath, isPublicPage: isPublicPage, isCatalogPath: isCatalogPath,
     classify: classify, isCacheable: isCacheable, catalogFreshness: catalogFreshness, catalogKeysForPage: catalogKeysForPage,
-    keyOf: keyOf, fallbackKeys: fallbackKeys, extractStaticUrls: extractStaticUrls, purgeNames: purgeNames,
+    keyOf: keyOf, extractStaticUrls: extractStaticUrls, purgeNames: purgeNames,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AnaPolicy = api;

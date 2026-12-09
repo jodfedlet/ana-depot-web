@@ -1,7 +1,5 @@
 import { type ComponentProps, forwardRef } from "react";
 import { Link as RouterLink } from "react-router";
-import { localizeHref } from "./navigation";
-import { useLocale } from "./provider";
 
 type Props = Omit<ComponentProps<typeof RouterLink>, "to" | "prefetch"> & {
   href: string;
@@ -11,12 +9,11 @@ type Props = Omit<ComponentProps<typeof RouterLink>, "to" | "prefetch"> & {
   scroll?: boolean;
 };
 
-/** Locale-aware link: pass locale-less hrefs ("/products"); the current locale is added. External, hash, mailto: and tel: hrefs are plain anchors. */
+/** The app's link: internal paths ("/products") navigate client-side; external, hash, mailto: and tel: hrefs are plain anchors. */
 export const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, prefetch: _prefetch, scroll, ...props }, ref) {
-  const locale = useLocale();
   if (!href.startsWith("/") || href.startsWith("//")) {
     const { replace: _replace, state: _state, reloadDocument: _reload, preventScrollReset: _psr, relative: _relative, viewTransition: _vt, discover: _discover, ...anchor } = props;
     return <a ref={ref} href={href} {...anchor} />;
   }
-  return <RouterLink ref={ref} to={localizeHref(href, locale)} preventScrollReset={scroll === false || undefined} {...props} />;
+  return <RouterLink ref={ref} to={href} preventScrollReset={scroll === false || undefined} {...props} />;
 });

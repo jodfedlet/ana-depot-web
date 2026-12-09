@@ -9,7 +9,7 @@ import type { AttributeDto, AvailabilityDto, CategoryDto, LTextDto, PriceDto, Pr
 export const PLACEHOLDER_IMAGE = "/sample/placeholder.svg";
 
 /** The language asked for, else the other one: a product the seller only translated into one language still shows. */
-export const pickText = (text: LTextDto | null | undefined, locale: Locale): string => (text?.[locale] || text?.fr || text?.ht || "").trim();
+export const pickText = (text: LTextDto | null | undefined, locale: Locale): string => ((locale === "ht" && text?.ht) || text?.fr || text?.ht || "").trim();
 
 /**
  * Only http(s) URLs are ever used as image sources (the API sends the public R2 URL). Anything else — `javascript:`, `data:`, relative junk,

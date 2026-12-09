@@ -10,7 +10,7 @@ import { Checkbox, SelectField, TextField } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import type { AdminPosition, AdminProduct, AdminProductSummary } from "@/lib/api/admin/dto";
 import { useAdminSession } from "./admin-identity";

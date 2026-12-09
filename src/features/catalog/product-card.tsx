@@ -2,7 +2,7 @@
 import { Badge } from "@/components/ui/badge";
 import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
 import { ProductImage } from "@/components/ui/product-image";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { Product } from "@/lib/catalog-types";
 import { inCurrency } from "@/lib/catalog/offers";

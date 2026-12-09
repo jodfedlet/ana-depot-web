@@ -1,4 +1,5 @@
 
+import { isLocale } from "@/i18n/config";
 import { ChevronRight, LogIn, PackageOpen } from "lucide-react";
 import { useState } from "react";
 import { LogoutButton } from "@/components/auth-block/logout-button";
@@ -14,8 +15,8 @@ import { PaymentStatusBadge, ReservationStatusBadge } from "@/features/reservati
 import type { MessageKey } from "@/i18n/types";
 import { dialCodes, market } from "@/config/market";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
-import { useLocalePathname } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { usePathname } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/cn";
 import { useCustomerProfile } from "@/lib/api/account-hooks";
@@ -79,7 +80,7 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
 
 export function AccountNav() {
   const t = useT();
-  const pathname = useLocalePathname();
+  const pathname = usePathname();
   const { session } = useSession();
   const adminEntry = useAdminEntry();
   const items = [
@@ -265,7 +266,7 @@ function PreferencesForm() {
     setFailure(undefined);
     try {
       const saved = await savePreferences({ currency: value || null, locale: stored.locale });
-      appContext.applyPreferences({ currency: saved.currency === "HTG" || saved.currency === "USD" ? saved.currency : null, locale: saved.locale === "fr" || saved.locale === "ht" ? saved.locale : null });
+      appContext.applyPreferences({ currency: saved.currency === "HTG" || saved.currency === "USD" ? saved.currency : null, locale: isLocale(saved.locale) ? saved.locale : null });
       setChoice(null);
       toast.show({ tone: "success", message: t("account.preferences.saved") });
     } catch (err) {

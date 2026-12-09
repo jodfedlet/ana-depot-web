@@ -1,7 +1,8 @@
 
+import { authCallbackUrl } from "@/lib/auth/paths";
 import { useState } from "react";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useLocale, useT } from "@/i18n/provider";
 import { mapAuthError } from "@/lib/auth/errors";
 import type { OAuthProviderId } from "@/lib/auth/oauth-providers";
@@ -20,8 +21,8 @@ export const PENDING_EMAIL_KEY = "ana.auth.pendingEmail";
 /**
  * Official Supabase UI block `password-based-auth-nextjs`: components/sign-up-form.tsx. Same fields (e-mail, password, repeat password), same
  * `supabase.auth.signUp` call, same "passwords do not match" check, same redirect to the sign-up-success page. Deviations, all required by this app:
- *  - i18n strings and fr/ht error messages (mapped from Supabase error codes); shared browser client; locale-aware `Link` / router;
- *  - `emailRedirectTo` goes through the locale callback route, and `options.data.locale` lets the e-mail template pick French or Haitian Creole;
+ *  - i18n strings and translated error messages (mapped from Supabase error codes); shared browser client; the app's `Link` / router;
+ *  - `emailRedirectTo` goes through the app's callback route, and `options.data.locale` lets the e-mail template pick the language;
  *  - PRIVACY RULE of this project: an already-registered address ends on the same success screen as a new one (Supabase may answer `user_already_exists`),
  *    so this form never says whether an account exists. The address is kept in sessionStorage for the resend action (a GAP of the block);
  *  - OAuth: the same card continues with a divider and one button per configured provider (`OAuthProviderButtons`); signing up with a provider needs no e-mail/password step.
@@ -29,7 +30,7 @@ export const PENDING_EMAIL_KEY = "ana.auth.pendingEmail";
 export function SignUpForm({ className, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
   const t = useT();
   const locale = useLocale();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
@@ -54,7 +55,7 @@ export function SignUpForm({ className, providers = [], showEmail = true, ...pro
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/${locale}/auth/callback?next=${encodeURIComponent("/account")}`,
+          emailRedirectTo: authCallbackUrl(window.location.origin, "/account"),
           data: { locale },
         },
       });

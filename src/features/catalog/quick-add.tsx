@@ -2,7 +2,7 @@
 import { ShoppingBag } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { buildCartLine } from "@/lib/cart";
 import type { Product } from "@/lib/catalog-types";

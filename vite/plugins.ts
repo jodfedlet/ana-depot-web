@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type Plugin, type ResolvedConfig, createServer } from "vite";
-import { buildHeadersFile, securityWarnings } from "../src/lib/security/headers.ts";
+import { buildHeadersFile, buildMetaCsp, headerRules, securityWarnings } from "../src/lib/security/headers.ts";
 import { validateApiOrigin } from "../src/core/config/env.ts";
 import { validateSupabaseConfig } from "../src/lib/auth/config.ts";
-import { BARE_APP_SEGMENTS, LEGACY_AUTH_PATHS } from "../src/app/router/locale.ts";
+import { APP_SHELL, MANIFEST_FILE, cloudflareRedirects, fileFor, hostingManifest, planHosting } from "./hosting.ts";
 import { PRIVATE_PATHS } from "../src/lib/seo/head.ts";
 import { seoWarnings, siteOrigin } from "../src/lib/seo/site.ts";
 
@@ -60,16 +60,10 @@ export function anaServiceWorker(env: Env, root: string): Plugin {
 }
 
 /**
- * Static hosting files, written after the bundle: prerendered public pages (vite/prerender-entry.ts), `_redirects` (which paths serve the application shell),
- * `_headers` (security and cache headers), `robots.txt`, `sitemap.xml`, `404.html` (plain) and `{fr,ht}/404.html` (localized app shells).
- *
- * `_redirects` (Cloudflare static assets, `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`):
- *   1. every prerendered page answers ITSELF (identity rule), so the splat rules below do not shadow its file;
- *   2. every route of the app under /fr and /ht (read from src/app/router/routes.tsx, `:param` placeholders included) and the bare application paths
- *      (`/products`, `/login`, ...: redirected to a language by the app) serve the app shell (`/`, status 200);
- *   3. EVERYTHING ELSE is a real 404: an unknown page under a language gets dist/{fr,ht}/404.html (the app shell, noindex: it shows the localized not-found
- *      view), and every other path — `/api/**` in particular — the plain dist/404.html: the static site has no API, never proxies one, and never answers an
- *      API path with the app.
+ * Static hosting files, written after the bundle (the routing model is explained in vite/hosting.ts): a file for every address without a parameter (public
+ * pages with their prerendered head, vite/prerender-entry.ts; the others as a `noindex` app shell), `app-shell.html` (rewrite target), `404.html` (the app),
+ * `api/404.html` (no app: this site has no API and never answers an API path with the application), `_redirects`, `_headers`, `robots.txt`, `sitemap.xml`, and
+ * `.hosting/manifest.json` outside dist/ for hosts configured through an API. Every page carries the CSP as a `<meta>` as well.
  */
 export function anaStaticHosting(env: Env, root: string, mode: string): Plugin {
   let outDir = "dist";
@@ -83,7 +77,11 @@ export function anaStaticHosting(env: Env, root: string, mode: string): Plugin {
       const production = mode === "production";
       const origin = siteOrigin({ VITE_SITE_URL: env.VITE_SITE_URL, NODE_ENV: production ? "production" : "development" });
       const indexFile = path.join(outDir, "index.html");
-      const built = fs.readFileSync(indexFile, "utf8");
+      const raw = fs.readFileSync(indexFile, "utf8");
+      const metaCsp = buildMetaCsp(env);
+      const charset = /<meta charset="utf-8"\s*\/?>/i;
+      if (!charset.test(raw)) throw new Error('index.html must start its head with <meta charset="utf-8">: the CSP meta is inserted after it');
+      const built = metaCsp ? raw.replace(charset, (m) => `${m}\n    <meta http-equiv="Content-Security-Policy" content="${metaCsp.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">`) : raw;
 
       const server = await createServer({ root, mode, configFile: path.join(root, "vite.config.ts"), logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", optimizeDeps: { noDiscovery: true } });
       let result: Awaited<ReturnType<typeof import("./prerender-entry").prerender>>;
@@ -95,45 +93,31 @@ export function anaStaticHosting(env: Env, root: string, mode: string): Plugin {
         await server.close();
       }
       for (const w of result.warnings) console.warn(`[prerender] ${w}`);
-      for (const page of result.pages) {
-        const file = path.join(outDir, page.file);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, page.html);
-      }
-      // The generic shell: no page-specific head (the app writes it), and not indexable as such.
-      fs.writeFileSync(indexFile, built.replace("<!--app-head-->", "<title data-seo>Ana Dépôt</title>"));
-      fs.writeFileSync(path.join(outDir, "404.html"), result.rootNotFoundHtml);
 
-      for (const page of result.notFound) fs.writeFileSync(path.join(outDir, page.file), page.html);
-      // Exact rules first, then placeholders, then splats (Cloudflare evaluates in order; exact rules are the fast path). Under a language, ONLY the app's own
-      // routes (read from the route table) get the shell: an unknown /fr/... path falls through to dist/fr/404.html with a real 404 status.
-      const prerendered = new Set(result.pages.map((p) => p.path));
-      const localized = (pattern: string) => ["fr", "ht"].map((l) => (pattern ? `/${l}/${pattern}` : `/${l}`)).filter((p) => !prerendered.has(p)).map((p) => `${p} / 200`);
-      const exact = result.routePatterns.filter((p) => !p.includes(":"));
-      const dynamic = result.routePatterns.filter((p) => p.includes(":"));
-      const shellRules = [
-        ...result.pages.map((p) => `${p.path} ${p.path} 200`),
-        "/ / 200",
-        ...exact.flatMap(localized),
-        ...BARE_APP_SEGMENTS.map((s) => `/${s} / 200`),
-        ...Object.keys(LEGACY_AUTH_PATHS).filter((p) => !BARE_APP_SEGMENTS.includes(p.slice(1) as never)).map((p) => `${p} / 200`),
-        ...dynamic.flatMap(localized),
-        // Bare paths exist only to be redirected to a language by the app (bookmarks, old links).
-        ...BARE_APP_SEGMENTS.map((s) => `/${s}/* / 200`),
-      ];
-      fs.writeFileSync(path.join(outDir, "_redirects"), `# Generated at build time (vite/plugins.ts) from the route table. Unlisted paths are real 404s: /fr/** and /ht/** get the localized 404 shell, /api/** and everything else the plain 404.\n${[...new Set(shellRules)].join("\n")}\n`);
-      fs.writeFileSync(path.join(outDir, "_headers"), buildHeadersFile(env, false));
+      const write = (file: string, content: string) => {
+        const target = path.join(outDir, file);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content);
+      };
+      const plan = planHosting(result.routePatterns, result.infoSlugs);
+      const prerendered = new Map(result.pages.map((p) => [p.path, p.html]));
+      const shell = built.replace("<!--app-head-->", "<title data-seo>Ana Dépôt</title>");
+      const privateShell = built.replace("<!--app-head-->", '<title data-seo>Ana Dépôt</title>\n    <meta name="robots" content="noindex, nofollow" data-seo>');
+      const files = [...new Set([...plan.exact, ...prerendered.keys()])];
+      for (const p of files) write(fileFor(p), prerendered.get(p) ?? privateShell);
+      write(`${APP_SHELL}.html`, shell);
+      write("404.html", result.notFoundHtml);
+      write("api/404.html", result.apiNotFoundHtml);
 
-      const disallow = PRIVATE_PATHS.flatMap((p) => [p, `/fr${p}`, `/ht${p}`]);
-      fs.writeFileSync(path.join(outDir, "robots.txt"), `User-Agent: *\nAllow: /\n${disallow.map((d) => `Disallow: ${d}`).join("\n")}\nDisallow: /api/\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ""}`);
-      if (result.sitemapXml) fs.writeFileSync(path.join(outDir, "sitemap.xml"), result.sitemapXml);
-      console.log(`[prerender] ${result.pages.length} public pages (catalog: ${result.catalog.status}, ${result.catalog.categories} categories, ${result.catalog.products} products)${result.sitemapXml ? ", sitemap.xml" : ", no sitemap (VITE_SITE_URL unset)"}`);
+      write("_redirects", cloudflareRedirects(plan, files));
+      write("_headers", buildHeadersFile(env, false));
+      const manifest = path.join(root, MANIFEST_FILE);
+      fs.mkdirSync(path.dirname(manifest), { recursive: true });
+      fs.writeFileSync(manifest, `${JSON.stringify(hostingManifest(plan, headerRules(env, false)), null, 2)}\n`);
+
+      write("robots.txt", `User-Agent: *\nAllow: /\n${PRIVATE_PATHS.map((d) => `Disallow: ${d}`).join("\n")}\nDisallow: /api/\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ""}`);
+      if (result.sitemapXml) write("sitemap.xml", result.sitemapXml);
+      console.log(`[prerender] ${result.pages.length} public pages (catalog: ${result.catalog.status}, ${result.catalog.categories} categories, ${result.catalog.products} products), ${files.length} static addresses, ${plan.dynamic.length} rewrite patterns${result.sitemapXml ? ", sitemap.xml" : ", no sitemap (VITE_SITE_URL unset)"}`);
     },
   };
 }
-
-/**
- * The static host's 404 (`not_found_handling: 404-page`): a plain bilingual page that does NOT boot the application. It answers paths the site does not have —
- * `/api/**` above all (the API lives on its own origin; this host never answers an API path with the app) and mistyped asset URLs. Unknown pages UNDER a language
- * (`/fr/xyz`) are not 404s here: they get the app shell and the app shows its own localized not-found view.
- */

@@ -4,7 +4,7 @@ import { ApiErrorState } from "@/components/ui/api-error";
 import { Skeleton } from "@/components/ui/states";
 import { type InfoPageSlug, infoPages } from "@/config/site";
 import { PickupInfo } from "@/features/reservations/shared";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/types";
 import { useCardOffered } from "@/lib/api/payment-capabilities";

@@ -1,8 +1,9 @@
 
+import { authCallbackUrl } from "@/lib/auth/paths";
 import { useState } from "react";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
-import { useLocale, useT } from "@/i18n/provider";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
+import { useT } from "@/i18n/provider";
 import { type AuthErrorCode, mapAuthError } from "@/lib/auth/errors";
 import type { OAuthProviderId } from "@/lib/auth/oauth-providers";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
@@ -19,15 +20,14 @@ import { OAuthProviderButtons } from "./oauth-provider-buttons";
  * Official Supabase UI block `password-based-auth-nextjs` (https://supabase.com/ui/r/password-based-auth-nextjs.json): components/login-form.tsx.
  * Same structure, state and `supabase.auth.signInWithPassword` call as the registry file. Deviations, all required by this app:
  *  - strings come from the app's i18n dictionaries (the block has no localization mechanism); the error is a Supabase error CODE mapped to a fr/ht message;
- *  - the shared browser client (`getBrowserClient`) instead of the registry's `createClient`; locale-aware `Link` / router; `/account` instead of `/protected`;
+ *  - the shared browser client (`getBrowserClient`) instead of the registry's `createClient`; the app's `Link` / router; `/account` instead of `/protected`;
  *  - GAPS of the block (no official equivalent): `status` banners after sign-out / session expiry, and "resend" for an unverified address (`supabase.auth.resend`);
  *  - OAuth: when the project offers providers (`providers`), the SAME card continues with a divider and one button per provider (`OAuthProviderButtons`, from the official `social-auth-nextjs` block);
  *    `showEmail={false}` (the project has the e-mail provider off) leaves only those buttons.
  */
 export function LoginForm({ className, status, providers = [], showEmail = true, ...props }: React.ComponentPropsWithoutRef<"div"> & { status?: "expired" | "signed_out"; providers?: readonly OAuthProviderId[]; showEmail?: boolean }) {
   const t = useT();
-  const locale = useLocale();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<AuthErrorCode | null>(null);
@@ -60,7 +60,7 @@ export function LoginForm({ className, status, providers = [], showEmail = true,
     if (!supabase) return;
     setResend("loading");
     // Same answer whether or not the address exists (no account-existence disclosure).
-    await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/${locale}/auth/callback?next=${encodeURIComponent("/account")}` } });
+    await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: authCallbackUrl(window.location.origin, "/account") } });
     setResend("sent");
   };
 

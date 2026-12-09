@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/states";
 import { LanguageSelector } from "@/i18n/language-selector";
-import { Link } from "@/i18n/link";
-import { useLocalePathname, useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { usePathname, useAppRouter } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/types";
 import { type AdminSignals, useAdminSignals } from "@/lib/api/admin/signals";
@@ -94,7 +94,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
 
 function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: AdminSignals }) {
   const t = useT();
-  const pathname = useLocalePathname();
+  const pathname = usePathname();
   const { go } = useContext(GuardContext);
   const { permissions } = useAdminSession();
   const badges = { pending: signals.pending ?? 0, stock: signals.stockAttention ?? 0 }; // unknown (loading/failed) shows no badge, never an invented number
@@ -135,7 +135,7 @@ function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: Ad
 /** A page the role may not open shows an explanation instead of screens whose API calls the server would refuse. The server is the real gate (D14). */
 function PageAccess({ children }: { children: ReactNode }) {
   const t = useT();
-  const pathname = useLocalePathname();
+  const pathname = usePathname();
   const { permissions, role } = useAdminSession();
   if (canOpenAdminPage(permissions, pathname)) return <>{children}</>;
   return (
@@ -147,7 +147,7 @@ function PageAccess({ children }: { children: ReactNode }) {
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const t = useT();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const { session, signOut, mfaRecovered } = useAdminSession();
   const auth = useSession();
   const signals = useAdminSignals(session?.permissions ?? []);

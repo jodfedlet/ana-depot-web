@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { locales } from "@/i18n/config";
-import { localizeHref } from "@/i18n/navigation";
+import { localizeHref } from "@/components/navigation/use-app-router";
 import { fr } from "@/i18n/messages/fr";
 import { ht } from "@/i18n/messages/ht";
 

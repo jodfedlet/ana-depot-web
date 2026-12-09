@@ -1,5 +1,5 @@
 
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 
 /** Text wordmark (placeholder logo, easy to replace when the identity is final). */

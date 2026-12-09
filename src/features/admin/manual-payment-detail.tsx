@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, TextAreaField } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/states";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { apiErrorKey, isUncertainOutcome, isVersionConflict } from "@/lib/api/errors";
 import { confirmManualPayment, getManualPaymentDetail, newIdempotencyKey, openManualReceipt, rejectManualPayment, requestManualResubmission, startManualReview, type ManualPaymentDetail } from "@/lib/api/admin/manual-payments";

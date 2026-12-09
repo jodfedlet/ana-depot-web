@@ -10,7 +10,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { PaymentStatusBadge, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { AdminCustomer } from "@/lib/api/admin/dto";
 import { getCustomer, listCustomers, listReservations, updateCustomer } from "@/lib/api/admin/endpoints";

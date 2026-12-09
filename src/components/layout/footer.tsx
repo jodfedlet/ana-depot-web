@@ -2,7 +2,7 @@
 import { Clock, MapPin, Phone } from "lucide-react";
 import { infoPages, siteConfig } from "@/config/site";
 import { LanguageSelector } from "@/i18n/language-selector";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { useSession } from "@/lib/auth/use-session";

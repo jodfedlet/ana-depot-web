@@ -1,4 +1,4 @@
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 
 /** "Continue as guest": a plain link rendered by the PAGE, outside the Supabase form area. Guests browse and reserve without an account. */

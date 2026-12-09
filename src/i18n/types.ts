@@ -28,7 +28,7 @@ export function createT(messages: Messages, locale: Locale): TFunction {
     if (node && typeof node === "object" && "one" in node && "other" in node) {
       const count = Number(vars?.count ?? 0);
       const leaf = node as { one: string; other: string };
-      // French treats 0 and 1 as singular; Haitian Creole has no grammatical plural.
+      // French treats 0 and 1 as singular; English only 1; Haitian Creole has no grammatical plural.
       const singular = locale === "fr" ? count === 0 || count === 1 : count === 1;
       return interpolate(singular ? leaf.one : leaf.other, vars);
     }
