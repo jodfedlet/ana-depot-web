@@ -1,0 +1,5 @@
+{
+  "_comment": "Coverage FLOORS = the coverage measured on 2026-12-09 (web: vitest --coverage, 677 tests; API: mvn verify, 787 tests), rounded DOWN to a whole percent. The gate fails when a measurement drops below its floor. Raise a floor when coverage rises; never lower one to make a change pass, and never exclude code to reach one (docs/testing/strategy.md, 'Quality gates').",
+  "web": { "statements": 34, "branches": 30, "functions": 25, "lines": 35 },
+  "api": { "line": 93, "branch": 76, "instruction": 92, "method": 94 }
+}

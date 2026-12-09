@@ -69,10 +69,16 @@ test("an unknown page under a language is a real 404 that shows the localized no
 // F1: a product URL is an app route (its slug is only known to the API), so the static host answers it with the shell (HTTP 200: the documented
 // static-SPA limitation, docs/seo.md "Unknown product URLs"). What it must still be: localized not-found content, noindex, and no product metadata.
 test("an unknown product shows the localized not-found view, is noindex and declares no product metadata", async ({ page }) => {
-  await page.route(`${API_ORIGIN}/api/v1/products/n-existe-pas-xyz`, (route) => route.fulfill({
-    status: 404, contentType: "application/problem+json", headers: { "access-control-allow-origin": "*" },
-    body: JSON.stringify({ type: "about:blank", title: "Not Found", status: 404, code: "not_found", correlationId: "e2e-stub" }),
-  }));
+  // On the context, not the page: once the service worker controls the page it fetches public catalog reads itself (docs/pwa.md),
+  // and only a context route sees those requests (Chromium). A page route made the second visit (/ht) a real network failure.
+  await page.context().route(`${API_ORIGIN}/api/v1/products/n-existe-pas-xyz*`, async (route) => {
+    const origin = (await route.request().headerValue("origin")) ?? "*";
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": origin, "access-control-allow-headers": "*", "access-control-allow-methods": "GET" } });
+    return route.fulfill({
+      status: 404, contentType: "application/problem+json", headers: { "access-control-allow-origin": origin },
+      body: JSON.stringify({ type: "about:blank", title: "Not Found", status: 404, code: "not_found", correlationId: "e2e-stub" }),
+    });
+  });
   for (const [loc, heading] of [["fr", /Page introuvable/i], ["ht", /Nou pa jwenn paj sa a/i]] as const) {
     await page.goto(`/${loc}/products/n-existe-pas-xyz`);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();

@@ -90,7 +90,7 @@ export const adminCatalog = {
         descHt: "Description (créole haïtien)",
         brand: "Marque (facultatif)",
         sku: "Référence (SKU)",
-        skuHint: "Facultatif, y compris pour publier. Code unique pour vous repérer. Il n'est pas obligatoirement montré aux clients.",
+        skuHint: "Code unique pour vous repérer. Il n'est pas obligatoirement montré aux clients.",
         translationHint: "Renseignez le nom dans les deux langues. Une langue manquante sera signalée dans la liste.",
       },
       images: {

@@ -89,20 +89,21 @@ export function formToRequest(f: ProductForm, opts: { status?: ProductForm["stat
 export const axesOf = (category: AdminCategory | undefined): AdminAttribute[] =>
   (category?.attributes ?? []).filter((a) => a.active && a.type === "CHOICE" && a.variantAxis).sort((a, b) => a.displayOrder - b.displayOrder);
 
-export type PublishGapCode = "nameFr" | "nameHt" | "price" | "variant" | "variantSku" | "attribute";
+export type PublishGapCode = "nameFr" | "nameHt" | "sku" | "price" | "variant" | "variantSku" | "attribute";
 
 /** One thing the server will refuse when this product is published. `section` is the form block to scroll to. */
 export interface PublishGap { code: PublishGapCode; section: string; attributeId?: string }
 
 /**
- * What is still missing before a draft can be published. Matches the server: both names, one active price,
- * an active variant when variants exist, and every required category characteristic that is not a variant axis.
- * The product reference (SKU) is optional.
+ * What is still missing before a draft can be published. Matches the server: both names, the product reference (SKU),
+ * one active price, an active variant when variants exist, and every required category characteristic that is not a variant axis.
+ * Owner decision 2026-12-08: the SKU is mandatory to publish (API `sku_required`, database `products_sku_required_unless_draft`); only a draft may lack it.
  */
 export function publishGaps(form: ProductForm, category: AdminCategory | undefined): PublishGap[] {
   const gaps: PublishGap[] = [];
   if (!form.nameFr.trim()) gaps.push({ code: "nameFr", section: "sec-basics" });
   if (!form.nameHt.trim()) gaps.push({ code: "nameHt", section: "sec-basics" });
+  if (!form.sku.trim()) gaps.push({ code: "sku", section: "sec-basics" });
   const priced = SUPPORTED_CURRENCIES.some((c) => form.prices[c].enabled && looksLikeAmount(form.prices[c].retail));
   if (!priced) gaps.push({ code: "price", section: "sec-pricing" });
   if (form.variants.length > 0 && !form.variants.some((v) => v.active)) gaps.push({ code: "variant", section: "sec-variants" });

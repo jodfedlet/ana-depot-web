@@ -1,0 +1,97 @@
+{
+ "site": "http://127.0.0.1:3100",
+ "at": "2026-12-08T19:28:49.458Z",
+ "staffSignedIn": true,
+ "summary": {
+  "documentsVisited": 11,
+  "everyDocumentHasCsp": true,
+  "distinctCspValues": 1,
+  "scriptSrc": "script-src 'self'",
+  "scriptSrcHasUnsafeInline": false,
+  "scriptSrcHasUnsafeEval": false,
+  "violationsDuringJourney": 0,
+  "consoleErrors": 3,
+  "control": {
+   "inlineScriptRan": false,
+   "inlineHandlerRan": false,
+   "violationsRaisedByControl": 2
+  }
+ },
+ "csp": [
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+ ],
+ "documents": {
+  "/fr": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/products": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/products/produit-e2e-mxf2dwoa": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/categories/categorie-e2e-mxf2dwoa": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/ht": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/cart": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/search": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/products/this-product-does-not-exist-zz": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/auth/login": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/admin/products": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  },
+  "/fr/admin/reservations": {
+   "status": 200,
+   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:59000; font-src 'self' data:; connect-src 'self' http://127.0.0.1:54321 http://127.0.0.1:8086 http://127.0.0.1:59000; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'"
+  }
+ },
+ "violations": [
+  {
+   "page": "/fr",
+   "directive": "script-src-elem",
+   "blocked": "inline",
+   "sample": ""
+  },
+  {
+   "page": "/fr",
+   "directive": "script-src-attr",
+   "blocked": "inline",
+   "sample": ""
+  }
+ ],
+ "consoleErrors": [
+  {
+   "page": "/fr/products/this-product-does-not-exist-zz",
+   "text": "Failed to load resource: the server responded with a status of 404 ()"
+  },
+  {
+   "page": "/fr",
+   "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-0QSsnReKGYKJBqW0AmlT/nKXq7ehw3m0aSUfhxu8v/Y='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+  },
+  {
+   "page": "/fr",
+   "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes a"
+  }
+ ]
+}

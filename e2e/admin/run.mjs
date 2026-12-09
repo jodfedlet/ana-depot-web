@@ -2,7 +2,7 @@
  * ADMINISTRATION browser suite — LOCAL STACK (real Spring Boot API, local Supabase Auth + Mailpit, MinIO standing in for R2). Not a hosted-Supabase test, not a real-R2 test.
  * Setup is the same as e2e/storefront/README.md (seed + staff user); run with `npm run e2e:admin`.
  */
-import { admin, bodyText, check, env, key, launch, makePng, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, sleep, uniqPhone, money } from "../storefront/lib.mjs";
+import { admin, bodyText, check, env, key, launch, makePng, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, uniqPhone, money, settleAll } from "../storefront/lib.mjs";
 import os from "node:os";
 
 const browser = await launch();
@@ -155,21 +155,21 @@ await run("categories", async () => {
   await settle(page, 900);
   const row = page.locator("li", { hasText: E2E.catFr });
   await row.getByRole("button", { name: /Monter/ }).click();
-  await sleep(900);
+  await settleAll();
   const order1 = (await adminCats()).map((c) => c.id);
   check("moving a category up changes the server's order (and the storefront's)", order1.indexOf(state.catId) === order0.indexOf(state.catId) - 1);
   await page.locator("li", { hasText: E2E.catFr }).getByRole("button", { name: /Descendre/ }).click();
-  await sleep(900);
+  await settleAll();
   check("moving it back restores the order", (await adminCats()).map((c) => c.id).indexOf(state.catId) === order0.indexOf(state.catId));
 
   // deactivation / activation
   await page.locator("li", { hasText: E2E.catFr }).getByRole("button", { name: "Désactiver" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await sleep(1000);
+  await settleAll();
   check("deactivating hides the category from the public storefront", !(await publicCats()).includes(cat.slug));
   await page.locator("li", { hasText: E2E.catFr }).getByRole("button", { name: "Activer" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await sleep(1000);
+  await settleAll();
   check("activating shows it again", (await publicCats()).includes(cat.slug));
   await ctx.close();
 });
@@ -184,7 +184,7 @@ await run("products", async () => {
   check("choosing the category loads ITS attributes and variant axes from the API", /Couleur E2E/.test(await bodyText(page)) && /Taille E2E/.test(await bodyText(page)));
   await page.getByLabel("Nom (français)").fill(E2E.prodFr);
   await page.getByLabel("Nom (créole haïtien)").fill(E2E.prodHt);
-  await page.getByLabel("Référence (SKU, facultatif)").fill(E2E.sku);
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
   await page.getByLabel("Couleur E2E").selectOption({ label: "Rouge" });
   await page.getByLabel("Prix de détail (HTG)").fill("1500.00");
   await page.getByLabel("Vendre en USD").check();
@@ -194,7 +194,7 @@ await run("products", async () => {
   await page.getByLabel("À partir de (quantité)").first().fill("10");
   await page.getByLabel("Prix par unité (HTG)").first().fill("1300.00");
   await page.getByRole("button", { name: /Générer les combinaisons manquantes/ }).click();
-  await sleep(300);
+  await settleAll();
   check("variants are generated from the category's size axis (S and M)", (await page.getByLabel("Référence de la variante").count()) === 2);
   await page.getByLabel("Prix USD (facultatif)").nth(1).fill("13.00");
   await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
@@ -211,7 +211,7 @@ await run("products", async () => {
   // images through the real upload flow
   await page.locator("input[type=file]").setInputFiles([pngA, pngB]);
   await page.waitForFunction(() => document.querySelectorAll("section#sec-images ul li img").length >= 2, null, { timeout: 20000 });
-  await sleep(500);
+  await settleAll();
   p = (await admin("GET", `/admin/products/${state.prodId}`)).body;
   check("two images were uploaded DIRECTLY to the object store and attached by the backend", p.images.length === 2 && !!env.ASSET_BASE && p.images.every((i) => i.url.startsWith(`${env.ASSET_BASE}/product-images/`)) /* F4: was a hard-coded ":9000/ana-images" (older stack) */, JSON.stringify(p.images.map((i) => i.url.slice(0, 60))));
   const imgRes = await fetch(p.images[0].url);
@@ -221,7 +221,7 @@ await run("products", async () => {
   check("the stored object is publicly readable at the configured asset URL (MinIO standing in for R2)", imgRes.status === 200 && imgRes.headers.get("content-type") === "image/jpeg" && imgBytes[0] === 0xff && imgBytes[1] === 0xd8);
   const first = p.images[0].id;
   await page.getByRole("button", { name: "Déplacer après" }).first().click();
-  await sleep(1200);
+  await settleAll();
   p = (await admin("GET", `/admin/products/${state.prodId}`)).body;
   check("reordering images is saved by the backend (primary image changed)", p.images[0].id !== first);
   await shot(page, "admin-04-product-images-1280");
@@ -229,7 +229,7 @@ await run("products", async () => {
   // publish
   await page.getByRole("button", { name: "Publier" }).last().click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await sleep(1500);
+  await settleAll();
   p = (await admin("GET", `/admin/products/${state.prodId}`)).body;
   check("publishing (after a confirmation) sets ACTIVE in the backend", p.status === "ACTIVE");
   const pub = await (await fetch(`${env.API}/api/v1/products/${state.slug}`)).json();
@@ -240,7 +240,7 @@ await run("products", async () => {
   await settle(web.page, 1200);
   // Changed (F4): one currency is displayed at a time since 327b2d5 (header switch HTG | USD); both of the product's own prices are checked through it.
   const wtHtg = await bodyText(web.page);
-  await web.page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: "USD", exact: true }).click(); await sleep(300);
+  await web.page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: "USD", exact: true }).click(); await settleAll();
   const wt = await bodyText(web.page);
   await web.page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: "HTG", exact: true }).click();
   check("the storefront page shows the name, both currency prices and the Épuisé state", wtHtg.includes(E2E.prodFr) && wtHtg.includes(money(1500, "HTG")) && wt.includes(money(10.5, "USD")) && /Épuisé/.test(wtHtg));
@@ -251,7 +251,7 @@ await run("products", async () => {
   await settle(page, 1000);
   await page.getByLabel("Prix de détail (HTG)").fill("1600.00");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await sleep(1500);
+  await settleAll();
   const pub2 = await (await fetch(`${env.API}/api/v1/products/${state.slug}`)).json();
   p = (await admin("GET", `/admin/products/${state.prodId}`)).body;
   check("editing an unrelated field (price) updates the storefront and keeps the images", pub2.prices.find((x) => x.currency === "HTG").retailPrice === "1600.00" && p.images.length === 2 && p.status === "ACTIVE");
@@ -260,7 +260,7 @@ await run("products", async () => {
   await page.getByLabel("Nom (créole haïtien)").fill("");
   await page.getByLabel("Prix de détail (USD)").fill("12.505");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await sleep(1200);
+  await settleAll();
   const vt = await bodyText(page);
   check("server validation problems are listed in French, never as raw codes", /Vérifiez les informations|obligatoire|Obligatoire|Valeur invalide|décimales|invalide/i.test(vt) && !/required_to_publish|too_many_decimals|validation_failed/.test(vt), vt.slice(vt.indexOf("Vérifiez") >= 0 ? vt.indexOf("Vérifiez") : 0, 200));
   check("the typed values stay in the form after a failed save", (await page.getByLabel("Prix de détail (USD)").inputValue()) === "12.505");
@@ -272,11 +272,37 @@ await run("products", async () => {
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Doublon ${stamp}`);
-  await page.getByLabel("Référence (SKU, facultatif)").fill(E2E.sku);
+  await page.getByLabel("Référence (SKU)", { exact: true }).fill(E2E.sku);   // owner decision 2026-12-08: mandatory to publish, so no longer labelled "facultatif"
   await page.getByLabel("Prix de détail (HTG)").fill("100.00");
   await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
-  await sleep(1500);
+  await settleAll();
   check("a duplicate SKU is refused with a translated message", /déjà utilisée/.test(await bodyText(page)) && (await admin("GET", `/admin/products?q=Doublon ${stamp}`)).body.items.length === 0);
+
+  // SKU is mandatory to publish (owner decision 2026-12-08): the form blocks publishing and names the SKU; a draft may still be saved without one;
+  // the API refuses to activate it (422 sku_required) and PostgreSQL refuses a published product without one (products_sku_required_unless_draft).
+  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await settle(page, 900);
+  await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
+  await page.getByLabel("Nom (français)").fill(`Sans référence ${stamp}`);
+  await page.getByLabel("Nom (créole haïtien)").fill(`San referans ${stamp}`);
+  await page.getByLabel("Couleur E2E").selectOption({ label: "Rouge" }).catch(() => {});
+  await page.getByLabel("Prix de détail (HTG)").fill("100.00");
+  await page.getByRole("button", { name: "Publier" }).last().click();
+  await settleAll();
+  const gapBox = await page.locator("#publish-gaps").innerText().catch(() => "");
+  check("publishing without a SKU is blocked in the form, which names the missing reference", /Il manque ceci pour publier/.test(gapBox) && /Référence \(SKU\)/.test(gapBox)
+    && (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items.length === 0, gapBox.slice(0, 160));
+  await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  await settleAll();
+  const noSkuDraft = (await admin("GET", `/admin/products?q=${encodeURIComponent(`Sans référence ${stamp}`)}`)).body.items[0];
+  check("a DRAFT can still be saved without a SKU", !!noSkuDraft && noSkuDraft.status === "DRAFT" && !noSkuDraft.sku, JSON.stringify(noSkuDraft ?? null).slice(0, 120));
+  if (noSkuDraft) {
+    const act = await admin("PATCH", `/admin/products/${noSkuDraft.id}/status`, { status: "ACTIVE" });
+    check("the API refuses to publish it: 422 sku_required, and it stays a draft", act.status === 422 && act.body?.code === "sku_required" && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).body.status === "DRAFT", `${act.status} ${act.body?.code}`);
+    // Remove it: it shares this run's category, so the SKU search further down would otherwise list it too.
+    const rm = await admin("DELETE", `/admin/products/${noSkuDraft.id}`, undefined, key());
+    check("the SKU-less draft is removed again (no test data left in this run's category)", rm.status === 204 && (await admin("GET", `/admin/products/${noSkuDraft.id}`)).status === 404, String(rm.status));
+  }
 
   // concurrency on products
   await page.goto(`${env.WEB}/fr/admin/products/${state.prodId}`);
@@ -293,11 +319,11 @@ await run("products", async () => {
   await page.reload(); await settle(page, 1000);
   await page.getByRole("button", { name: "Désactiver" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await sleep(1500);
+  await settleAll();
   check("deactivating removes it from the storefront", (await fetch(`${env.API}/api/v1/products/${state.slug}`)).status === 404);
   await page.getByRole("button", { name: "Activer" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await sleep(1500);
+  await settleAll();
   check("reactivating shows it again", (await fetch(`${env.API}/api/v1/products/${state.slug}`)).status === 200);
 
   // list: search + filters from the server
@@ -345,7 +371,7 @@ await run("inventory", async () => {
     await page.getByLabel("Quantité initiale").fill(qty);
     if (thr) await page.getByLabel("Seuil de stock bas").fill(thr);
     await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await sleep(1200);
+    await settleAll();
   }
   const s0 = await positionOf(skuS), m0 = await positionOf(skuM);
   check("stock was registered per variant in the backend (one record per variant, shared by HTG/USD)", s0?.onHand === 5 && s0.lowStockThreshold === 2 && m0?.onHand === 3, JSON.stringify([s0?.onHand, m0?.onHand]));
@@ -364,7 +390,7 @@ await run("inventory", async () => {
   await page.getByLabel("Quantité", { exact: true }).fill("4");
   check("a preview of the result is shown before saving", /aperçu\) : 9/.test(await bodyText(page)));
   await page.getByRole("button", { name: "Enregistrer le mouvement" }).click();
-  await sleep(1300);
+  await settleAll();
   check("an ADD of 4 is applied by the backend (5 → 9) with a recorded movement", (await positionOf(skuS)).onHand === 9);
   pa = await publicAvail();
   const s1 = await positionOf(skuS), m1 = await positionOf(skuM);
@@ -375,7 +401,7 @@ await run("inventory", async () => {
   await page.getByLabel("Type de mouvement").selectOption("REDUCE");
   await page.getByLabel("Quantité", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Enregistrer le mouvement" }).click();
-  await sleep(1300);
+  await settleAll();
   check("removing more than exists is refused by the server with a translated message; stock unchanged", /négatif/.test(await bodyText(page)) && (await positionOf(skuS)).onHand === 9);
   await page.getByRole("button", { name: "Annuler" }).click();
 
@@ -389,17 +415,17 @@ await run("inventory", async () => {
   await row().getByRole("button", { name: "Ajuster" }).click();
   await page.getByLabel("Quantité", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Enregistrer le mouvement" }).click();
-  await sleep(1500);
+  await settleAll();
   check("when the answer is lost the screen shows an error and does NOT claim success", /connexion|Connexion/.test(await bodyText(page)));
   await page.getByRole("button", { name: "Enregistrer le mouvement" }).click();
-  await sleep(1500);
+  await settleAll();
   await page.unroute("**/api/v1/admin/inventory/*/adjustments");
   check("the retry reused the SAME Idempotency-Key", keys.length === 2 && keys[0] === keys[1], keys.join(" / "));
   check("the adjustment was applied exactly ONCE (9 → 10, not 11)", (await positionOf(skuS)).onHand === 10);
 
   // history
   await row().getByRole("button", { name: "Historique" }).click();
-  await sleep(900);
+  await settleAll();
   const ht = await bodyText(page);
   check("history lists the movements (initial, add, add) newest first", /Stock initial/.test(ht) && (ht.match(/Ajout/g) ?? []).length >= 2 && /Réception de marchandise/.test(ht));
   await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).last().click();
@@ -408,7 +434,7 @@ await run("inventory", async () => {
   await row().getByRole("button", { name: "Seuil", exact: true }).click();
   await page.getByLabel("Seuil de stock bas").fill("10");
   await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
-  await sleep(1300);
+  await settleAll();
   const pubVariants = (await (await fetch(`${env.API}/api/v1/products/${state.slug}`)).json()).variants;
   const sVariant = pubVariants.find((v) => v.sku === skuS);
   check("a threshold equal to the available stock makes that position LOW, and its public variant LOW_STOCK (the threshold is the seller's; none is invented)", (await positionOf(skuS)).state === "LOW" && sVariant?.availability === "LOW_STOCK", JSON.stringify([(await positionOf(skuS)).state, sVariant?.availability]));
@@ -417,10 +443,10 @@ await run("inventory", async () => {
   await admin("PATCH", `/admin/inventory/${cur.id}/threshold`, { version: cur.version, lowStockThreshold: 3 }, key()); // someone else changes it first
   await page.getByLabel("Seuil de stock bas").fill("7");
   await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
-  await sleep(1300);
+  await settleAll();
   check("a stale threshold edit is refused with a conflict message; the other value is kept", /modifiées par quelqu'un d'autre/.test(await bodyText(page)) && (await positionOf(skuS)).lowStockThreshold === 3);
   await page.getByRole("dialog").getByRole("button", { name: "Recharger" }).click();
-  await sleep(1000);
+  await settleAll();
 
   // recount to zero -> OUT
   await page.goto(`${env.WEB}/fr/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
@@ -431,7 +457,7 @@ await run("inventory", async () => {
     await page.getByLabel("Nouvelle quantité totale").fill("0");
     await page.getByLabel("Motif").selectOption("COUNT");
     await page.getByRole("button", { name: "Enregistrer le mouvement" }).click();
-    await sleep(1200);
+    await settleAll();
   }
   pa = await publicAvail();
   check("recounting both variants to zero makes the product OUT_OF_STOCK on the storefront (no quantity published, F4)", pa.availability === "OUT_OF_STOCK" && pa.qty === undefined);
@@ -469,10 +495,10 @@ await run("reservations", async () => {
   await gp.goto(`${env.WEB}/fr/products/${state.slug}`); await settle(gp, 1200);
   await gp.getByRole("radio", { name: /Taille E2E S/ }).click();
   const q = gp.getByRole("group", { name: /Quantité/ }).locator("input").first(); await q.fill("2"); await q.blur();
-  await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
+  await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
   await gp.goto(`${env.WEB}/fr/products/${state.slug}`); await settle(gp, 1200);
   await gp.getByRole("radio", { name: /Taille E2E M/ }).click();
-  await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
+  await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
   await gp.goto(`${env.WEB}/fr/reserve`); await settle(gp, 1000);
   await gp.getByLabel("Prénom").fill("Gaëlle"); await gp.getByLabel("Nom", { exact: true }).fill("Invitée"); await gp.getByLabel("Téléphone").fill(phone);
   await gp.getByRole("button", { name: "Continuer vers le retrait" }).click();
@@ -500,28 +526,30 @@ await run("reservations", async () => {
   let id = (await admin("GET", `/admin/reservations?q=${ref}`)).body.items[0].id;
   let d = await resDetail(id);
   const t1 = await bodyText(page);
-  check("detail shows the snapshot lines, the order's one-currency total and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 1 && d.balances[0].currency === "HTG" && t1.includes(env.TERMS) && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
+  // Harness fix: env.TERMS was removed from lib.mjs in 2ca5054 (2026-12-01), so this compared against "undefined". The version is the one the API publishes.
+  check("detail shows the snapshot lines, the order's one-currency total and the terms version", t1.includes(E2E.prodFr) && d.balances.length === 1 && d.balances[0].currency === "HTG" && t1.includes((await publicApi("/store/policies")).termsVersion ?? "(no terms version published)") && /Prix normal|Prix promotionnel|Prix de gros/.test(t1));
   check("the price the server applied to each line is shown (not recomputed in the browser)", d.lines.length === 2 && d.lines.every((l) => l.currency === "HTG" && t1.includes(money(Number(l.unitPrice), "HTG"))));
   await shot(page, "admin-08-reservation-detail-1280");
 
   // 3. notes: internal vs customer-visible
   await page.getByRole("button", { name: "Note interne" }).click();
   await dialog(page).getByLabel("Note interne (jamais visible par le client)").fill("NOTE-INTERNE-SECRETE");
-  await dialog(page).getByRole("button", { name: "Ajouter" }).click(); await sleep(1200);
+  await dialog(page).getByRole("button", { name: "Ajouter" }).click(); await settleAll();
   await page.getByRole("button", { name: "Message pour le client" }).click();
   await dialog(page).getByLabel("Message pour le client (visible)").fill("Passez demain à 10 h");
-  await dialog(page).getByRole("button", { name: "Ajouter" }).click(); await sleep(1200);
+  await dialog(page).getByRole("button", { name: "Ajouter" }).click(); await settleAll();
   d = await resDetail(id);
   check("the two notes are stored with the right visibility", d.notes.some((n) => n.visibility === "INTERNAL" && /SECRETE/.test(n.body)) && d.notes.some((n) => n.visibility === "CUSTOMER_VISIBLE" && /10 h/.test(n.body)));
   check("the screen separates them (internal marked staff-only)", /Personnel uniquement/.test(await bodyText(page)));
 
   // 4-5. accept (does not mean paid or ready), ready
-  await page.getByRole("button", { name: "Accepter", exact: true }).click();
-  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
+  // F4 (3375fa0, 2026-11-29): the order lifecycle button says "Confirmer" (was "Accepter"); that commit updated the dialog matcher but not this one.
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await settleAll();
   d = await resDetail(id);
   check("accepting sets CONFIRMED only: still UNPAID and not ready", d.status === "CONFIRMED" && d.paymentStatus === "UNPAID" && d.readyAt === null);
   await page.getByRole("button", { name: "Marquer prête à retirer" }).click();
-  await dialog(page).getByRole("button", { name: "Marquer prête" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Marquer prête" }).click(); await settleAll();
   d = await resDetail(id);
   // D6 (approved): the pickup deadline is the ready time plus the store's hold days (3 when the store set none), fixed at that moment
   const heldDays = (new Date(d.expiresAt) - new Date(d.readyAt)) / 86400000;
@@ -542,7 +570,7 @@ await run("reservations", async () => {
   await page.reload(); await settle(page, 1200);
   await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
   await dialog(page).getByLabel("Montant reçu (HTG)").fill("1000.00");
-  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await settleAll();
   d = await resDetail(id);
   check("a partial HTG payment makes the reservation PARTIAL with the rest still due", d.paymentStatus === "PARTIAL" && d.balances[0].paid === "1000.00" && Number(d.balances[0].due) === Number(htg.total) - 1000);
   check("collection is not offered, and the API refuses it (409 payment_required)", (await page.getByRole("button", { name: "Terminer le retrait" }).count()) === 0 && (await admin("POST", `/admin/reservations/${id}/collect`, undefined, key())).status === 409);
@@ -558,9 +586,9 @@ await run("reservations", async () => {
   });
   await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
   await dialog(page).getByLabel("Montant reçu (HTG)").fill(dueHtg);
-  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await settleAll();
   check("a lost answer is shown as an error, not as a recorded payment", /connexion|Connexion/.test(await bodyText(page)));
-  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await settleAll();
   await page.unroute("**/api/v1/admin/reservations/*/payments");
   d = await resDetail(id);
   const htgPays = (await admin("GET", `/admin/reservations/${id}/payments`)).body.payments.filter((p) => p.currency === "HTG" && !p.reversed);
@@ -572,7 +600,7 @@ await run("reservations", async () => {
   await page.getByRole("button", { name: "Terminer le retrait" }).first().click();
   check("collect needs an explicit handover confirmation (button disabled until ticked)", await dialog(page).getByRole("button", { name: "Terminer le retrait" }).isDisabled());
   await dialog(page).getByLabel(/Je confirme que les produits ont été remis/).check();
-  await dialog(page).getByRole("button", { name: "Terminer le retrait" }).click(); await sleep(1800);
+  await dialog(page).getByRole("button", { name: "Terminer le retrait" }).click(); await settleAll();
   d = await resDetail(id);
   check("collected", d.status === "COLLECTED");
 
@@ -604,7 +632,7 @@ await run("reservations", async () => {
   await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
   check("the payment dialog states the maximum (the amount due) and pre-fills it", /ne peut pas dépasser le solde dû/.test(await dialog(page).innerText()) && (await dialog(page).getByLabel("Montant reçu (HTG)").inputValue()) === total);
   await dialog(page).getByLabel("Montant reçu (HTG)").fill((Number(total) + 100).toFixed(2));
-  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Enregistrer le paiement" }).click(); await settleAll();
   const ot = await bodyText(page);
   check("an over-payment is REFUSED by the server with a translated message; nothing was recorded", /dépasse le solde restant/.test(ot) && (await resDetail(over.id)).balances[0].due === total && (await resDetail(over.id)).balances[0].paid === "0.00");
   await shot(page, "admin-10-overpayment-1280");
@@ -617,7 +645,7 @@ await run("reservations", async () => {
   await dialog(page).getByLabel("Motif du refus").selectOption("OTHER");
   check("rejecting for 'Autre' is blocked until an explanation is given", await dialog(page).getByRole("button", { name: "Refuser la commande" }).isDisabled());
   await dialog(page).getByLabel(/Explication pour le client/).fill("Produit retiré de la vente");
-  await dialog(page).getByRole("button", { name: "Refuser la commande" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Refuser la commande" }).click(); await settleAll();
   const rd = await resDetail(rej.id);
   check("rejected with its reason; reserved stock released", rd.status === "REJECTED" && rd.history.at(-1).reasonCode === "OTHER" && (await positionOf(skuS)).reserved === reservedBefore - 1);
 
@@ -631,7 +659,7 @@ await run("reservations", async () => {
   check("cancelling a paid reservation states the financial consequence (no refund, payment stays on the ledger)", /Des paiements sont enregistrés/.test(dt) && /ne rembourse rien/.test(dt) && /ne gère aucun remboursement/.test(dt));
   await dialog(page).getByLabel("Motif d'annulation").fill("Client injoignable");
   await dialog(page).getByLabel(/J'ai vérifié les conséquences/).check();
-  await dialog(page).getByRole("button", { name: "Annuler la commande" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Annuler la commande" }).click(); await settleAll();
   const cd = await resDetail(can.id);
   const cpay = (await admin("GET", `/admin/reservations/${can.id}/payments`)).body;
   check("cancelled; the payment remains recorded (no refund created)", cd.status === "CANCELLED" && cpay.payments.length === 1 && !cpay.payments[0].reversed && cpay.balances[0].paid === "100.00");
@@ -643,14 +671,14 @@ await run("reservations", async () => {
   await page.goto(`${env.WEB}/fr/admin/reservations/${rev.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Annuler le paiement" }).first().click();
   await dialog(page).getByLabel("Motif").fill("Erreur de saisie");
-  await dialog(page).getByRole("button", { name: "Annuler le paiement" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Annuler le paiement" }).click(); await settleAll();
   const rp = (await admin("GET", `/admin/reservations/${rev.id}/payments`)).body;
   check("a payment reversal is a NEW ledger entry; the original stays visible (struck) and the balance is restored", rp.payments[0].reversed === true && rp.balances[0].paid === "0.00" && /Annulé le/.test(await bodyText(page)));
   await page.getByRole("button", { name: "Ajuster le journal" }).click();
   await dialog(page).getByLabel(/Montant signé/).fill("1.00");
   await dialog(page).getByLabel("Motif").fill("Correction");
-  await dialog(page).getByRole("button", { name: "Ajuster le journal" }).click(); await sleep(1500);
-  await page.getByRole("button", { name: "Afficher le journal" }).click(); await sleep(900);
+  await dialog(page).getByRole("button", { name: "Ajuster le journal" }).click(); await settleAll();
+  await page.getByRole("button", { name: "Afficher le journal" }).click(); await settleAll();
   const lt = await bodyText(page);
   check("the ledger lists received, reversal and adjustment entries (append-only)", /Paiement reçu/.test(lt) && /Annulation/.test(lt) && /Ajustement/.test(lt));
   await shot(page, "admin-11-ledger-1280");
@@ -658,9 +686,9 @@ await run("reservations", async () => {
   // 15. two staff members: the second accept is refused and the screen refreshes
   const race = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
   await page.goto(`${env.WEB}/fr/admin/reservations/${race.reference}`); await settle(page, 1200);
-  await page.getByRole("button", { name: "Accepter", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await admin("POST", `/admin/reservations/${race.id}/reject`, { reason: "CANNOT_FULFILL" }, key()); // someone else decided first
-  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await sleep(1500);
+  await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await settleAll();
   check("a concurrent decision is refused (409 invalid_status), nothing is overwritten, the screen shows the real state", (await resDetail(race.id)).status === "REJECTED" && /n'est pas possible dans l'état actuel/.test(await bodyText(page)));
   await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click().catch(() => {});
 
@@ -682,7 +710,13 @@ await run("customers", async () => {
   const cid = page.url().match(/customers\/([0-9a-f-]{36})/)[1];
   const c = (await admin("GET", `/admin/customers/${cid}`)).body;
   const dt = await bodyText(page);
-  check("the per-currency summary shows collected HTG and USD separately (never one total)", /Valeur des commandes retirées/.test(dt) && dt.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG")) && dt.includes(money(Number(c.summary.collectedByCurrency.USD), "USD")), JSON.stringify(c.summary.collectedByCurrency));
+  // Changed expectation (F4): this guest had HTG and USD in one order. Since be01961/327b2d5 (2026-11-29) an order has ONE currency, and every guest order is its own
+  // customer record (ReservationServiceImpl.customerOf: a phone number is not proof of identity), so a guest can no longer hold two currencies. The page must
+  // show the collected HTG under HTG and NO USD amount (a dash), never one total. The two-currency rendering is covered by src/features/admin/common.test.tsx.
+  const sumBox = page.locator("dl").filter({ hasText: "HTG" }).filter({ hasText: "USD" }).first();
+  const sumText = (await sumBox.innerText()).replace(/\s+/g, " ");
+  check("the per-currency summary shows collected HTG under HTG and nothing invented for USD (never one total)", /Valeur des commandes retirées/.test(dt) && Object.keys(c.summary.collectedByCurrency).join() === "HTG"
+    && sumText.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG").replace(/\s+/g, " ")) && /USD —/.test(sumText) && !/\d\s*USD/.test(sumText), `${JSON.stringify(c.summary.collectedByCurrency)} | ${sumText}`);
   check("the reservation history lists the reservation with its status", dt.includes(state.mainRef) && /Retirée/.test(dt));
   await shot(page, "admin-12-customer-1280");
 
@@ -690,7 +724,7 @@ await run("customers", async () => {
   await page.getByLabel("Prénom").fill("Gaëlle-Marie");
   await page.locator("input[type=email]").fill("gaelle.corrigee@example.test");
   await page.getByRole("button", { name: "Enregistrer" }).click();
-  await sleep(1500);
+  await settleAll();
   const c2 = (await admin("GET", `/admin/customers/${cid}`)).body;
   check("a guest's name and e-mail were corrected in the backend; the phone (identity) is unchanged", c2.firstName === "Gaëlle-Marie" && c2.email === "gaelle.corrigee@example.test" && c2.phone === c.phone && c2.version === c.version + 1);
   const rd = (await admin("GET", `/admin/reservations?q=${state.mainRef}`)).body.items[0];
@@ -702,7 +736,7 @@ await run("customers", async () => {
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await page.getByText(/modifiées par quelqu'un d'autre/).waitFor({ timeout: 8000 });
   check("a stale correction is refused with a conflict message; the other change is kept", (await admin("GET", `/admin/customers/${cid}`)).body.firstName === "Autre");
-  await page.getByRole("button", { name: "Recharger" }).click(); await sleep(900);
+  await page.getByRole("button", { name: "Recharger" }).click(); await settleAll();
 
   // registered customer with the SAME phone: a separate record, read-only
   const SK = process.env.E2E_SUPABASE_SECRET_KEY;
@@ -740,7 +774,7 @@ await run("settings", async () => {
   await page.getByLabel("Adresse", { exact: true }).fill("99, avenue du Test");
   await page.getByRole("button", { name: "Enregistrer" }).last().click();
   await page.getByRole("dialog").getByRole("button", { name: /Enregistrer|Confirmer/ }).last().click();
-  await sleep(1800);
+  await settleAll();
   const pub = await publicApi("/store/pickup");
   check("the public pickup endpoint now serves the new address", pub.location.addressLine === "99, avenue du Test");
   check("an EXISTING reservation keeps the address it was promised", (await admin("GET", `/admin/reservations/${oldRes.id}`)).body.pickup.location.addressLine === oldPickup && oldPickup !== "99, avenue du Test");
@@ -752,8 +786,8 @@ await run("settings", async () => {
   await page.reload(); await settle(page, 1200);
   await page.getByLabel("Téléphone", { exact: true }).fill("abc");
   await page.getByRole("button", { name: "Enregistrer" }).last().click();
-  await sleep(800);
-  if ((await page.getByRole("dialog").count()) > 0) { await page.getByRole("dialog").getByRole("button", { name: /Enregistrer|Confirmer/ }).last().click(); await sleep(1500); }
+  await settleAll();
+  if ((await page.getByRole("dialog").count()) > 0) { await page.getByRole("dialog").getByRole("button", { name: /Enregistrer|Confirmer/ }).last().click(); await settleAll(); }
   const vt = await bodyText(page);
   check("an invalid phone is explained in French (client or server rule) and the typed value stays", /téléphone/i.test(vt) && (await page.getByLabel("Téléphone", { exact: true }).inputValue()) === "abc");
   await page.reload(); await settle(page, 1200);
@@ -790,7 +824,7 @@ await run("responsive-i18n", async () => {
   check("no administration page mentions demo/simulated data", demo.length === 0, demo.join(","));
   await mp.goto(`${env.WEB}/fr/admin`); await settle(mp, 1000);
   await mp.getByRole("button", { name: /Ouvrir le menu|menu/i }).first().click();
-  await sleep(400);
+  await settleAll();
   check("390px: the navigation drawer opens and lists every module", (await mp.getByRole("dialog").getByRole("link").count()) >= 9);
   await m.ctx.close();
 
@@ -814,3 +848,4 @@ await run("responsive-i18n", async () => {
 console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed`);
 console.log(pageErrors.length ? `page errors:\n${pageErrors.join("\n")}` : "no unexpected page errors");
 await browser.close();
+process.exit(results.some((r) => !r.ok) ? 1 : 0);   // a failing check must fail the run, and lib.mjs records results/<suite>.json on exit (it never did after a clean finish)

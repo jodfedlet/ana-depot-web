@@ -22,6 +22,14 @@ describe("pickup settings mapping (MOCKED shapes)", () => {
     expect(req.location?.schedule?.[1]).toEqual({ day: 2, open: false, from: "", to: "" });
     expect(toRequest(s, 4).version).toBe(4);
   });
+  it("no store hold period stays null through the form and the save (the API applies the approved default, 3 days; nothing is invented here)", () => {
+    const dto: PickupSettingsDto = { ...never, enabled: true, holdPeriodDays: null, effectiveHoldPeriodDays: 3, version: 2 };
+    const s = toSettings(dto);
+    expect(s.holdPeriodDays).toBeNull();
+    const req = toRequest(s, 2);
+    expect(req.holdPeriodDays).toBeNull();
+    expect("effectiveHoldPeriodDays" in req ? req.effectiveHoldPeriodDays : undefined).toBeUndefined();   // read-only: never sent back
+  });
   it("a saved configuration round-trips, keeping the hold period the owner set", () => {
     const dto: PickupSettingsDto = { ...never, enabled: true, holdPeriodDays: 3, version: 2, location: { storeName: "S", addressLine: "A", city: "C", region: "R", country: "HT", phone: "+509 1", schedule: [{ day: 3, open: true, from: "08:00", to: "12:00" }] }, instructions: { ready: { fr: "Prêt", ht: "" } } };
     const s = toSettings(dto);

@@ -86,6 +86,8 @@ Single suites: `npm run e2e:public` (no identity needed), `e2e:storefront`, `e2e
 * The API and web URLs must be loopback and named explicitly; `E2E_TARGET_CONFIRM` must equal `API_URL`; the API must identify itself as a never-configured or seeded test store (`scripts/e2e-target-guard.mjs`).
 * The hosted project is used only when named and declared a dedicated test project. A secret key in `SUPABASE_PUBLIC_KEY` or in any `VITE_*` variable is refused. The privileged key stays in the runner process.
 ### Fully local variant (no hosted project): Supabase CLI + Mailpit
+**One command (developer machine and CI):** `npm run test:full-regression` (`e2e/stack/full-regression.sh`) does steps 1–6 below: local Supabase and a throwaway staff identity (`e2e/stack/local-supabase.sh`), the stack, the acceptance run, the auth suites, the full-stack spec, then teardown. CI: `.github/workflows/full-regression.yml`.
+
 Used for the Vite migration acceptance (`docs/migration/report.md`) when no hosted test project was available. Everything is on loopback and holds only test data.
 
 1. **Supabase CLI stack** (needs Docker; ≥ 6 CPU / 8 GB for Supabase + Postgres + MinIO + API + Chromium):
@@ -118,6 +120,8 @@ presigned-URL protocol), Cloudflare's edge (wrangler dev runs the same static-as
 * The older `e2e:real`, `e2e:auth-flows`, `e2e:oauth`, `e2e:app-context` suites target a *local* Supabase stack with Mailpit on purpose (they test auth wiring in isolation); they are not part of the acceptance run. `e2e:stub*` suites use a stub for unauthenticated UI states only.
 
 ## Scenario coverage: what has a Chromium test, and what does not yet
+
+> **Superseded (2026-12-08):** the current journey inventory, coverage matrix and gaps are in [testing/strategy.md](testing/strategy.md). The table below is kept as the record of the hosted-project period; several rows are out of date (the suites now run on the fully local stack: 816/816; the hold period is 3 days).
 
 Status as of the last change to this file. "Runs" means it executed and passed in the acceptance run on the final code; the rows below are **not** that for anything that needs the hosted identities.
 

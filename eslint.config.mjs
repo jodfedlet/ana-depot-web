@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: [".next/**", ".open-next/**", "e2e/.state/**", "dist/**", ".wrangler/**", "coverage/**", "playwright-report/**", "test-results/**", "node_modules/**"] },
+  { ignores: [".next/**", ".open-next/**", "e2e/.state/**", "dist/**", ".wrangler/**", "coverage/**", "playwright-report/**", "test-results/**", "node_modules/**", "artifacts/**", ".e2e-state/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -43,7 +43,7 @@ export default tseslint.config(
   // Classic scripts: the service worker (policy.js is also evaluated by its unit test) and the static offline page.
   { files: ["src/pwa/**/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.serviceworker, module: "readonly" } }, rules: { "no-redeclare": "off" } },
   { files: ["public/**/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.browser } } },
-  { files: ["scripts/**/*.{js,mjs}", "vite/**/*.ts", "*.config.{ts,mjs}", "vitest.setup.ts"], languageOptions: { globals: { ...globals.node } } },
+  { files: ["scripts/**/*.{js,mjs}", "testing/**/*.mjs", "vite/**/*.ts", "*.config.{ts,mjs}", "vitest.setup.ts"], languageOptions: { globals: { ...globals.node } } },
   // Browser suites: Node scripts whose page.evaluate() callbacks run in the page (document, window, caches, axe).
   { files: ["e2e/**/*.{js,mjs,ts}", "scripts/generate-pwa-icons.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser, caches: "readonly", axe: "readonly" } } },
 );

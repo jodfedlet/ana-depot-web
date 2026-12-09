@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import pathMod from "node:path";
 import { chromium } from "playwright-core";
+import { settle as settleOne, settleAll as settleEvery, until as untilCondition } from "../support/wait.mjs";
 
 import { TargetRefused, assertDedicatedTestTarget, assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
 
@@ -67,19 +68,8 @@ export const section = (title) => console.log(`\n== ${title}`);
 /** A journey that CANNOT run because configuration is missing. It is reported as BLOCKED and fails the acceptance run: it is never counted as a pass and never silently dropped. */
 export const blocked = [];
 export const blockedJourney = (name, needs) => { blocked.push({ name, needs }); console.log(`BLOCKED  ${name}  [needs: ${needs}]`); };
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Polls until `fn` returns something truthy (returned) or the timeout passes (null). The replacement for fixed sleeps: it waits for a CONDITION, and stops as soon as it holds. */
-export async function until(fn, { timeout = 10000, interval = 120 } = {}) {
-  const end = Date.now() + timeout;
-  for (;;) {
-    let v = null;
-    try { v = await fn(); } catch { v = null; }
-    if (v) return v;
-    if (Date.now() > end) return null;
-    await sleep(interval);
-  }
-}
-
+/** Condition-based waits only (e2e/support/wait.mjs): there is no fixed-delay helper. `until` polls a condition with a bound. */
+export const until = untilCondition;
 function chromiumPath() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
@@ -125,11 +115,10 @@ export async function newPage(browser, { width = 1280, height = 900, serviceWork
 export const bodyText = (page) => page.locator("body").innerText().then((t) => t.replace(/[  ]/g, " "));
 export const shot = (page, name) => { const file = `${env.SHOTS}/${name}.png`; fs.mkdirSync(pathMod.dirname(file), { recursive: true }); return page.screenshot({ path: file, fullPage: true }); };
 export const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-/** Waits for the app to settle after client-side API calls. */
-export async function settle(page, ms = 700) {
-  await page.waitForLoadState("networkidle").catch(() => {});
-  await sleep(ms);
-}
+/** Waits until the page finished what the last action started (load, network idle, no loading placeholder, DOM quiet). No fixed delay. */
+export const settle = (page) => settleOne(page);
+/** The same for every open page of the suite: after an action whose effect shows up elsewhere (another window, the API). */
+export const settleAll = () => settleEvery([...livePages]);
 
 // ------------- staff API (real, with a real Supabase staff token) -------------
 let staffToken = null;
@@ -180,17 +169,14 @@ async function linkFromCommand(to, subjectPart, after) {
 
 export async function mailFor(to, subjectPart, after = 0, tries = 40) {
   if (process.env.E2E_INBOX_COMMAND) {
-    for (let i = 0; i < tries; i++) { const m = await linkFromCommand(to, subjectPart, after); if (m) return m; await sleep(1000); }
-    return null;
+    return until(() => linkFromCommand(to, subjectPart, after), { timeout: tries * 1000, interval: 500 });
   }
   if (!env.MAIL) return null;   // no inbox configured: callers report the journey as BLOCKED
-  for (let i = 0; i < tries; i++) {
+  return until(async () => {
     const list = await (await fetch(`${env.MAIL}/api/v1/messages`)).json();
     const m = list.messages.find((x) => x.To.some((a) => a.Address === to) && x.Subject.includes(subjectPart) && new Date(x.Created).getTime() >= after);
-    if (m) return (await fetch(`${env.MAIL}/api/v1/message/${m.ID}`)).json();
-    await sleep(500);
-  }
-  return null;
+    return m ? (await fetch(`${env.MAIL}/api/v1/message/${m.ID}`)).json() : null;
+  }, { timeout: tries * 500, interval: 300 });
 }
 export const linkOf = (mail) => mail.link ?? mail.HTML.match(/href="([^"]*)"/)[1].replace(/&amp;/g, "&");
 

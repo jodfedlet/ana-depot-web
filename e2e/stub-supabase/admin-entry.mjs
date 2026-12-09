@@ -10,6 +10,7 @@ import os from "node:os";
 import { chromium } from "playwright-core";
 
 import { assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { settle } from "../support/wait.mjs";
 assertLocalWeb();
 const WEB = process.env.WEB_URL;
 const STUB = (process.env.STUB_URL ?? "http://127.0.0.1:54399").replace(/\/$/, "");
@@ -153,7 +154,7 @@ for (const loc of ["fr", "ht"]) {
   await signIn(page, "alex.sample@example.com", "correct horse");
   await page.waitForURL(new RegExp(`/${loc}/account`), { timeout: 15000 });
   await page.waitForFunction(() => document.querySelector("nav[aria-label] a[href$='/account/profile']"), null, { timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(800);
+  await settle(page); // the menu is drawn from the /me answer: wait until that request finished and the menu rendered
   check(`[${loc}] customer: the account menu has no Administration entry`, (await page.locator(`nav a[href="/${loc}/admin"]`).count()) === 0);
   await page.getByRole("button", { name: /menu|meni/i }).first().click(); await page.locator("dialog[open]").waitFor({ timeout: 8000 });
   check(`[${loc}] customer: the mobile menu has no Administration entry`, (await page.locator(`dialog a[href="/${loc}/admin"]`).count()) === 0);

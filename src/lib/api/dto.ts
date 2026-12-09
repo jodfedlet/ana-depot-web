@@ -50,7 +50,6 @@ export interface VariantDto {
   axisValues: Record<string, string>;
   retailPrices: { currency: string; retailPrice: string }[];
   availability: AvailabilityDto;
-  availableQuantity: number | null;
 }
 export interface ProductImageDto { id: string; url: string; alt: LTextDto; position: number }
 export interface ProductAttributeValueDto { attributeId: string; optionId: string | null; text: string | null; number: number | string | null }
@@ -70,7 +69,6 @@ export interface ProductDto {
   images: ProductImageDto[];
   attributes: ProductAttributeValueDto[];
   availability: AvailabilityDto;
-  availableQuantity: number | null;
   createdAt: string;
 }
 

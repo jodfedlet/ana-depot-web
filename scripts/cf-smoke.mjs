@@ -105,6 +105,15 @@ for (let round = 1; round <= ROUNDS; round++) {
     const r = await get(path);
     record(r.res?.status === 404 && !SHELL.test(r.body), `GET ${path} is a real 404`, r.res?.status ?? 0, r.ms, r.error ?? "");
   }
+
+  // The root cause behind most failures above when the site is on the wrong host: `_redirects` (SPA routes) and `_headers` (CSP, no-store) are
+  // Cloudflare static-assets configuration. A host that does not read them serves them as ordinary files and applies neither (seen on dev.anadepot.com,
+  // 2026-12-08: a Render static site, every app route and the OAuth callback a 404). Cloudflare consumes them, so they are never public.
+  console.log("\n--- the host applies the generated routing and header rules ---");
+  for (const path of ["/_redirects", "/_headers"]) {
+    const r = await get(path);
+    record(r.res?.status === 404, `GET ${path} is not served (the host consumed it as configuration)`, r.res?.status ?? 0, r.ms, r.error ?? (r.res?.status === 200 ? `served as a file: this host ignores it${header(r, "rndr-id") ? " (Render: rndr-id header)" : ""}` : ""));
+  }
 }
 const failed = rows.filter((r) => !r.ok);
 const slow = rows.filter((r) => r.ms > 3000 && r.ok);

@@ -5,7 +5,7 @@
  *   - E2E_SUPABASE_SECRET_KEY = the dedicated test project's secret key, server-side only (creates throw-away users, removes their factors; never used in a browser)
  */
 import crypto from "node:crypto";
-import { bodyText, check, env, launch, newPage, overflow, pageErrors, section, settle, shot, sleep } from "../storefront/lib.mjs";
+import { bodyText, check, env, launch, newPage, overflow, pageErrors, section, settle, shot, settleAll } from "../storefront/lib.mjs";
 
 const SK = process.env.E2E_SUPABASE_SECRET_KEY;
 if (!SK) { console.error("Set E2E_SUPABASE_SECRET_KEY (a SERVER-SIDE secret of the dedicated hosted test project; never used in a browser)."); process.exit(2); }
@@ -284,7 +284,7 @@ await run("layout", async () => {
   await m.page.goto(`${env.WEB}/ht/admin/team`); await settle(m.page, 1200);
   const t = await bodyText(m.page);
   check("the Team page is available in Haitian Creole", /Ekip la/.test(t) && /Envite/.test(t) && /Manm yo/.test(t));
-  await sleep(100);
+  await settleAll();
   await m.ctx.close();
   check("no browser errors during the run", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
 });

@@ -8,7 +8,7 @@
  * Needs: web build with VITE_CHECKOUT_TEST_ORIGIN=<fake stripe origin> (WEB_URL), the API (API_URL) with Stripe enabled against the fake, the fake (FAKE_STRIPE_URL),
  * a seeded catalog (product TAP-001 priced in HTG and USD) and the staff env of the other suites. Run on a SCRATCH database only.
  */
-import { admin, bodyText, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, sleep, uniqPhone } from "./lib.mjs";
+import { admin, bodyText, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, uniqPhone, settleAll } from "./lib.mjs";
 
 const FAKE = process.env.FAKE_STRIPE_URL ?? "http://127.0.0.1:9199";
 const check = (name, ok, extra = "") => { results.push({ ok: !!ok, name }); console.log(`${ok ? "PASS" : "FAIL"}  [REAL-LOCAL-FAKE-STRIPE] ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 180)}]` : ""}`); };
@@ -66,7 +66,7 @@ try {
     for (const cur of ["USD", "HTG"]) {
       await page.goto(`${env.WEB}/fr/products/${slug}`); await settle(page);
       await page.getByRole("button", { name: new RegExp(cur) }).click();
-      await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
+      await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
     }
     await page.goto(`${env.WEB}/fr/reserve`); await settle(page);
     check("reserve page: no card fields", await noCard(page));
@@ -136,7 +136,7 @@ try {
     check("ledger: exactly one STRIPE_CHECKOUT payment of 28.00 USD with the PaymentIntent reference", stripePays.length === 1 && stripePays[0].amount === "28.00" && stripePays[0].currency === "USD" && /^pi_/.test(stripePays[0].reference ?? ""), JSON.stringify(stripePays.map((x) => [x.amount, x.currency, x.reference])));
     check("reservation is PARTIAL (USD settled, HTG still due): never marked fully paid", p.paymentStatus === "PARTIAL" && p.balances.find((b) => b.currency === "HTG").due === "3500.00" && p.balances.find((b) => b.currency === "USD").due === "0.00");
     await fakeJson(`/control/replay/${successSession}`, "POST");
-    await sleep(1500);
+    await settleAll();
     const again = await paymentsOf(mixed.id);
     check("duplicate webhook delivery (replay): still exactly one payment", again.payments.filter((x) => x.method === "STRIPE_CHECKOUT").length === 1 && (await admin("GET", `/admin/reservations/${mixed.id}/ledger`)).body.filter((e) => e.type === "PAYMENT_RECEIVED").length === 1);
     check("reconciliation is consistent", (await reconcile(mixed.id)).consistent === true);
@@ -168,7 +168,7 @@ try {
     // the customer lets the session expire
     await page.getByRole("button", { name: /Let the session expire/ }).click();
     await page.waitForURL(/\/fr\/payment\/cancelled/, { timeout: 15000 });
-    await sleep(500);
+    await settleAll();
     const status = await (await fetch(`${env.API}/api/v1/reservations/${v.reference}/payments/status`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: w.phone }) })).json();
     check("expired session: attempt EXPIRED in the backend, reservation intact and unpaid", status.attempts.some((a) => a.status === "EXPIRED") && status.reservation.paymentStatus === "UNPAID" && status.reservation.status === "READY_FOR_PICKUP", JSON.stringify(status.attempts.map((a) => a.status)));
     await page.goto(`${env.WEB}/fr/reservations/${v.reference}`);

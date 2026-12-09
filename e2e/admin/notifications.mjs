@@ -8,7 +8,7 @@
  */
 import { execSync } from "node:child_process";
 import { assertLocalUrls } from "../../scripts/e2e-target-guard.mjs";
-import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, sleep, uniqPhone } from "../storefront/lib.mjs";
+import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, publicApi, results, section, settle, shot, uniqPhone, settleAll, until } from "../storefront/lib.mjs";
 
 assertLocalUrls(process.env, ["NOTIF_MAIL_API_URL"]);
 const MAIL = process.env.NOTIF_MAIL_API_URL;
@@ -23,7 +23,7 @@ async function waitForMail(address, subjectPart, ms = 40000) {
   while (Date.now() < until) {
     const hit = (await mailsTo(address)).find((m) => (m.Subject ?? "").includes(subjectPart));
     if (hit) return mailJson(`/api/v1/message/${hit.ID}`);
-    await sleep(1000);
+    await settleAll();
   }
   return null;
 }
@@ -41,7 +41,7 @@ if (!plain) { console.error("seed the catalog first (e2e/storefront/seed.py)"); 
 async function reserveThroughTheUi(email, _lang = "fr") {
   const { ctx, page } = await newPage(browser, { serviceWorkers: "block" });
   await page.goto(`${env.WEB}/fr/products/${plain.slug}`); await settle(page, 800);
-  await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await sleep(300);
+  await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
   await page.goto(`${env.WEB}/fr/reserve`); await settle(page, 800);
   await page.getByLabel("Prénom").fill("Évelyne"); await page.getByLabel("Nom", { exact: true }).fill("Test");
   await page.getByLabel("Téléphone").fill(uniqPhone()); await page.getByLabel("E-mail").fill(email);
@@ -144,11 +144,11 @@ await run("outage", async () => {
     check("the reservation itself succeeds while the mail server is down (email never blocks the business operation)", res.status === 201, String(res.status));
     reference = (await res.json()).reference;
     // wait until the three attempts are used up (3 s backoff, doubling, jittered, polled every 2 s)
-    let n = null;
-    for (let i = 0; i < 60 && !(n?.status === "DEAD"); i++) { await sleep(1500); n = ((await admin("GET", `/admin/notifications?reservationId=${(await detailOf(reference)).id}`)).body?.items ?? [])[0]; }
+    const latest = async () => ((await admin("GET", `/admin/notifications?reservationId=${(await detailOf(reference)).id}`)).body?.items ?? [])[0];
+    const n = (await until(async () => { const x = await latest(); return x?.status === "DEAD" ? x : null; }, { timeout: 90000, interval: 1500 })) ?? await latest();
     check("after bounded retries the message is DEAD with a short code (visible, not lost)", n?.status === "DEAD" && n.attempts === 3 && /smtp_(unavailable|timeout)/.test(n.lastError ?? ""), JSON.stringify(n ?? {}).slice(0, 140));
     check("the API never exposes the address or any server detail", !JSON.stringify(n).includes(email) && !/127\.0\.0\.1|54325/.test(JSON.stringify(n)));
-  } finally { docker("start"); await sleep(4000); }
+  } finally { docker("start"); await until(async () => (await fetch(`${process.env.MAIL_URL ?? "http://127.0.0.1:54324"}/api/v1/messages?limit=1`)).ok, { timeout: 30000, interval: 300 }); }
 
   const { ctx, page } = await newPage(browser);
   await page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin`); await settle(page);
@@ -179,7 +179,8 @@ await run("auth-emails", async () => {
   if (SK) {
     const email = `auth-${stamp}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
-    await sleep(6000);
+    // absence check, bounded: watch the catcher for 6 s and stop at the first new message (which would be a failure)
+    await until(async () => ((await mailJson("/api/v1/messages?limit=200")).messages?.length ?? 0) > before, { timeout: 6000, interval: 250 });
   }
   const after = (await mailJson("/api/v1/messages?limit=200")).messages ?? [];
   check("creating an account through Supabase produces no message from the application's SMTP sender", after.length === before && !after.some((m) => /vérif|verif|mot de passe|password|bienvenue|welcome/i.test(m.Subject ?? "")), `${before} -> ${after.length}`);

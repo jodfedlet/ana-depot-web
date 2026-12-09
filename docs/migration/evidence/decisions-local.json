@@ -1,0 +1,103 @@
+{
+ "at": "2026-12-08T20:45:29.379Z",
+ "web": "http://127.0.0.1:3100",
+ "passed": 19,
+ "failed": 0,
+ "results": [
+  {
+   "name": "API: the store has no number of its own (holdPeriodDays null) and the effective hold period is 3 days",
+   "ok": true,
+   "detail": "{\"holdPeriodDays\":null,\"effective\":3}"
+  },
+  {
+   "name": "PostgreSQL: the stored pickup settings hold no number (after the whole acceptance run, which saves these settings several times)",
+   "ok": true,
+   "detail": "<null>"
+  },
+  {
+   "name": "public pickup: the default policy text names 3 days (fr and ht)",
+   "ok": true,
+   "detail": "Une réservation prête est conservée 3 jours. Passé ce délai, elle peut expirer et les produits revenir en vente."
+  },
+  {
+   "name": "admin UI: the settings overview says the default of 3 days applies",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "admin UI: the hold-period field is empty (nothing invented)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "admin UI save with the hold-period field left as read: still unset, still 3 days, nothing persisted",
+   "ok": true,
+   "detail": "null / 3 / stored <null>"
+  },
+  {
+   "name": "API: a newly ready reservation is held exactly 3 days (expiresAt - readyAt)",
+   "ok": true,
+   "detail": "3 days"
+  },
+  {
+   "name": "admin UI: an explicit store number (6) is saved and applied",
+   "ok": true,
+   "detail": "6/6/stored 6"
+  },
+  {
+   "name": "admin UI: the overview shows the store's own 6 days",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "admin UI: clearing the field goes back to the default (unset, 3 days)",
+   "ok": true,
+   "detail": "null/3/stored <null>"
+  },
+  {
+   "name": "API: creating a product ACTIVE without a SKU is refused (422 sku_required)",
+   "ok": true,
+   "detail": "422 sku_required"
+  },
+  {
+   "name": "API: a DRAFT without a SKU can be saved",
+   "ok": true,
+   "detail": "201"
+  },
+  {
+   "name": "API: publishing that draft is refused (422 sku_required) and it stays DRAFT",
+   "ok": true,
+   "detail": "422 sku_required"
+  },
+  {
+   "name": "admin UI (editing): publishing the draft without a SKU is blocked and names the reference",
+   "ok": true,
+   "detail": "Il manque ceci pour publier Référence (SKU)"
+  },
+  {
+   "name": "admin UI: the SKU field is no longer labelled optional",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PostgreSQL: clearing the SKU of an ACTIVE product violates products_sku_required_unless_draft",
+   "ok": true,
+   "detail": "ERROR:  new row for relation \"products\" violates check constraint \"products_sku_required_unless_draft\""
+  },
+  {
+   "name": "PostgreSQL: a blank SKU on an ACTIVE product is refused too",
+   "ok": true,
+   "detail": "ERROR:  new row for relation \"products\" violates check constraint \"products_sku_required_unless_draft\""
+  },
+  {
+   "name": "PostgreSQL: the constraint exists exactly as migrated (V29)",
+   "ok": true,
+   "detail": "CHECK ((((status)::text = 'DRAFT'::text) OR ((sku IS NOT NULL) AND (btrim((sku)::text) <> ''::text))))"
+  },
+  {
+   "name": "PostgreSQL: Flyway applied V29 successfully",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

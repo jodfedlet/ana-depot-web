@@ -49,7 +49,11 @@ test("the service worker installs, and its caches never hold an API answer or a 
   await page.reload();
   await page.goto("/fr/info/terms");
   await page.goto("/fr/cart");
-  await page.waitForTimeout(1500);
+  // the worker stores a page after answering it: wait until the last public page visited is in its caches, then read them
+  await expect.poll(() => page.evaluate(async () => {
+    for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) if (new URL(req.url).pathname === "/fr/cart") return true;
+    return false;
+  }), { timeout: 10_000 }).toBe(true);
   const cached = await page.evaluate(async () => {
     const out: string[] = [];
     for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) out.push(req.url);

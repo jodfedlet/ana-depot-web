@@ -55,7 +55,7 @@ describe("product form <-> API request (MOCKED shapes)", () => {
     expect(missing.map((v) => v.sku)).toEqual(["TEE-1-S", "TEE-1-M"]);
     expect(missingCombinations(axesOf(category), [{ ...emptyVariant(), axisValues: { size: "s" } }], "tee-1").map((v) => v.axisValues.size)).toEqual(["m"]);
   });
-  it("a product WITHOUT a SKU (allowed by the API) loads and can generate combinations without crashing", () => {
+  it("a DRAFT without a SKU (the only status allowed to lack one) loads and can generate combinations without crashing", () => {
     const f = productToForm({ ...product, sku: null as unknown as string, variants: [] });
     expect(f.sku).toBe("");
     expect(() => missingCombinations(axesOf(category), f.variants, f.sku)).not.toThrow();
@@ -64,9 +64,14 @@ describe("product form <-> API request (MOCKED shapes)", () => {
   it("names every gap that blocks publishing", () => {
     const required = { ...category, attributes: category.attributes.map((a) => a.key === "material" ? { ...a, required: true } : a) };
     const draft = emptyProductForm("c1");
-    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["nameFr", "nameHt", "price", "attribute"]);
+    // Owner decision 2026-12-08: the SKU is mandatory to publish (3375fa0 had left it out of this checklist)
+    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["nameFr", "nameHt", "sku", "price", "attribute"]);
+    expect(publishGaps(draft, required).find((g) => g.code === "sku")?.section).toBe("sec-basics");
     draft.nameFr = "Tapis";
     draft.nameHt = "Tapi";
+    draft.sku = "   ";
+    expect(publishGaps(draft, required).map((g) => g.code)).toContain("sku");   // blank is missing, as on the server
+    draft.sku = "TAPIS-001";
     draft.prices.HTG.retail = "500.00";
     draft.attributes.mat = { optionId: "cotton", text: "", number: "" };
     expect(publishGaps(draft, required)).toEqual([]);

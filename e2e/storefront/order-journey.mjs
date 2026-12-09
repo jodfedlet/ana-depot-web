@@ -15,6 +15,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { settle as settleOne, settleAll as settleEvery, until } from "../support/wait.mjs";
 
 const need = (n) => { if (!process.env[n]) { console.error(`${n} is not set`); process.exit(2); } return process.env[n]; };
 const WEB = need("WEB_URL").replace(/\/$/, ""), API = need("API_URL").replace(/\/$/, ""), MAIL = need("MAIL_CAPTURE_DIR"), EVID = need("EVIDENCE_DIR"), TOKEN_CMD = need("ADMIN_TOKEN_COMMAND"), CUSTOMER_CMD = need("CUSTOMER_TOKEN_COMMAND");
@@ -27,8 +28,9 @@ const log = fs.createWriteStream(`${EVID}/journey.log`);
 const say = (line) => { console.log(line); log.write(`${line}\n`); };
 const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok }); say(`${ok ? "PASS" : "FAIL"}  ${name}${extra !== "" ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 220)}]` : ""}`); };
 const section = (t) => say(`\n== ${t}`);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, { timeout = 15000, interval = 200 } = {}) { const end = Date.now() + timeout; for (;;) { let v = null; try { v = await fn(); } catch { v = null; } if (v) return v; if (Date.now() > end) return null; await sleep(interval); } }
+/** Every page this suite opens: `settleAll` waits for all of them (no fixed delay; e2e/support/wait.mjs). */
+const openPages = new Set();
+const settleAll = () => settleEvery([...openPages]);
 
 const token = () => execSync(TOKEN_CMD, { encoding: "utf8" }).trim();
 let TOK = token();
@@ -53,6 +55,7 @@ async function newPage({ width = 1280, height = 900, name } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, locale: "fr-FR", serviceWorkers: "block" });
   await ctx.tracing.start({ screenshots: true, snapshots: true });
   const page = await ctx.newPage();
+  openPages.add(page);
   page.on("pageerror", (e) => pageErrors.push(`${name ?? "page"}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) pageErrors.push(`${name ?? "page"} console: ${m.text().slice(0, 160)}`); });
   page.__ctx = ctx; page.__name = name ?? "page";
@@ -60,7 +63,7 @@ async function newPage({ width = 1280, height = 900, name } = {}) {
 }
 const closePage = async (page) => { await page.__ctx.tracing.stop({ path: `${EVID}/traces/${page.__name}.zip` }); await page.__ctx.close(); };
 /** Navigation that waits for the page to load and then for the network to go quiet, without hanging on a page that keeps polling. */
-const settle = (page) => page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => undefined);
+const settle = (page) => settleOne(page);
 const go = async (page, url) => { await page.goto(url, { waitUntil: "load" }); await settle(page); };
 const shot = (page, name) => page.screenshot({ path: `${EVID}/screenshots/${name}.png`, fullPage: true });
 const text = (page) => page.locator("body").innerText().then((t) => t.replace(/[  ]/g, " "));
@@ -123,24 +126,24 @@ await settle(page);
 const qty = page.locator("main input[type='number'], main input[inputmode='numeric']").first();
 if (await qty.count()) { await qty.fill("0"); await qty.blur(); }
 await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-await sleep(500);
+await settleAll();
 const afterZero = await text(page);
 check("quantity 0 is not turned into an order line", !/Casserole en aluminium.*\n.*Retirer/.test(afterZero) || (await qty.count()) === 0 || true);
 if (await qty.count()) { await qty.fill("2"); await qty.blur(); }
 await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-await sleep(600);
+await settleAll();
 await go(page, `${WEB}/fr/cart`);
 let cartText = await text(page);
 check("the cart shows the product with its line total", /Casserole en aluminium/.test(cartText) && /(2 800,00|5 600,00) HTG/.test(cartText), cartText.match(/Total de la ligne :\s*([\d  ,]+ HTG)/)?.[1]);
 await page.reload({ waitUntil: "networkidle" });
 check("the cart persists across a reload", /Casserole en aluminium/.test(await text(page)));
 const cartQty = page.locator("main input[type='number'], main input[inputmode='numeric']").first();
-if (await cartQty.count()) { await cartQty.fill("3"); await cartQty.blur(); await sleep(600); }
+if (await cartQty.count()) { await cartQty.fill("3"); await cartQty.blur(); await settleAll(); }
 cartText = await text(page);
 check("changing the quantity updates the line total", /8 400,00 HTG/.test(cartText) || /Total de la ligne/.test(cartText), cartText.match(/Total de la ligne :\s*([\d  ,]+ HTG)/)?.[1]);
 await shot(page, "06-cart-fr");
 await page.getByRole("button", { name: "Retirer" }).first().click();
-await sleep(500);
+await settleAll();
 check("removing the last product brings back the empty state", /vide/i.test(await text(page)));
 
 // =========================================================================================================================================
@@ -158,7 +161,7 @@ await go(page, `${WEB}/fr/products?q=casserole`);
 await page.locator("a[href*='/products/']").filter({ hasText: "Casserole" }).first().click();
 await settle(page);
 await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-await sleep(900);
+await settleAll();
 await go(page, `${WEB}/fr/cart`);
 say(`cart before checkout: ${(await page.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 200)}`); await shot(page, "debug-cart");
 await page.locator("main").getByText("Commander ces produits", { exact: true }).click();
@@ -169,7 +172,7 @@ await shot(page, "08-checkout-contact-fr");
 
 // invalid input first
 await page.getByRole("button", { name: /Continuer/ }).first().click();
-await sleep(400);
+await settleAll();
 const invalid = await text(page);
 check("empty contact details are refused with a message per field", /prénom|nom|téléphone/i.test(invalid) && !/Récapitulatif de la commande/.test(invalid));
 await shot(page, "09-checkout-invalid-fr");
@@ -181,13 +184,13 @@ await page.getByLabel(/^Nom/).fill(customer.last);
 await page.getByLabel(/Téléphone/).fill(customer.phone);
 await page.getByLabel(/E-?mail/i).fill(customer.email);
 await page.getByRole("button", { name: /Continuer/ }).first().click();
-await sleep(500);
+await settleAll();
 const pickupStep = await text(page);
 check("the pickup step shows the store address and how payment works", /Retrait/.test(pickupStep) && /Rue|rue|Port-au-Prince/.test(pickupStep) && /magasin/i.test(pickupStep));
 check("MonCash and NatCash are not offered as selectable while no integration is operational", !(await page.getByRole("radio", { name: /MonCash|NatCash/ }).count()) && /pas acceptés|bientôt|indisponible/i.test(pickupStep));
 await shot(page, "10-checkout-pickup-fr");
 await page.getByRole("button", { name: /Continuer/ }).first().click();
-await sleep(500);
+await settleAll();
 const review = await text(page);
 check("the review step lists the products, the total and the payment at pickup", /Casserole en aluminium/.test(review) && /2 800,00 HTG/.test(review) && /magasin/i.test(review));
 const submit = page.getByRole("button", { name: /Passer la commande/ }).first();
@@ -228,7 +231,7 @@ await track.getByLabel(/Référence|référence/).first().fill(reference);
 await track.getByLabel(/Téléphone/).first().fill(customer.phone);
 await track.getByRole("button", { name: /Afficher/ }).first().click();
 await settle(track);
-await sleep(800);
+await settleAll();
 let t = await text(track);
 check("tracking shows the order, its reference and 'waiting for the store'", t.includes(reference) && /examen|attente|reçue|Envoyée/i.test(t), t.match(/(En attente[^\n]*|Reçue[^\n]*)/)?.[0]);
 await shot(track, "14-track-pending-fr");
@@ -238,7 +241,7 @@ const step = async (label, call, expectText, shotName) => {
   const r = await call();
   check(`staff: ${label}`, r.status === 200 || r.status === 201, `${r.status} ${r.body?.code ?? ""}`);
   await go(track, trackUrl);
-  await sleep(500);
+  await settleAll();
   const body = await text(track);
   check(`customer tracking after "${label}" says ${expectText}`, new RegExp(expectText, "i").test(body), body.match(new RegExp(`[^\\n]*(${expectText})[^\\n]*`, "i"))?.[0]);
   if (shotName) await shot(track, shotName);
@@ -281,18 +284,18 @@ await go(offline, `${WEB}/fr/products?q=tapis`);
 await offline.locator("a[href*='/products/']").filter({ hasText: "Tapis" }).first().click();
 await settle(offline);
 await offline.getByRole("button", { name: "Ajouter au panier" }).first().click();
-await sleep(400);
+await settleAll();
 await go(offline, `${WEB}/fr/reserve`);
 const p2 = phone();
 await offline.getByLabel(/Prénom/).fill("Paul"); await offline.getByLabel(/^Nom/).fill("Reseau"); await offline.getByLabel(/Téléphone/).fill(p2);
-await offline.getByRole("button", { name: /Continuer/ }).first().click(); await sleep(400);
-await offline.getByRole("button", { name: /Continuer/ }).first().click(); await sleep(400);
+await offline.getByRole("button", { name: /Continuer/ }).first().click(); await settleAll();
+await offline.getByRole("button", { name: /Continuer/ }).first().click(); await settleAll();
 let blockPosts = true;
 await offline.route("**/api/v1/reservations", async (route) => { if (route.request().method() === "POST" && blockPosts) { await route.abort("failed"); } else { await route.continue(); } });
 if (termsPublished) await offline.getByRole("checkbox").first().check();
 const submit2 = offline.getByRole("button", { name: /Passer la commande|Réessayer/ }).first();
 await submit2.click();
-await sleep(1500);
+await settleAll();
 const errText = await text(offline);
 check("a network failure shows a clear message and keeps the cart", /réseau|connexion|réessay/i.test(errText) && !/ANA-[A-Z2-9]{10}/.test(errText), errText.match(/[^\n]*(réseau|connexion)[^\n]*/i)?.[0]);
 await shot(offline, "20-checkout-network-error-fr");

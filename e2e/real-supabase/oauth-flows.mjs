@@ -22,6 +22,7 @@ import { createServerClient } from "@supabase/ssr";
 import { chromium } from "playwright-core";
 
 import { assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { domQuiet, emailWindowOpen, until } from "../support/wait.mjs";
 assertLocalWeb();
 assertLocalUrls(process.env, ["SUPABASE_URL", "MAIL_URL"]);
 const WEB = process.env.WEB_URL, SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_PUBLIC_KEY, MAIL = process.env.MAIL_URL;
@@ -33,18 +34,17 @@ const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}
 const pw = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? os.homedir() + "/.cache/ms-playwright");
 const exe = process.env.CHROMIUM_PATH ?? `${pw}/${fs.readdirSync(pw).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();
 const newPage = async (viewport = { width: 390, height: 844 }) => { const ctx = await browser.newContext({ viewport }); return { ctx, page: await ctx.newPage() }; };
 const body = (page) => page.locator("body").innerText();
 const hydrated = async (page) => { if (!(await page.locator("main form input, main form button").count())) return; await page.waitForFunction(() => Object.keys(document.querySelector("main form button, main form input")).some((k) => k.startsWith("__reactProps")), null, { timeout: 8000 }).catch(() => {}); };
-const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await hydrated(page); await sleep(250); };
+const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await hydrated(page); await domQuiet(page); };
 const authCookies = async (ctx) => (await ctx.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name));
 const verifierCookies = async (ctx) => (await ctx.cookies()).filter((c) => /code-verifier/.test(c.name));
 
 // ---- Mailpit ---------------------------------------------------------------------------------------------------------------------------------
 async function mailsFor(to) { const l = await (await fetch(`${MAIL}/api/v1/messages?limit=200`)).json(); return (l.messages ?? []).filter((m) => (m.To ?? []).some((t) => t.Address === to)).sort((a, b) => new Date(a.Created) - new Date(b.Created)); }
-async function waitMails(to, count, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { const m = await mailsFor(to); if (m.length >= count) return m; await sleep(400); } return mailsFor(to); }
+async function waitMails(to, count, ms = 15000) { return (await until(async () => { const m = await mailsFor(to); return m.length >= count ? m : null; }, { timeout: ms, interval: 200 })) ?? mailsFor(to); }
 const fullMail = async (m) => (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
 const hrefs = (full) => [...(full.HTML ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
 
@@ -69,7 +69,7 @@ async function confirmedUser(tag) {
 /** A magic link for an existing user: GoTrue answers it with a PKCE `?code=` on the callback, the same shape an OAuth provider round trip returns. */
 async function magicLink(email, next, nth) {
   const { client, jar } = jarClient();
-  await sleep(1200);
+  await emailWindowOpen(MAIL, email);
   const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: `${WEB}/fr/auth/callback?next=${encodeURIComponent(next)}` } });
   if (error) throw new Error("signInWithOtp failed: " + error.message);
   const mails = await waitMails(email, nth);

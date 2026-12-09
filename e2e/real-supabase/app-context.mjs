@@ -16,6 +16,7 @@ import os from "node:os";
 import { chromium } from "playwright-core";
 
 import { assertLocalUrls, assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
+import { domQuiet, until } from "../support/wait.mjs";
 assertLocalWeb();
 assertLocalUrls(process.env, ["SUPABASE_URL", "MAIL_URL", "API_URL"]);
 const WEB = process.env.WEB_URL, API = process.env.API_URL.replace(/\/+$/, ""), SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_PUBLIC_KEY, MAIL = process.env.MAIL_URL;
@@ -25,7 +26,6 @@ if (!KEY || !OWNER_EMAIL || !OWNER_PASSWORD) { console.error("Set SUPABASE_PUBLI
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? `  [${String(extra).replace(/\s+/g, " ").slice(0, 170)}]` : ""}`); };
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script error`, false, e.message.split("\n")[0]); } };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();
 const PW = "Correct-horse-1";
 
@@ -36,16 +36,14 @@ async function mailsFor(to) {
   return (list.messages ?? []).filter((m) => (m.To ?? []).some((t) => t.Address === to));
 }
 async function confirmLinkOf(to) {
-  const end = Date.now() + 15000;
-  while (Date.now() < end) {
+  const params = await until(async () => {
     const [m] = await mailsFor(to);
-    if (m) {
-      const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
-      const href = (/href="([^"]*token_hash[^"]*)"/.exec(full.HTML ?? "") ?? [])[1]?.replaceAll("&amp;", "&");
-      if (href) return new URLSearchParams(href.slice(href.indexOf("token_hash")));
-    }
-    await sleep(400);
-  }
+    if (!m) return null;
+    const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+    const href = (/href="([^"]*token_hash[^"]*)"/.exec(full.HTML ?? "") ?? [])[1]?.replaceAll("&amp;", "&");
+    return href ? new URLSearchParams(href.slice(href.indexOf("token_hash"))) : null;
+  }, { timeout: 15000, interval: 200 });
+  if (params) return params;
   throw new Error(`no confirmation e-mail for ${to}`);
 }
 /** A confirmed user with a password, created the real way (sign-up, then the e-mailed one-time token). `data` is the user-editable metadata. */
@@ -89,7 +87,7 @@ async function newPage() {
 const count = (calls, line) => calls.filter((c) => c === line).length;
 /** Requests recorded after `mark` (a full document load starts a new in-memory context, so /me is asked once per document, not once per visit). */
 const since = (calls, mark) => calls.slice(mark);
-async function settle(page) { await page.waitForLoadState("networkidle").catch(() => {}); await sleep(300); }
+async function settle(page) { await page.waitForLoadState("networkidle").catch(() => {}); await domQuiet(page); }
 async function signIn(page, email, password = PW) {
   await page.goto(`${WEB}/fr/auth/login`); await settle(page);
   await page.waitForFunction(() => Object.keys(document.querySelector("main form input")).some((k) => k.startsWith("__reactProps")), null, { timeout: 8000 }).catch(() => {});

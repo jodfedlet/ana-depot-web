@@ -31,7 +31,8 @@ if [ -n "${REF}" ] && [ -n "${STAFF_EMAIL:-}" ]; then
     echo "The configured Supabase project is the hosted project '${REF}'. It is used by the suites only when you name it (E2E_HOSTED_SUPABASE_PROJECT=${REF}) AND declare it a"
     echo "dedicated TEST project (E2E_SUPABASE_DEDICATED_TEST_PROJECT=yes). If it also serves real customers, provide a dedicated test project instead: nothing was started."; exit 2; }
 fi
-for p in "${PG_PORT}" "${MINIO_PORT}" "${API_PORT}" "${WEB_PORT}"; do ss -ltn | grep -q ":${p} " && { echo "port ${p} is already in use"; exit 1; }; done
+busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }   # portable (Linux and macOS): something accepts connections on that port
+for p in "${PG_PORT}" "${MINIO_PORT}" "${API_PORT}" "${WEB_PORT}"; do busy "${p}" && { echo "port ${p} is already in use"; exit 1; }; done
 JAR="$(ls "${API_DIR}"/target/ana-depot-api-*.jar 2>/dev/null | grep -v original | head -1)"
 [ -n "${JAR}" ] || { echo "API jar not found: run ./mvnw -DskipTests package in ${API_DIR}"; exit 1; }
 
