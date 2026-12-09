@@ -44,7 +44,7 @@ There is no web server to log: the static host only serves files (Cloudflare req
 
 ## Request optimization
 
-- Private/authenticated routes (`/admin`, `/account`, `/auth`, `/reservations`, `/payment`) retain hover/focus/touch prefetch behavior; public catalog links retain their existing viewport prefetch policy.
+- No prefetch: the SPA has no server render, `Link` ignores `prefetch` (`src/i18n/link.tsx`) and a route's code chunk loads when the visitor navigates. Hovering a link starts no request (verified by `e2e/observability` section 7).
 - Staff GET coalescing (`src/lib/api/coalesce.ts`) shares identical in-flight reads. Nothing is retained after completion; polling still pauses while the tab is hidden.
 - `appContext` shares one `/api/v1/me` browser request per signed-in user and refreshes it only when stale or explicitly requested. Spring Boot still authorizes each operation.
 - The Dashboard currently loads 20 ready-for-pickup reservations and filters unpaid reservations in the browser. A backend filter is a follow-up optimization; do not broaden the request without it.

@@ -176,9 +176,9 @@ await run("team", async () => {
   // the owner sees the new member, removes their access (confirmation), the colleague loses the administration at once, then access is restored
   await owner.page.reload(); await settle(owner.page, 1200);
   t = await bodyText(owner.page);
-  check("the Team page lists the new member as active, and the finished invitation is no longer in the way (history is one click away)", new RegExp(`Marie e2e ${stamp}`).test(t) && /Actif/.test(t) && !/Confirmée/.test(t));
+  check("the Team page lists the new member as active, and the finished invitation is no longer in the way (history is one click away)", new RegExp(`Marie e2e ${stamp}`).test(t) && /Actif/.test(t) && !/Acceptée/.test(t));
   await owner.page.getByRole("button", { name: "Voir les invitations passées" }).click();
-  check("the history shows it as accepted", /Confirmée/.test(await bodyText(owner.page)));
+  check("the history shows it as accepted", /Acceptée/.test(await bodyText(owner.page)));   // invitation status ACCEPTED = "Acceptée" (not the order word "Confirmée")
   await owner.page.getByRole("button", { name: "Masquer les invitations passées" }).click();   // a member without a customer profile is identified by the inviter's note: the backend never learns other users' e-mails
   const row = owner.page.locator("li", { hasText: `Marie e2e ${stamp}` }).filter({ has: owner.page.getByRole("button", { name: "Retirer l'accès" }) });
   await row.getByRole("button", { name: "Retirer l'accès" }).click();

@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { chromium } from "playwright-core";
-import { settle as settleOne, settleAll as settleEvery } from "../support/wait.mjs";
+import { settle as settleOne, settleAll as settleEvery, until } from "../support/wait.mjs";
 
 import { assertLocalWeb } from "../../scripts/e2e-target-guard.mjs";
 assertLocalWeb();   // the web URL must be named explicitly and be local: there is no default port
@@ -244,16 +244,43 @@ try {
     await ctx.close();
   }
   {
-    // Still undecided when the (shortened) schedule ends: a manual "check again" button, no endless polling. Uses the real schedule's total, so it is time-bounded rather than waited out.
+    // Still undecided: the page re-asks on the gentle schedule (POLL_DELAYS_MS: 2 s, 4 s, 8 s, then 15 s) and offers a manual "check again".
+    // The hook arms the next poll only AFTER the previous answer arrived (never two requests at once). One big clock jump therefore raced the asynchronous
+    // answers and counted 2-3 polls depending on machine load (investigated 2026-12-09: docs/testing/troubleshooting.md). So the schedule is walked one step
+    // at a time on a PAUSED page clock, each answer awaited before the clock moves, and each step is exact: nothing 1 ms before the delay, one request at it.
+    // Every answer takes 400 ms of real time, like a slow network, so the check also holds when answers are slow.
     const { page, ctx } = await newPage(browser, { width: 390 });
-    const st = newState({ status: (route) => fulfil(route, 200, statusBody(attempt("PENDING"))) }); await mockApi(page, st);
+    const answered = { n: 0 };
+    const st = newState({ status: async (route) => { await new Promise((r) => setTimeout(r, 400)); await fulfil(route, 200, statusBody(attempt("PENDING"))); answered.n++; } });
+    await mockApi(page, st);
     await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
-    await page.getByRole("button", { name: "Vérifier à nouveau" }).waitFor();
-    await page.clock.runFor(21000); await settle(page);
-    const n = st.calls.status.length;
-    check("pending for a while: a gentle schedule (2s, 4s, 8s, 15s…) rather than aggressive polling", n >= 3 && n <= 5, `${n} requests in ~25 s of page time`);
-    await page.getByRole("button", { name: "Vérifier à nouveau" }).click(); await settleAll();
-    check("the manual button asks again", st.calls.status.length > n);
+    const again = page.getByRole("button", { name: "Vérifier à nouveau" });
+    await again.waitFor();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1)); // page timers now move ONLY when this test moves them (no drift from real time)
+    // the answer was rendered (button no longer busy) and React's passive effects ran (they are flushed through MessageChannel tasks queued before these two)
+    const armed = async (count) => {
+      await until(() => answered.n >= count, { timeout: 10000 });
+      await until(async () => !(await again.getAttribute("aria-busy")), { timeout: 10000 });
+      for (let i = 0; i < 2; i++) await page.evaluate(() => new Promise((res) => { const c = new MessageChannel(); c.port1.onmessage = () => res(); c.port2.postMessage(0); }));
+    };
+    // The first timer was armed by the page load BEFORE the pause (real time already ran part of it), so the schedule is restarted on the paused clock:
+    // "Vérifier à nouveau" asks once and starts again from the first delay (checkAgain resets the schedule).
+    await armed(st.calls.status.length);
+    const n0 = st.calls.status.length;
+    await again.click();
+    check("the manual button asks again", !!(await until(() => st.calls.status.length === n0 + 1, { timeout: 10000 })));
+    const steps = [];
+    for (const delay of [2000, 4000, 8000, 15000]) {
+      const before = st.calls.status.length;
+      await armed(before);
+      await page.clock.runFor(delay - 1);
+      const early = await until(() => st.calls.status.length !== before, { timeout: 700 });
+      await page.clock.runFor(1);
+      const fired = await until(() => st.calls.status.length === before + 1, { timeout: 10000 });
+      steps.push(`${delay / 1000}s:${early ? "EARLY" : fired ? "ok" : "missing"}`);
+    }
+    const n = st.calls.status.length - n0 - 1;
+    check("pending for a while: a gentle schedule, exactly one request after 2 s, 4 s, 8 s and 15 s, never earlier (not aggressive polling)", n === 4 && steps.every((x) => x.endsWith(":ok")), `${steps.join(" ")}; ${n} scheduled requests`);
     await ctx.close();
   }
   {

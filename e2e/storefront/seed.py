@@ -28,6 +28,14 @@ A={"Authorization":"Bearer "+tok["access_token"]}
 def api(m,p,b=None,extra=None): return http(m,API+p,b,{**A,**(extra or {})})[1]
 def key(): return {"Idempotency-Key":str(uuid.uuid4())}
 
+# 2. Idempotent: the stack runner seeds once when the stack starts and the acceptance runner seeds again. The last product written below ("Tapis de sol") marks a
+# complete seed; when it exists the store is already seeded and nothing is written (a partial seed has no such product and fails loudly on its duplicate slugs).
+try:
+    with urllib.request.urlopen(urllib.request.Request(API+"/products/tapis-de-sol",headers={"Accept":"application/json"})) as _r:
+        if _r.status==200: print(json.dumps({"alreadySeeded":True})); sys.exit(0)
+except urllib.error.HTTPError as _e:
+    if _e.code!=404: raise SystemExit(f"GET /products/tapis-de-sol -> {_e.code}: seed aborted, nothing was written.")
+
 # pickup
 api("PUT","/admin/settings/pickup",{"enabled":True,"unavailableMessage":{"fr":"","ht":""},"version":None,"holdPeriodDays":None,
  "location":{"storeName":"Magasin de vérification (données de test)","addressLine":"1, rue de l'Essai","city":"Port-au-Prince","region":"Ouest","country":"HT","phone":"+509 0000 0000","email":"test@example.test",

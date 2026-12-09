@@ -1,6 +1,7 @@
-# FULL REGRESSION: the release gate. Every critical customer and staff journey in a real browser against the real API, real PostgreSQL, MinIO (S3 protocol, as R2)
-# and real Supabase Auth (local CLI stack + Mailpit), plus the authentication suites. One entry point, the same on a laptop: bash e2e/stack/full-regression.sh
-# (docs/testing/strategy.md, "Quality gates"). Nothing hosted is touched: no secret is needed, every key is generated inside the runner for this run only.
+# FULL REGRESSION: the release gate. The workflow only provides the tools (Node, JDK, Supabase CLI; Docker is on the runner)
+# and calls `npm run test:full-regression`, the same command a developer runs locally (docs/testing/local-setup.md).
+# The runner validates prerequisites, builds, starts disposable infrastructure, seeds, runs every suite, writes
+# artifacts/testing/<execution-id>/ and cleans up. Nothing hosted is touched; every key is generated for this run only.
 name: Full regression
 
 on:
@@ -9,7 +10,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 5 * * *" # nightly, catches drift in the API's main branch and in base images
+    - cron: "17 5 * * *" # nightly: catches drift in the API's main branch and in base images
   workflow_dispatch:
     inputs:
       api_ref:
@@ -26,10 +27,7 @@ permissions:
 jobs:
   full-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      E2E_STATE_DIR: ${{ github.workspace }}/.e2e-state
-      API_DIR: ${{ github.workspace }}/ana-depot-api
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,33 +50,19 @@ jobs:
           cache-dependency-path: ana-depot-web/package-lock.json
       - uses: supabase/setup-cli@v1
         with:
-          version: 2.67.1 # the version docs/local-supabase.md was verified with
-      - name: Build the API jar
-        working-directory: ana-depot-api
-        run: ./mvnw -B -ntp -DskipTests package
+          version: 2.67.1
       - name: Install web dependencies and Chromium
         working-directory: ana-depot-web
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Full regression (stack up, suites, stack down)
+      - name: Full regression
         working-directory: ana-depot-web
-        run: bash e2e/stack/full-regression.sh
-      - name: Keep reports, traces, screenshots and logs
+        run: npm run test:full-regression
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: full-regression-${{ github.run_id }}
           retention-days: 14
           if-no-files-found: warn
-          path: |
-            .e2e-state/summary.md
-            .e2e-state/results.tsv
-            .e2e-state/artifacts
-            .e2e-state/logs
-            .e2e-state/api.log
-            .e2e-state/web.log
-            .e2e-state/web-build.log
-            ana-depot-web/e2e/report
-            ana-depot-web/playwright-report
-            ana-depot-web/test-results
+          path: ana-depot-web/artifacts/testing
