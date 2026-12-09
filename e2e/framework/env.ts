@@ -14,6 +14,8 @@ export const env = {
   staffPassword: process.env.STAFF_PASSWORD ?? "",
   dbContainer: process.env.E2E_DB_CONTAINER ?? "",
   assetBase: trim(process.env.E2E_ASSET_BASE_URL),
+  /** The LOCAL Supabase stack's secret key (e2e/stack/local-supabase.sh), used only to create throwaway test identities on that disposable stack. Never a hosted key. */
+  localSecretKey: process.env.E2E_SUPABASE_SECRET_KEY ?? "",
 };
 
 /** Why the journeys cannot run here, or null. Tests skip with this reason: they are reported as NOT verified, never as passed. */

@@ -57,7 +57,9 @@
     "test:full-regression": "bash e2e/stack/full-regression.sh",
     "e2e:audit:auth": "E2E_PUBLIC_ONLY=1 node e2e/audit/hosted-auth-public.mjs",
     "e2e:audit:tour": "E2E_PUBLIC_ONLY=1 node e2e/audit/public-tour.mjs",
-    "e2e:audit:a11y": "E2E_PUBLIC_ONLY=1 node e2e/audit/a11y-public.mjs"
+    "e2e:audit:a11y": "E2E_PUBLIC_ONLY=1 node e2e/audit/a11y-public.mjs",
+    "smoke:hosted": "node scripts/cf-smoke.mjs",
+    "e2e:hosted:google": "node e2e/hosted/google-oauth.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.1",

@@ -32,3 +32,18 @@ export async function staffSession() {
   };
 }
 export type StaffSession = Awaited<ReturnType<typeof staffSession>>;
+
+/**
+ * A NEW, confirmed customer identity on the LOCAL Supabase stack (no staff row: an ordinary customer). Created through GoTrue's admin endpoint with the local stack's own
+ * secret key, exactly as e2e/stack/local-supabase.sh creates the staff identity; refused for any non-loopback Supabase. No app_metadata role is set.
+ */
+export async function newCustomer(): Promise<{ email: string; password: string }> {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(env.supabase)) throw new Error("newCustomer() only runs against the local Supabase stack");
+  if (!env.localSecretKey) throw new Error("E2E_SUPABASE_SECRET_KEY (local stack) is not set");
+  const email = `e2e-customer-${randomUUID().slice(0, 8)}@ana-depot.test`;
+  const password = `Cust-${randomUUID()}`;
+  const r = await fetch(`${env.supabase}/auth/v1/admin/users`, { method: "POST", headers: { apikey: env.localSecretKey, Authorization: `Bearer ${env.localSecretKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, email_confirm: true }) });
+  if (r.status !== 200) throw new Error(`could not create the test customer (${r.status})`);
+  return { email, password };
+}
