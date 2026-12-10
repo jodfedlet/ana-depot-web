@@ -65,7 +65,7 @@ export SPRING_APPLICATION_JSON='{"ana":{"rate-limit":{"limits":{"[reservation.su
 export SERVER_PORT='${API_PORT}'
 export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:${PG_PORT}/ana' SPRING_DATASOURCE_USERNAME=postgres SPRING_DATASOURCE_PASSWORD='${PG_PASSWORD}'
 export SUPABASE_JWT_ISSUER='${SB_URL%/}/auth/v1'
-export ANA_CORS_ALLOWED_ORIGINS='http://127.0.0.1:${WEB_PORT}' ANA_TERMS_VERSION=verification-2026-11-17
+export ANA_CORS_ALLOWED_ORIGINS='http://127.0.0.1:${WEB_PORT}${E2E_EXTRA_CORS_ORIGINS:+,${E2E_EXTRA_CORS_ORIGINS}}' ANA_TERMS_VERSION=verification-2026-11-17
 export ANA_IDENTITY_SYNC_WEBHOOK_SECRET='${WEBHOOK_SECRET}'
 export ANA_RESERVATION_EXPIRY_INTERVAL=PT2S ANA_MAIL_MODE=log ANA_MAIL_CAPTURE_DIR='${STATE}/mail' ANA_WEB_BASE_URL='http://127.0.0.1:${WEB_PORT}'
 export R2_ACCOUNT_ID=e2e R2_BUCKET_NAME=ana-e2e R2_RECEIPTS_BUCKET_NAME=ana-e2e-receipts R2_ACCESS_KEY_ID=e2eminio R2_SECRET_ACCESS_KEY=e2eminio-secret R2_ENDPOINT='http://127.0.0.1:${MINIO_PORT}' R2_PUBLIC_BASE_URL='http://127.0.0.1:${MINIO_PORT}/ana-e2e'
@@ -76,16 +76,26 @@ bash "${HERE}/restart-api.sh"
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/actuator/health/readiness")" = 200 ] && break; sleep 2; done
 curl -fs "http://127.0.0.1:${API_PORT}/actuator/health/readiness" >/dev/null || { echo "the API did not become ready; see ${STATE}/api.log"; exit 1; }
 
-echo "== web (production build) on :${WEB_PORT}, using the local API origin"
+# E2E_WEB_SERVER chooses how the web app is served:
+#   cloudflare (default)  production build on Cloudflare's static-assets runtime (dist/_redirects + dist/_headers)
+#   render                production build served the way a Render static site does, with the rules of .hosting/manifest.json (scripts/serve-static.mjs)
+#   dev                   the Vite development server (no production build)
+SERVER="${E2E_WEB_SERVER:-cloudflare}"
+echo "== web (${SERVER}) on :${WEB_PORT}, using the local API origin"
 # The API origin is fixed at BUILD time (VITE_API_BASE_URL); a production build accepts plain http only for a loopback API, and only with VITE_ALLOW_LOOPBACK_HTTP_API.
-# The build is served by the same static host as production (wrangler dev = Cloudflare static assets + dist/_redirects + dist/_headers).
+export VITE_SUPABASE_URL="${SB_URL}" VITE_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" VITE_API_BASE_URL="http://127.0.0.1:${API_PORT}" VITE_ALLOW_LOOPBACK_HTTP_API=true \
+  VITE_SITE_URL="http://127.0.0.1:${WEB_PORT}" VITE_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" VITE_UPLOAD_ORIGINS="http://127.0.0.1:${MINIO_PORT}"
+case "${SERVER}" in
+  cloudflare) SERVE=(npx wrangler dev --config wrangler.dev.jsonc --port "${WEB_PORT}" --ip 127.0.0.1) ;;
+  render) SERVE=(node scripts/serve-static.mjs --port "${WEB_PORT}" --rules .hosting/manifest.json) ;;
+  dev) SERVE=(npx vite --port "${WEB_PORT}" --strictPort) ;;
+  *) echo "unknown E2E_WEB_SERVER '${SERVER}'"; exit 2 ;;
+esac
 ( cd "${WEB_DIR}" \
-  && VITE_SUPABASE_URL="${SB_URL}" VITE_SUPABASE_PUBLISHABLE_KEY="${SB_KEY}" VITE_API_BASE_URL="http://127.0.0.1:${API_PORT}" VITE_ALLOW_LOOPBACK_HTTP_API=true \
-     VITE_SITE_URL="http://127.0.0.1:${WEB_PORT}" VITE_ASSET_ORIGINS="http://127.0.0.1:${MINIO_PORT}" \
-     npm run build > "${STATE}/web-build.log" 2>&1 \
-  && nohup npx wrangler dev --config wrangler.dev.jsonc --port "${WEB_PORT}" --ip 127.0.0.1 > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid" )
-for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_PORT}/fr")" = 200 ] && break; sleep 2; done
-curl -fs -o /dev/null "http://127.0.0.1:${WEB_PORT}/fr" || { echo "the web app did not start; see ${STATE}/web.log and web-build.log"; exit 1; }
+  && { [ "${SERVER}" = dev ] || npm run build > "${STATE}/web-build.log" 2>&1; } \
+  && { nohup "${SERVE[@]}" > "${STATE}/web.log" 2>&1 & echo $! > "${STATE}/web.pid"; } )
+for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_PORT}/")" = 200 ] && break; sleep 2; done
+curl -fs -o /dev/null "http://127.0.0.1:${WEB_PORT}/" || { echo "the web app did not start; see ${STATE}/web.log and web-build.log"; exit 1; }
 
 # env.sh holds only what the suites need. The publishable key is public by design; the staff password is the dedicated test identity's; no privileged key is written here.
 cat > "${STATE}/env.sh" <<ENV

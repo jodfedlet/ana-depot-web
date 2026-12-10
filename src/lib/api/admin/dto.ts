@@ -116,10 +116,12 @@ export interface StockReport { stock: StockCounts; activeProducts: number }
 // ---- customer e-mail notifications ----
 export type NotificationStatusDto = "PENDING" | "PROCESSING" | "RETRY" | "SENT" | "DEAD" | "CAPTURED" | "SKIPPED_NO_RECIPIENT" | "SKIPPED_INVALID_RECIPIENT" | "SKIPPED_THROTTLED" | "SUPERSEDED" | "EXPIRED";
 export type NotificationTypeDto = "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
-  | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED";
+  | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED" | "RESERVATION_PREPARING" | "RESERVATION_EXPIRING" | "RESERVATION_CANCELLED_BY_CUSTOMER"
+  | "MANUAL_PAYMENT_INSTRUCTIONS" | "MANUAL_PAYMENT_RECEIPT_SUBMITTED" | "MANUAL_PAYMENT_UNDER_REVIEW" | "MANUAL_PAYMENT_REJECTED" | "MANUAL_PAYMENT_RESUBMISSION_REQUESTED"
+  | "CUSTOMER_WELCOME" | "STAFF_WELCOME" | "ADMIN_WELCOME" | "ACCOUNT_INVITATION";
 /** `recipient` is MASKED by the API ("m***@example.com"); `lastError` is a short code, never provider text. */
 export interface NotificationDto {
-  id: string; type: NotificationTypeDto; reservationId: string; reservationReference: string | null; recipient: string | null; status: NotificationStatusDto; attempts: number;
+  id: string; type: NotificationTypeDto; /** null for a message about an account (welcome, invitation). */ reservationId: string | null; reservationReference: string | null; recipient: string | null; status: NotificationStatusDto; attempts: number;
   lastError: string | null; nextAttemptAt: string | null; createdAt: string; sentAt: string | null;
 }
 /** `mode`: SMTP (sent), LOG (development: nothing is sent), DISABLED (messages wait, nothing is sent). */

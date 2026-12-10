@@ -21,7 +21,8 @@ import { RefreshButton, useUrlState } from "./common";
 const field = "text-label min-h-11 rounded-control border border-line-strong bg-surface px-3";
 export const STATUSES: NotificationStatusDto[] = ["PENDING", "RETRY", "SENT", "DEAD", "CAPTURED", "SKIPPED_NO_RECIPIENT", "SKIPPED_INVALID_RECIPIENT", "SKIPPED_THROTTLED", "SUPERSEDED", "EXPIRED"];
 export const TYPES: NotificationTypeDto[] = ["RESERVATION_SUBMITTED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_READY_FOR_PICKUP", "RESERVATION_COLLECTED", "RESERVATION_CANCELLED",
-  "RESERVATION_EXPIRED", "PAYMENT_RECEIVED", "PAYMENT_FAILED", "CHECKOUT_EXPIRED"];
+  "RESERVATION_EXPIRED", "PAYMENT_RECEIVED", "PAYMENT_FAILED", "CHECKOUT_EXPIRED", "RESERVATION_PREPARING", "RESERVATION_EXPIRING", "RESERVATION_CANCELLED_BY_CUSTOMER", "MANUAL_PAYMENT_INSTRUCTIONS",
+  "MANUAL_PAYMENT_RECEIPT_SUBMITTED", "MANUAL_PAYMENT_UNDER_REVIEW", "MANUAL_PAYMENT_REJECTED", "MANUAL_PAYMENT_RESUBMISSION_REQUESTED", "CUSTOMER_WELCOME", "STAFF_WELCOME", "ADMIN_WELCOME", "ACCOUNT_INVITATION"];
 const tone: Record<NotificationStatusDto, Tone> = { PENDING: "warning", PROCESSING: "info", RETRY: "warning", SENT: "success", DEAD: "danger", CAPTURED: "neutral", SKIPPED_NO_RECIPIENT: "neutral",
   SKIPPED_INVALID_RECIPIENT: "neutral", SKIPPED_THROTTLED: "neutral", SUPERSEDED: "neutral", EXPIRED: "warning" };
 
@@ -133,7 +134,7 @@ export function NotificationsView() {
         <Drawer open onClose={() => setConfirm(null)} title={t("adminNotif.retryTitle")} side="center"
           footer={<div className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setConfirm(null)} disabled={action.pending}>{t("adminCommon.cancel")}</Button><Button loading={action.pending} onClick={() => retry(confirm)}>{t("adminNotif.retryConfirm")}</Button></div>}>
           <p className="text-label font-normal text-ink-soft">{t("adminNotif.retryText")}</p>
-          <p className="text-label mt-3 font-semibold">{t(`adminNotif.type.${confirm.type}`)} · <span translate="no">{confirm.reservationReference}</span></p>
+          <p className="text-label mt-3 font-semibold">{t(`adminNotif.type.${confirm.type}`)}{confirm.reservationReference && <> · <span translate="no">{confirm.reservationReference}</span></>}</p>
         </Drawer>
       )}
     </div>

@@ -23,6 +23,7 @@
     "cf:deploy:dev": "wrangler deploy --config wrangler.dev.jsonc",
     "cf:deploy:prod": "wrangler deploy --config wrangler.jsonc",
     "cf:smoke": "node scripts/cf-smoke.mjs",
+    "test:regression": "node testing/regression.mjs",
     "test:e2e:spa": "playwright test --project=chromium-desktop --project=chromium-mobile",
     "perf:page-weight": "node scripts/measure-page-weight.mjs",
     "perf:concurrency": "node scripts/measure-concurrency.mjs",

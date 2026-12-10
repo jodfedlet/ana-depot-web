@@ -28,6 +28,7 @@ import { useAdminEntry } from "@/lib/auth/use-admin-entry";
 import { appContext, useAppContext } from "@/lib/auth/use-app-context";
 import { useSession } from "@/lib/auth/use-session";
 import { focusFirstInvalid, isBlank, isValidPhone } from "@/lib/validation";
+import { loginPath } from "@/lib/auth/paths";
 
 /**
  * Client-side account gate. The page body is rendered ONLY when Supabase has confirmed the user AND the backend's application context
@@ -63,7 +64,7 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     case "unauthorized":
       return (
         <Alert tone="warning" live="polite" title={t("apiErrors.session_expired")}>
-          <Link href="/auth/login?next=%2Faccount" className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>
+          <SignInAgain />
         </Alert>
       );
     case "unavailable":
@@ -76,6 +77,13 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     default:
       return loading;
   }
+}
+
+/** Sign in again and come back to this account page. */
+function SignInAgain() {
+  const t = useT();
+  const pathname = usePathname();
+  return <Link href={loginPath(pathname)} className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>;
 }
 
 export function AccountNav() {
@@ -117,7 +125,7 @@ function AccountError({ error, onRetry }: { error: unknown; onRetry: () => void 
   if (isSessionProblem(error)) {
     return (
       <Alert tone="warning" live="polite" title={t("apiErrors.session_expired")}>
-        <Link href="/auth/login?next=%2Faccount" className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>
+        <SignInAgain />
       </Alert>
     );
   }

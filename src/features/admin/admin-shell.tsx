@@ -21,6 +21,8 @@ import { EmptyState } from "@/components/ui/states";
 import { ShieldAlert } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { useLocation } from "react-router";
+import { loginPath } from "@/lib/auth/paths";
 
 // ---------- unsaved changes guard ----------
 interface GuardValue { setDirty: (dirty: boolean) => void; go: (href: string) => void }
@@ -169,9 +171,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   // If the Supabase session ends while the page is open (expiry, revocation, sign-out in another tab), leave the admin.
   const authStatus = auth.status;
+  const { pathname, search } = useLocation();
   useEffect(() => {
-    if (authStatus === "signed_out" && !signingOut.current) router.replace("/auth/login?status=expired&next=%2Fadmin");
-  }, [authStatus, router]);
+    if (authStatus === "signed_out" && !signingOut.current) router.replace(loginPath(`${pathname}${search}`, "expired")); // sign-in returns to this page
+  }, [authStatus, router, pathname, search]);
 
   return (
     <GuardContext.Provider value={guard}>

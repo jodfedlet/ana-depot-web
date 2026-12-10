@@ -140,7 +140,7 @@ async function buildWeb(ctx, name, env) {
 }
 async function serveWeb(ctx, name, port) {
   startDetached(`web-${port}`, "npx", ["wrangler", "dev", "--config", "wrangler.dev.jsonc", "--port", String(port), "--ip", "127.0.0.1"], { logFile: path.join(ctx.logs, `serve-${name}.log`) });
-  await waitFor(() => httpOk(`http://127.0.0.1:${port}/fr`), { timeoutMs: 120000, what: `the ${name} build on :${port}` });
+  await waitFor(() => httpOk(`http://127.0.0.1:${port}/`), { timeoutMs: 120000, what: `the ${name} build on :${port}` });
 }
 async function startStubSupabase(ctx) {
   startDetached("stub-supabase", "node", ["e2e/stub-supabase/stub.mjs"], { logFile: path.join(ctx.logs, "stub-supabase.log") });
