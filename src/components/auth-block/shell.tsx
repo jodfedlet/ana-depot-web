@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { BrandMark } from "@/components/layout/wordmark";
-import { WHOLESALE_ART } from "@/features/home/campaign";
 import { useT } from "@/i18n/provider";
 
 /**
@@ -16,7 +15,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
   return (
     <div className="auth-block grid lg:min-h-[calc(100dvh-8rem)] lg:grid-cols-2">
       <aside aria-label={t("auth.shell.label")} className="on-deep relative order-last flex flex-col overflow-hidden bg-brand-900 text-white lg:order-first">
-        <div className="relative z-10 px-4 py-8 sm:px-10 lg:px-14 lg:pt-14 xl:px-20">
+        <div className="relative z-10 px-4 py-8 sm:px-10 lg:my-auto lg:px-14 lg:py-14 xl:px-20">
           <BrandMark tone="light" className="hidden size-12 lg:block" />
           <p className="text-eyebrow text-brand-200 lg:mt-8">{t("auth.shell.eyebrow")}</p>
           <p className="text-h1 mt-3 max-w-md text-balance text-white">{t("auth.shell.title")}</p>
@@ -29,7 +28,6 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
             ))}
           </ul>
         </div>
-        <img src={WHOLESALE_ART.src} srcSet={WHOLESALE_ART.srcSet} sizes="50vw" width={WHOLESALE_ART.width} height={WHOLESALE_ART.height} alt="" loading="lazy" decoding="async" className="mt-auto hidden max-h-[45%] min-h-0 w-full flex-1 object-cover object-bottom [mask-image:linear-gradient(to_bottom,transparent,black_35%)] lg:block" />
       </aside>
       <div className="flex min-w-0 items-center justify-center px-0 py-6 sm:px-6 sm:py-12">
         <div className="w-full max-w-md">{children}{footer}</div>

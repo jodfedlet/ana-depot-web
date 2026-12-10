@@ -31,7 +31,7 @@ async function stub(page, state) {
 const card = { fr: /par carte|carte en ligne|Carte en ligne|Stripe/, ht: /ak kat|ak kat\b|kat sou entènèt|Kat sou entènèt|Stripe/ };
 
 const products = (await publicApi("/products?size=30")).items ?? [];
-const plain = products.find((p) => !(p.variants ?? []).length && (p.availableQuantity ?? 1) > 0 && (p.prices ?? []).length > 0);
+const plain = products.find((p) => !(p.variants ?? []).length && p.availability !== "OUT_OF_STOCK" && (p.prices ?? []).length > 0); // it must be purchasable: the check adds it to the cart
 if (!plain) { console.error("seed the catalog first (e2e/storefront/seed.py)"); process.exit(2); }
 
 async function withState(state, lang, width, fn) {

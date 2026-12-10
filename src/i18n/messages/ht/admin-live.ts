@@ -3,6 +3,10 @@ import type { adminLive as frAdminLive } from "../fr/admin-live";
 /** Haitian Creole: NOT yet reviewed by a native speaker. */
 export const adminLive: typeof frAdminLive = {
   adminDash: {
+    closedTitle: "Boutik la pa ka resevwa kòmand",
+    closedOff: "Retrè nan magazen an dezaktive : kliyan yo ka ranpli panye yo men yo pa ka voye kòmand lan.",
+    closedNone: "Retrè a poko konfigire (non magazen an, adrès, vil, telefòn). Kliyan yo pa ka voye kòmand.",
+    closedAction: "Konfigire retrè a",
     launchTitle: "Pare pou louvri",
     launchNote: "Kontwòl sa a li reglaj ki deja anrejistre yo. Li pa envante okenn kowòdone epi li pa mande pou ekri paj legal yo.",
     launchReady: "Pare",
@@ -193,6 +197,9 @@ export const adminLive: typeof frAdminLive = {
     sku: "Referans (SKU)",
     slug: "Adrès wèb (si ou vle)",
     slugHint: "Nou jenere l dapre non an si ou kite l vid.",
+    stockMissingTitle: "Dènye etap : anrejistre stòk la",
+    stockMissingText: "Toutotan pa gen stòk anrejistre, boutik la ka montre pwodwi sa a kòm fini epi kliyan yo pa ka mete l nan panye.",
+    stockMissingAction: "Anrejistre stòk la",
     viewInStore: "Wè l nan boutik la",
     fieldNames: { sku: "Referans", slug: "Adrès", categoryId: "Kategori", "name.fr": "Non (franse)", "name.ht": "Non (kreyòl)", prices: "Pri", variants: "Varyant", attributes: "Karakteristik" },
     sub: { retail: "pri detay", sale: "pri pwomosyon", minOrderQuantity: "kantite minimòm", tiers: "nivo pri an gwo", sku: "referans", axisValues: "opsyon", position: "pozisyon" },

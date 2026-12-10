@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { OrderLines } from "@/components/ui/order-lines";
 import { MoneyRows } from "@/components/ui/price";
@@ -20,6 +20,7 @@ import { useTrackedReservation } from "@/lib/api/reservation-hooks";
 import { useSession } from "@/lib/auth/use-session";
 import { useOnline } from "@/lib/pwa/store";
 import { normalizeReference, rememberAccess } from "@/lib/reservations/access-store";
+import type { ReservationStatus } from "@/lib/reservations/types";
 import { focusFirstInvalid, isBlank } from "@/lib/validation";
 import { CancelReservation } from "./cancel-reservation";
 import { ManualPaymentPanel } from "./manual-payment-panel";
@@ -27,6 +28,9 @@ import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
 import { ReservationStatusPanel } from "./status-panel";
 import { PaymentBalances, PaymentHistory, PaymentStatusBadge, PickupInfoFor, ReservationStatusBadge, SectionCard, Timeline, orderLinesOf, useCustomerTimeline } from "./shared";
+
+/** Nothing more will happen to these: the page offers where to go next. */
+const FINISHED: ReservationStatus[] = ["collected", "rejected", "cancelled", "expired"];
 
 /** /reservations — guest lookup. The reference alone is never enough: the phone number is verified by the server too. */
 export function LookupForm() {
@@ -79,6 +83,7 @@ export function LookupForm() {
         <Button type="submit" size="lg" full loading={loading} disabled={!online}>{t("track.lookup.submit")}</Button>
         <p className="text-caption flex gap-2 text-ink-muted"><Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />{t("track.lookup.privacy")}</p>
       </form>
+      <p className="text-label mt-4 text-center"><Link href="/info/contact" className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4">{t("product.closedContact")}</Link></p>
     </div>
   );
 }
@@ -147,6 +152,12 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
       </div>
 
       <ReservationStatusPanel view={view} />
+      {FINISHED.includes(view.status) && (
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="/products">{t("cart.continueBrowsing")}</ButtonLink>
+          <ButtonLink href="/info/contact" variant="outline">{t("product.closedContact")}</ButtonLink>
+        </div>
+      )}
       {view.expiresAt && view.status === "ready_for_pickup" && <Alert tone="info">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</Alert>}
 
       {view.canCancel && (

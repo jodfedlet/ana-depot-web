@@ -31,7 +31,7 @@ const availabilityOf = (a: string): Availability => (AVAILABILITY as Record<stri
 
 export function toCategory(dto: CategoryDto, locale: Locale): Category {
   const name = pickText(dto.name, locale) || dto.slug;
-  return { slug: dto.slug, name, description: pickText(dto.description, locale), image: { src: safeImageUrl(dto.imageUrl) ?? PLACEHOLDER_IMAGE, alt: name } };
+  return { slug: dto.slug, name, description: pickText(dto.description, locale), image: { src: safeImageUrl(dto.imageUrl) ?? PLACEHOLDER_IMAGE, alt: name }, productCount: dto.productCount };
 }
 
 /** One currency block -> `Pricing` in minor units; null when any retail/sale amount is malformed (that currency is then simply not offered). */

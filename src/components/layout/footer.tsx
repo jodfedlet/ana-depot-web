@@ -23,11 +23,11 @@ export function Footer() {
   const { view, loading, error: pickupError } = usePickupView();
   const loc = view?.location?.addressLine ? view.location : null;
   return (
-    <footer className="on-deep mt-20 bg-brand-900 text-brand-100 sm:mt-28">
-      <div className="container-page grid gap-8 border-b border-white/15 py-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16 lg:py-14">
+    <footer className="on-deep mt-16 bg-brand-900 text-brand-100 sm:mt-24">
+      <div className="container-page grid gap-6 border-b border-white/15 py-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16 lg:py-10">
         <div className="space-y-4">
           <Wordmark tone="light" size="lg" />
-          <p className="max-w-md font-display text-xl leading-snug tracking-tight text-white sm:text-2xl">{t("site.description")}</p>
+          <p className="text-label max-w-md font-normal text-brand-100">{t("site.description")}</p>
         </div>
         <div>
           <h2 className={heading}>{t("footer.contact")}</h2>

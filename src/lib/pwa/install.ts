@@ -9,7 +9,7 @@ export const DISMISS_MS = 60 * 24 * 60 * 60 * 1000;
 export const MIN_VISITS = 2;
 
 /** Pages where an install card would interrupt a task (reserving, tracking, signing in, administration). */
-const QUIET = /^\/(fr|ht)\/(reserve|reservations|auth|admin|account)(\/|$)/;
+const QUIET = /^\/(reserve|reservations|payment|auth|admin|account)(\/|$)/;
 export const isQuietPath = (pathname: string): boolean => QUIET.test(pathname);
 
 export interface OfferInput {

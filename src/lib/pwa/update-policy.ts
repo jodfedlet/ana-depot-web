@@ -16,7 +16,7 @@ export const UPDATE_RELOAD_COOLDOWN_MS = 60_000;
 export const UPDATE_IDLE_MS = 5 * 60_000;
 
 /** Reserving, tracking/paying a reservation and signing in (including the second factor) are multi-step: a reload there is never "free". */
-const BLOCKED = /^\/(fr|ht)\/(reserve|reservations|auth|payment)(\/|$)/;
+const BLOCKED = /^\/(reserve|reservations|auth|payment)(\/|$)/;
 export const isUpdateBlockedPath = (pathname: string): boolean => BLOCKED.test(pathname);
 
 export interface UpdateContext {

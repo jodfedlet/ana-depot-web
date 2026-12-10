@@ -1,6 +1,6 @@
 
 import { ArrowLeft, ShieldCheck, ShoppingBag, Store, Trash2 } from "lucide-react";
-import Image from "@/components/ui/smart-image";
+import { ProductImage } from "@/components/ui/product-image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { formatMoney } from "@/lib/money";
 import { useCart } from "@/lib/stores/cart-store";
 import { useOnline } from "@/lib/pwa/store";
 import { PaymentNotice } from "@/features/reservations/payment-notice";
+import { OrderingClosedNotice, useOrdering } from "@/features/reservations/ordering";
 
 export function CartView() {
   const t = useT();
@@ -27,6 +28,7 @@ export function CartView() {
   const toast = useToast();
   const check = useCartCheck(cart.lines);
   const online = useOnline();
+  const ordering = useOrdering();
   const issues = check.issues;
 
   if (!cart.ready) return <CartSkeleton />;
@@ -39,7 +41,7 @@ export function CartView() {
     );
   }
 
-  const blocked = Object.keys(issues).length > 0 || cart.mixedCurrency;
+  const blocked = Object.keys(issues).length > 0 || cart.mixedCurrency || ordering.closed;
   const currencies = [...new Set(cart.lines.map((line) => line.unitPrice.currency))];
   const changed = Object.values(issues).some((i) => i.kind === "changed");
   const shortage = Object.values(issues).some((i) => i.kind === "unavailable" || i.kind === "insufficient");
@@ -75,14 +77,14 @@ export function CartView() {
             const max = room === undefined ? undefined : Math.max(line.pricing.minQty, room);
             return (
               <li key={line.key} className="grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-3 py-5 first:pt-0 sm:grid-cols-[8rem_1fr_auto] sm:gap-x-6">
-                <Link href={`/products/${line.slug}`} className="relative block aspect-square self-start overflow-hidden rounded-card bg-sand-100">
-                  <Image src={line.image.src} alt={line.image.alt} fill sizes="128px" className="object-cover" />
+                <Link href={`/products/${line.slug}`} className="block self-start overflow-hidden rounded-card">
+                  <ProductImage image={line.image} sizes="128px" />
                 </Link>
                 <div className="min-w-0">
                   <h2 className="text-h3"><Link href={`/products/${line.slug}`} className="hover:underline underline-offset-2">{line.name}</Link></h2>
                   {line.variantLabel && <p className="text-caption mt-0.5 text-ink-soft">{line.variantLabel}</p>}
                   <Price price={line.unitPrice} compareAt={line.priceKind !== "retail" && line.pricing.retail > line.unitPrice.amount ? { amount: line.pricing.retail, currency: line.unitPrice.currency } : undefined} unit={line.unit} size="sm" className="mt-1.5" />
-                  {line.priceKind === "wholesale" && <Badge className="mt-2 bg-ochre-100 text-ochre-800">{t("pricing.wholesaleApplied")}</Badge>}
+                  {line.priceKind === "wholesale" && <Badge tone="wholesale" className="mt-2">{t("pricing.wholesaleApplied")}</Badge>}
                   {next && next.saving > 0 && (
                     <p className="text-caption mt-2 font-medium text-ochre-800">{t("pricing.addMore", { more: next.moreNeeded, unit: unitLabel(line.unit, next.moreNeeded), price: formatMoney({ amount: next.unitPrice, currency: line.pricing.currency }, locale) })}</p>
                   )}
@@ -113,6 +115,7 @@ export function CartView() {
           <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
           {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-3 font-normal text-ink-soft" valueClassName="text-figure text-2xl text-ink" />}
           <p className="text-caption mt-4 text-ink-muted">{t("cart.note")}</p>
+          <OrderingClosedNotice className="mt-4" />
           {blocked || !online ? <Button size="lg" full className="mt-5" disabled>{t("cart.reserve")}</Button> : <ButtonLink href="/reserve" size="lg" full className="mt-5">{t("cart.reserve")}</ButtonLink>}
           {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
         </div>

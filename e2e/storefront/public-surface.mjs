@@ -103,6 +103,7 @@ await run("policies", async () => {
   for (const locale of ["fr", "ht"]) {
     for (const slug of ["terms", "privacy", "returns", "reservation-policy", "cookies", "pickup"]) {
       await page.goto(inLanguage(`/info/${slug}`, locale), { waitUntil: "domcontentloaded" });
+      await page.locator("main h1").waitFor(); // the app renders after the document: reading earlier reads an empty shell
       const t = norm(await page.locator("body").innerText());
       check(`${locale}/${slug}: real content, not a placeholder`, t.length > 600 && !/coming soon|à rédiger|à compléter|a ranpli|lorem ipsum|TODO|\[.*à définir.*\]/i.test(t), `${t.length} chars`);
       check(`${locale}/${slug}: no delivery claim, no invented street address, no payment method that does not exist`, !/nous livrons|livraison à domicile|nou livre|\d{2,} (rue|avenue|rit).{0,40}(Port-au-Prince|Pétion|Delmas)/i.test(t) && !/Stripe/.test(t));

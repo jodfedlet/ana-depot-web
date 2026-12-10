@@ -1,8 +1,9 @@
 
-import { ShieldCheck, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Check, MapPin, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Link } from "@/components/navigation/link";
 import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
 import { PriceTiersTable } from "@/components/ui/price-tiers";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
@@ -13,7 +14,10 @@ import { useLocale, useT } from "@/i18n/provider";
 import { buildCartLine } from "@/lib/cart";
 import { snapshotFor, unitPriceFor } from "@/lib/catalog/pricing";
 import { inCurrency } from "@/lib/catalog/offers";
-import { useDisplayCurrency } from "@/lib/currency/display-currency";
+import { setDisplayCurrency, useDisplayCurrency } from "@/lib/currency/display-currency";
+import { isSupportedCurrency } from "@/lib/money";
+import { usePickupView } from "@/lib/api/pickup-hooks";
+import { OrderingClosedNotice, useOrdering } from "@/features/reservations/ordering";
 import type { Product } from "@/lib/catalog-types";
 import { availabilityTone, findVariant, hasVariants } from "@/lib/product";
 import { useCart } from "@/lib/stores/cart-store";
@@ -40,6 +44,9 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const cart = useCart();
   const toast = useToast();
   const currency = useDisplayCurrency();
+  const ordering = useOrdering();
+  const { view: pickup } = usePickupView();
+  const place = pickup?.status === "available" && pickup.location.addressLine ? pickup.location : null;
   const product = useMemo(() => inCurrency(allOffers, currency), [allOffers, currency]);
   const otherOffers = allOffers.offers.filter((o) => o.currency !== currency);
   const [selection, setSelection] = useState(() => initialSelection(allOffers));
@@ -84,6 +91,8 @@ export function ProductExperience({ product: allOffers, children }: { product: P
     if (add()) toast.show({ tone: "success", message: t("product.addedQty", { qty: quantity, unit: unitLabel(allOffers.unit, quantity), name: allOffers.name }), action: { label: t("product.viewCart"), href: "/cart" } });
   };
   const reserveNow = () => { if (add()) router.push("/reserve"); };
+  /** What the cart already holds of this exact article (this variant, any currency): said here so nobody adds it twice by doubt. */
+  const inCart = cart.lines.filter((l) => l.productId === allOffers.id && l.variantId === variant?.id).reduce((n, l) => n + l.quantity, 0);
 
   const addLabel = availability === "out_of_stock" ? t("product.outOfStock") : t("product.addToCart");
   const showCompare = product && (up.kind === "sale" ? snap.retail : up.kind === "wholesale" && snap.retail > up.unitPrice ? snap.retail : undefined);
@@ -103,7 +112,14 @@ export function ProductExperience({ product: allOffers, children }: { product: P
           ) : (
             <div className="space-y-1">
               <p className="text-body text-ink">{t("pricing.noPrice", { currency })}</p>
-              {otherOffers.map((o) => <p key={o.currency} className="text-label text-ink-soft">{t("pricing.onlyIn", { currency: o.currency })} <MoneyText value={o.price} /></p>)}
+              {otherOffers.map((o) => (
+                <div key={o.currency} className="pt-2">
+                  <p className="text-label text-ink-soft">{t("pricing.onlyIn", { currency: o.currency })} <MoneyText value={o.price} /></p>
+                  {isSupportedCurrency(o.currency) && (
+                    <Button size="lg" full className="mt-3" onClick={() => isSupportedCurrency(o.currency) && setDisplayCurrency(o.currency)}>{t("product.buyIn", { currency: o.currency })}<ArrowRight aria-hidden className="size-4" /></Button>
+                  )}
+                </div>
+              ))}
             </div>
           )}
           {allOffers.unitNote && <p className="text-caption mt-1 text-ink-soft">{allOffers.unitNote}</p>}
@@ -111,7 +127,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
             {catalogLive
               ? <Badge tone={availabilityTone[availability]}>{t(`availability.${availability}`)}</Badge>
               : <span data-testid="availability-unchecked"><Badge tone="neutral">{t("pwa.availabilityUnchecked")}</Badge></span>}
-            {product && up.kind === "wholesale" && <Badge className="bg-ochre-100 text-ochre-800">{t("pricing.wholesaleApplied")}</Badge>}
+            {product && up.kind === "wholesale" && <Badge tone="wholesale">{t("pricing.wholesaleApplied")}</Badge>}
           </div>
           {availability === "preorder" && <p className="text-caption mt-2 text-ink-soft">{t("product.preorderNote")}</p>}
         </div>
@@ -143,14 +159,28 @@ export function ProductExperience({ product: allOffers, children }: { product: P
                 <ShoppingBag aria-hidden className="size-5" />
                 {addLabel}
               </Button>
-              <Button size="lg" full variant="outline" disabled={!canBuy} onClick={reserveNow}>{t("product.reserveNow")}</Button>
+              <Button size="lg" full variant="outline" disabled={!canBuy || ordering.closed} onClick={reserveNow}>{t("product.reserveNow")}</Button>
             </div>
+            {availability === "out_of_stock" && allOffers.categorySlug && (
+              <p className="text-label">
+                <Link href={`/products?category=${allOffers.categorySlug}`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-700 underline underline-offset-4">{t("product.seeCategory")}<ArrowRight aria-hidden className="size-4" /></Link>
+              </p>
+            )}
+            {inCart > 0 && (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-success-bg px-4 py-3">
+                <p className="text-label inline-flex items-center gap-2 font-semibold text-success-fg"><Check aria-hidden className="size-4" />{t("product.inCart", { qty: `${inCart} ${unitLabel(allOffers.unit, inCart)}` })}</p>
+                <ButtonLink href="/cart" variant="ghost">{t("product.viewCart")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+              </div>
+            )}
           </div>
         )}
 
+        <OrderingClosedNotice className="mt-5" />
+
         <ul className="text-label mt-5 grid gap-2.5 rounded-card bg-sand-50 p-4 font-normal text-ink-soft">
-          <li className="flex gap-2.5"><PaymentNotice /></li>
-          <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" />{t("product.needsApproval")}</li>
+          {place && <li className="flex gap-2.5"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span><span className="font-semibold text-ink">{place.storeName}</span> — {place.addressLine}, {place.city}</span></li>}
+          <li className="flex gap-2.5"><Banknote aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
+          <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("product.needsApproval")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></span></li>
         </ul>
       </div>
 

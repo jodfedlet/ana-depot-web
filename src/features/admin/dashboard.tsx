@@ -84,6 +84,15 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   return (
     <div className="space-y-8" aria-busy={res.loading}>
       {res.error != null && <AdminErrorState error={res.error} onRetry={res.reload} />}
+      {pickup && pickupState !== "on" && (
+        <section aria-labelledby="closed-title" className="flex flex-col gap-4 border-l-3 border-warning-fg bg-warning-bg p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="closed-title" className="text-h3">{t("adminDash.closedTitle")}</h2>
+            <p className="text-label mt-1 font-normal text-ink-soft">{t(pickupState === "off" ? "adminDash.closedOff" : "adminDash.closedNone")}</p>
+          </div>
+          <ButtonLink href="/admin/pickup-settings" className="shrink-0">{t("adminDash.closedAction")}</ButtonLink>
+        </section>
+      )}
       <NotificationsAlert />
 
       {/* What is happening now: the open orders as the path they travel, oldest stage first. */}
@@ -204,7 +213,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
         <ul className="mt-3 divide-y divide-line">
           {launch.map((item) => (
             <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-              <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>
+              {item.status === "missing" ? <Link href={item.id === "product" ? "/admin/products/new" : "/admin/pickup-settings"} className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-4">{t(`adminDash.launchItem.${item.id}`)}</Link> : <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>}
               <span className={`text-caption font-semibold ${item.status === "ready" ? "text-brand-700" : item.status === "missing" ? "text-warning-fg" : "text-ink-muted"}`}>{t(item.status === "ready" ? "adminDash.launchReady" : item.status === "missing" ? "adminDash.launchMissing" : "adminDash.launchUnknown")}</span>
               {item.id === "policies" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchPoliciesReady")}</p>}
             </li>

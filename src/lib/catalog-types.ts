@@ -7,7 +7,7 @@ export type Availability = "in_stock" | "low_stock" | "out_of_stock" | "preorder
 
 export interface ProductImage { src: string; alt: string }
 
-export interface Category { slug: string; name: string; description: string; image: ProductImage }
+export interface Category { slug: string; name: string; description: string; image: ProductImage; productCount?: number }
 
 export interface ProductOptionValue { value: string; swatch?: string }
 export interface ProductOption { name: string; values: ProductOptionValue[] }

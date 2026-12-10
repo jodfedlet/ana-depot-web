@@ -165,14 +165,14 @@ await run("B. interface, signed-in customer", async () => {
   await page.getByRole("button", { name: /enregistrer/i }).first().click(); await settle(page);
   check("saving the profile refreshes the context: the header now shows the customer record's name", (await body(page)).includes("Compte de Marie Joseph"), (await body(page)).match(/Compte de [^\n]*/)?.[0]);
   // preferences
-  check("the preferred-currency form is offered (capability EDIT_PREFERENCES), showing the stored USD", (await page.locator("select").last().inputValue()) === "USD");
-  await page.locator("select").last().selectOption("HTG");
+  check("the preferred-currency form is offered (capability EDIT_PREFERENCES), showing the stored USD", (await page.locator("main select").last().inputValue()) === "USD");
+  await page.locator("main select").last().selectOption("HTG");
   await page.getByRole("button", { name: /enregistrer la préférence/i }).click(); await settle(page);
   check("changing it goes through the API (PUT /api/v1/me/preferences)", count(calls, "PUT /api/v1/me/preferences") === 1);
   const t3 = await tokenFor(customer.email);
   check("and a new session sees HTG", (await api("GET", "/api/v1/me", t3.access)).json.preferences.currency === "HTG");
   await page.reload(); await settle(page);
-  check("after a reload the form shows what the API holds", (await page.locator("select").last().inputValue()) === "HTG");
+  check("after a reload the form shows what the API holds", (await page.locator("main select").last().inputValue()) === "HTG");
 
   // ---- suspension by the owner (real staff authorization) ----
   const ownerTok = await tokenFor(owner.email, OWNER_PASSWORD);

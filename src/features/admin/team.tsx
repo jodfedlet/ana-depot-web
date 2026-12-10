@@ -59,7 +59,7 @@ export function TeamView() {
   const session = useAdminSession();
   const shownInvitations = (invitations.data ?? []).filter((i) => history || i.status === "PENDING");
   const canEdit = (m: StaffMemberDto) => !m.you && !m.identityManaged && (session.role === "OWNER" || m.role !== "OWNER");
-  const nameOf = (m: StaffMemberDto) => m.displayName ?? (m.initial ? t("adminTeam.initialAdmin") : (m.note ?? t("adminTeam.unknownName")));
+  const nameOf = (m: StaffMemberDto) => m.displayName ?? (m.initial ? t("adminTeam.initialAdmin") : ((m.identityManaged ? null : m.note) ?? t("adminTeam.unknownName")));
 
   return (
     <div className="space-y-8">
