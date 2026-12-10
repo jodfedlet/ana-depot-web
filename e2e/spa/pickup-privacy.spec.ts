@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => stubBackend(page));
 
 test("F3: disabled pickup shows only the owner's message, never the address, phone or instructions (even if an older API still sends them)", async ({ page }) => {
   await pickup(page, { status: "disabled", unavailableMessage: { fr: "Retrait suspendu pour inventaire", ht: "Retrè sispann" }, location, instructions, openingHoursAreDefault: false });
-  await page.goto("/fr");
+  await page.goto("/");
   await expect(page.getByText("Retrait suspendu pour inventaire").first()).toBeVisible();
   const body = await page.locator("body").innerText();
   for (const secret of ["12, rue Témoin", "+509 4444 5555", "interne@example.test", "Consigne interne témoin"]) expect(body).not.toContain(secret);
@@ -27,7 +27,7 @@ test("F3: disabled pickup shows only the owner's message, never the address, pho
 
 test("F2: an available pickup without published contact shows the address but no phone or e-mail", async ({ page }) => {
   await pickup(page, { status: "available", unavailableMessage: null, location: { ...location, phone: null, email: null }, instructions, openingHoursAreDefault: false });
-  await page.goto("/fr");
+  await page.goto("/");
   await expect(page.getByText("12, rue Témoin").first()).toBeVisible();
   await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toContain("+509 4444 5555");

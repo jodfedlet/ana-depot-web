@@ -28,7 +28,7 @@ await run("signup-validation", async () => {
   section("B. Sign-up form: validation and error handling (no account is created)");
   for (const [width, tag] of [[1280, "desktop"], [390, "mobile"]]) {
     const { ctx, page } = await newPage(browser, { width });
-    await page.goto(`${env.WEB}/fr/auth/sign-up`, { waitUntil: "networkidle" });
+    await page.goto(`${env.WEB}/auth/sign-up`, { waitUntil: "networkidle" });
     await shot(page, `customer/auth-signup-form-${tag}`);
     check(`sign-up page @${tag}: labelled fields for e-mail, password and confirmation, one submit button, no horizontal overflow`, (await page.getByLabel("E-mail").count()) === 1 && (await page.getByLabel("Confirmer le mot de passe").count()) === 1 && (await page.getByRole("button", { name: "Créer le compte" }).count()) === 1 && (await overflow(page)) <= 1);
     await page.getByRole("button", { name: "Créer le compte" }).click();
@@ -58,7 +58,7 @@ await run("signup-validation", async () => {
 await run("signin-errors", async () => {
   section("C. Sign-in and recovery against the hosted project: errors without account enumeration");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/auth/login`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/login`, { waitUntil: "networkidle" });
   await shot(page, "customer/auth-login-form");
   await page.getByLabel("E-mail").fill(nobody);
   await page.getByLabel("Mot de passe", { exact: true }).fill("Wrong-pass-0000");
@@ -69,7 +69,7 @@ await run("signin-errors", async () => {
   check("invalid credentials: a clear, generic error is shown and the person stays on the sign-in page", !!shown && page.url().includes("/auth/login"), text.slice(0, 140));
   check("the error does not reveal whether the e-mail address has an account", !/n'existe pas|introuvable|aucun compte|not found|no user/i.test(text));
   check("no session was created (no Supabase auth cookie or storage entry)", !(await ctx.cookies()).some((c) => /^sb-.*auth-token/.test(c.name)));
-  await page.goto(`${env.WEB}/fr/auth/forgot-password`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/forgot-password`, { waitUntil: "networkidle" });
   await shot(page, "customer/auth-forgot-password-form");
   await page.getByLabel("E-mail").fill(nobody);
   await page.getByRole("button", { name: /Envoyer|Réinitialiser|lien/i }).first().click();
@@ -82,26 +82,26 @@ await run("signin-errors", async () => {
 await run("protected", async () => {
   section("D. Protected pages and redirects without a session");
   const { ctx, page } = await newPage(browser);
-  for (const p of ["/fr/account", "/fr/account/profile", "/fr/account/reservations", "/fr/admin", "/fr/admin/dashboard", "/fr/admin/products", "/fr/admin/reservations", "/fr/admin/team", "/fr/admin/settings"]) {
+  for (const p of ["/account", "/account/profile", "/account/reservations", "/admin", "/admin/dashboard", "/admin/products", "/admin/reservations", "/admin/team", "/admin/settings"]) {
     await page.goto(`${env.WEB}${p}`, { waitUntil: "domcontentloaded" });
     const redirected = await page.waitForURL(/\/auth\/login/, { timeout: 25000 }).then(() => true).catch(() => false);
     const t = await bodyText(page);
     check(`${p} without a session goes to sign-in, with no account or administration content`, redirected && !/Tableau de bord|Mes commandes|Équipe/.test(t), page.url().replace(env.WEB, ""));
   }
   // DEFECT PROBE: a deep link should survive the sign-in round trip (next= keeps the requested path)
-  for (const [p, area] of [["/fr/account/reservations", "account"], ["/fr/admin/reservations", "admin"]]) {
+  for (const [p, area] of [["/account/reservations", "account"], ["/admin/reservations", "admin"]]) {
     await page.goto(`${env.WEB}${p}`, { waitUntil: "domcontentloaded" });
     await page.waitForURL(/\/auth\/login/, { timeout: 25000 }).catch(() => {});
     const next = decodeURIComponent(new URL(page.url()).searchParams.get("next") ?? "");
-    check(`after sign-in the person returns to the page they asked for (${p}): next= keeps the requested ${area} path`, next === p.replace(/^\/fr/, ""), `next=${next}`);
+    check(`after sign-in the person returns to the page they asked for (${p}): next= keeps the requested ${area} path`, next === p, `next=${next}`);
   }
-  await page.goto(`${env.WEB}/fr/admin`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${env.WEB}/admin`, { waitUntil: "domcontentloaded" });
   await page.waitForURL(/\/auth\/login/, { timeout: 25000 });
   await shot(page, "customer/protected-admin-redirects-to-login");
-  await page.goto(`${env.WEB}/fr/account`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${env.WEB}/account`, { waitUntil: "domcontentloaded" });
   await page.waitForURL(/\/auth\/login/, { timeout: 25000 });
   await shot(page, "customer/protected-account-redirects-to-login");
-  await page.goto(`${env.WEB}/fr/auth/update-password`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/update-password`, { waitUntil: "networkidle" });
   check("the new-password page is not usable without a recovery session (no way to set a password anonymously)", (await page.getByLabel(/Nouveau mot de passe/i).count()) === 0 || /auth\/login|expir|invalide/i.test(page.url() + (await bodyText(page))));
   await shot(page, "customer/auth-update-password-without-session");
   const field = page.getByLabel(/Nouveau mot de passe/i).first();
@@ -113,11 +113,11 @@ await run("protected", async () => {
     check("submitting it anyway gives a readable message (no raw error code, no success)", !!msg && !/AuthSessionMissing|Auth session missing|undefined|\[object/i.test(await bodyText(page)) && !/mis à jour|enregistré avec succès/i.test(await bodyText(page)), (await bodyText(page)).replace(/\s+/g, " ").slice(0, 160));
   }
   for (const target of ["https://evil.example/phish", "//evil.example/phish", "/\\evil.example", "javascript:alert(1)"]) {
-    await page.goto(`${env.WEB}/fr/auth/callback?code=bogus&next=${encodeURIComponent(target)}`, { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto(`${env.WEB}/auth/callback?code=bogus&next=${encodeURIComponent(target)}`, { waitUntil: "networkidle" }).catch(() => {});
     check(`callback with next=${target.slice(0, 26)}: stays on this site (no open redirect) and shows an error, not a session`, new URL(page.url()).origin === new URL(env.WEB).origin && /auth\/(error|login)/.test(page.url()), page.url().replace(env.WEB, ""));
   }
   await shot(page, "customer/auth-callback-error-page");
-  await page.goto(`${env.WEB}/fr/auth/login?next=${encodeURIComponent("//evil.example")}`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/login?next=${encodeURIComponent("//evil.example")}`, { waitUntil: "networkidle" });
   check("a hostile next= on the sign-in page is not turned into a link off this site", (await page.locator("a[href*='evil.example']").count()) === 0);
   await ctx.close();
 });
@@ -125,12 +125,12 @@ await run("protected", async () => {
 await run("creole", async () => {
   section("E. The authentication pages in Haitian Creole");
   const { ctx, page } = await newPage(browser);
-  for (const p of ["/ht/auth/login", "/ht/auth/sign-up", "/ht/auth/forgot-password"]) {
-    await page.goto(`${env.WEB}${p}`, { waitUntil: "networkidle" });
+  for (const p of ["/auth/login", "/auth/sign-up", "/auth/forgot-password"]) {
+    await page.goto(`${env.WEB}${p}?lang=ht`, { waitUntil: "networkidle" });
     const t = await bodyText(page);
     check(`${p}: Haitian Creole, no French leftovers on the main controls and no raw translation key`, !/Se connecter|Créer le compte|Mot de passe oublié/.test(t) && !/^[a-z]+(\.[A-Za-z]+){2,}$/m.test(t), t.slice(0, 80));
   }
-  await page.goto(`${env.WEB}/ht/auth/sign-up`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/sign-up?lang=ht`, { waitUntil: "networkidle" });
   await shot(page, "customer/auth-signup-form-creole");
   await ctx.close();
 });

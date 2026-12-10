@@ -5,7 +5,7 @@
  * content, language and currency persistence, security headers, what the public API never exposes, hostile input (XSS and SQL injection inputs asserted to be INERT, not merely sent),
  * tracking protection (identical answers, brute-force limit, spoofed forwarding headers), keyboard and form accessibility, error recovery when the API is unreachable, empty states.
  */
-import { bodyText, check, env, launch, newPage, overflow, pageErrors, results, section, settle, shot, until } from "./lib.mjs";
+import { bodyText, check, env, inLanguage, launch, newPage, overflow, pageErrors, results, section, settle, shot, until } from "./lib.mjs";
 
 const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, `${String(e.message).split("\n")[0]} @ ${(String(e.stack).match(/public-surface\.mjs:(\d+)/) ?? [])[1] ?? "?"}`); } };
@@ -27,7 +27,7 @@ await run("pages", async () => {
       const { ctx, page } = await newPage(browser, { width });
       page.on("requestfailed", (r) => { if (/\/api\/v1\//.test(r.url()) || r.url().startsWith(env.WEB)) failedRequests.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`); });
       for (const path of PAGES) {
-        const res = await page.goto(`${env.WEB}/${locale}${path}`, { waitUntil: "domcontentloaded" });
+        const res = await page.goto(inLanguage(path, locale), { waitUntil: "domcontentloaded" });
         await settle(page, 200);
         const text = norm(await page.locator("body").innerText());
         const label = `${locale}${path || "/"} @${width}`;
@@ -64,7 +64,7 @@ await run("browser-api-origin", async () => {
     const url = new URL(response.url());
     return url.origin === apiOrigin && url.pathname === "/api/v1/categories" && response.request().method() === "GET";
   }, { timeout: 10000 }).catch(() => null);
-  await page.goto(`${env.WEB}/fr/products`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${env.WEB}/products`, { waitUntil: "domcontentloaded" });
   await categoriesResponse;
   await settle(page, 500);
 
@@ -73,7 +73,7 @@ await run("browser-api-origin", async () => {
   check("the browser sends public API traffic to the configured API origin, never the same-origin proxy", businessCalls.length > 0 && businessCalls.every((call) => call.origin === apiOrigin), [...new Set(businessCalls.map((call) => call.origin))].join(", "));
   check("GET /api/v1/categories has the exact configured backend Request URL", !!categories && categories.url === `${env.API.replace(/\/$/, "")}/api/v1/categories`, categories?.url);
   check("the categories request returns 200 and its response exposes the matching correlation id", !!categories && categories.status === 200 && /^[A-Za-z0-9_-]{8,64}$/.test(categories.request.headers()["x-correlation-id"] ?? "") && categories.responseCorrelationId === categories.request.headers()["x-correlation-id"], `${categories?.status} ${categories?.responseCorrelationId ?? ""}`);
-  console.log(`INFO  /fr/products: ${businessCalls.length} browser API calls (${new Set(businessCalls.map((call) => `${call.method} ${call.path}`)).size} distinct operations)`);
+  console.log(`INFO  /products: ${businessCalls.length} browser API calls (${new Set(businessCalls.map((call) => `${call.method} ${call.path}`)).size} distinct operations)`);
   await ctx.close();
 });
 
@@ -82,7 +82,7 @@ await run("links", async () => {
   const { ctx, page } = await newPage(browser);
   const hrefs = new Set();
   for (const path of ["", "/info/how-it-works", "/info/terms", "/products"]) {
-    await page.goto(`${env.WEB}/fr${path}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${env.WEB}${path || "/"}`, { waitUntil: "domcontentloaded" });
     await settle(page, 200);
     for (const h of await page.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) hrefs.add(h.split("#")[0].split("?")[0]);
   }
@@ -102,35 +102,35 @@ await run("policies", async () => {
   const facts = { fr: { text48: /48 heures/, pickupPay: /payez au magasin|paiement.{0,40}retrait|au retrait/i, noMobile: /MonCash et NatCash ne sont pas acceptés/ }, ht: { text48: /48 èdtan/, pickupPay: /peye nan magazen|peman|retrè/i, noMobile: /MonCash/ } };
   for (const locale of ["fr", "ht"]) {
     for (const slug of ["terms", "privacy", "returns", "reservation-policy", "cookies", "pickup"]) {
-      await page.goto(`${env.WEB}/${locale}/info/${slug}`, { waitUntil: "domcontentloaded" });
+      await page.goto(inLanguage(`/info/${slug}`, locale), { waitUntil: "domcontentloaded" });
       const t = norm(await page.locator("body").innerText());
       check(`${locale}/${slug}: real content, not a placeholder`, t.length > 600 && !/coming soon|à rédiger|à compléter|a ranpli|lorem ipsum|TODO|\[.*à définir.*\]/i.test(t), `${t.length} chars`);
       check(`${locale}/${slug}: no delivery claim, no invented street address, no payment method that does not exist`, !/nous livrons|livraison à domicile|nou livre|\d{2,} (rue|avenue|rit).{0,40}(Port-au-Prince|Pétion|Delmas)/i.test(t) && !/Stripe/.test(t));
     }
-    await page.goto(`${env.WEB}/${locale}/info/terms`, { waitUntil: "domcontentloaded" });
+    await page.goto(inLanguage("/info/terms", locale), { waitUntil: "domcontentloaded" });
     const t = norm(await page.locator("body").innerText());
     check(`${locale}/terms: the 48-hour pending expiry is stated`, facts[locale].text48.test(t));
     check(`${locale}/terms: payment at pickup is stated`, facts[locale].pickupPay.test(t));
     check(`${locale}/terms: MonCash and NatCash are not offered as accepted payment`, facts[locale].noMobile.test(t) && !/(accepte|aksepte)[^.]{0,40}MonCash/i.test(t));
   }
-  const fr = norm(await (async () => { await page.goto(`${env.WEB}/fr/info/privacy`); return page.locator("body").innerText(); })());
-  const ht = norm(await (async () => { await page.goto(`${env.WEB}/ht/info/privacy`); return page.locator("body").innerText(); })());
+  const fr = norm(await (async () => { await page.goto(inLanguage("/info/privacy", "fr")); return page.locator("body").innerText(); })());
+  const ht = norm(await (async () => { await page.goto(inLanguage("/info/privacy", "ht")); return page.locator("body").innerText(); })());
   check("the Haitian Creole privacy page is a real translation (not the French text)", ht !== fr && ht.length > 600);
-  await page.goto(`${env.WEB}/fr/info/terms`);
+  await page.goto(inLanguage("/info/terms", "fr"));
   await page.getByRole("button", { name: /^Kreyòl/ }).first().click();
-  check("switching language keeps the same page", await page.waitForURL(/\/ht\/info\/terms/, { timeout: 8000 }).then(() => true).catch(() => false));
+  check("switching language keeps the same page and the same address", await page.waitForFunction(() => document.documentElement.lang === "ht", null, { timeout: 8000 }).then(() => new URL(page.url()).pathname === "/info/terms").catch(() => false), page.url());
   await ctx.close();
 });
 
 await run("currency", async () => {
   section("4. HTG / USD selector: persistent and accessible");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
   const group = page.getByRole("group").filter({ has: page.getByRole("button", { name: "USD" }) }).first();
   check("the currency selector is a labelled group with HTG and USD buttons", (await group.count()) > 0 && (await group.getByRole("button", { name: "HTG" }).count()) === 1 && !!(await group.getAttribute("aria-label")));
   await group.getByRole("button", { name: "USD" }).click();
   check("USD is marked pressed (aria-pressed)", await until(async () => (await group.getByRole("button", { name: "USD" }).getAttribute("aria-pressed")) === "true"));
-  await page.goto(`${env.WEB}/fr/products`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/products`, { waitUntil: "networkidle" });
   await page.reload({ waitUntil: "networkidle" });
   const again = page.getByRole("group").filter({ has: page.getByRole("button", { name: "USD" }) }).first();
   check("USD stays selected after navigation and reload", await until(async () => (await again.getByRole("button", { name: "USD" }).getAttribute("aria-pressed")) === "true"));
@@ -142,12 +142,12 @@ await run("currency", async () => {
 
 await run("headers", async () => {
   section("5. Browser protections: security headers of the web app and of the API");
-  const web = await fetch(`${env.WEB}/fr`);
+  const web = await fetch(`${env.WEB}/`);
   const csp = web.headers.get("content-security-policy") ?? "";
   check("the web app sends a Content-Security-Policy with frame-ancestors 'none', object-src 'none', base-uri 'self' and no unsafe-eval", /frame-ancestors 'none'/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && !/unsafe-eval/.test(csp), csp.slice(0, 160));
   check("MIME sniffing and framing are refused (nosniff, X-Frame-Options)", web.headers.get("x-content-type-options") === "nosniff" && /deny/i.test(web.headers.get("x-frame-options") ?? ""));
   check("a strict referrer policy is sent", /strict-origin|no-referrer|same-origin/.test(web.headers.get("referrer-policy") ?? ""));
-  for (const p of ["/fr/admin", "/fr/account", "/fr/auth/login"]) {
+  for (const p of ["/admin", "/account", "/auth/login"]) {
     const r = await fetch(`${env.WEB}${p}`, { redirect: "manual" });
     check(`${p} is never cached (private, no-store)`, /no-store/.test(r.headers.get("cache-control") ?? ""), r.headers.get("cache-control") ?? "none");
   }
@@ -211,7 +211,7 @@ await run("hostile-input", async () => {
   page.on("dialog", async (d) => { dialogs++; await d.dismiss(); });
   const payloads = ["<img src=x onerror=window.__xss=1>", "\"><script>window.__xss=1</script>", "<svg onload=window.__xss=1>", "javascript:window.__xss=1"];
   for (const p of payloads) {
-    for (const url of [`/fr/search?q=${encodeURIComponent(p)}`, `/fr/products?q=${encodeURIComponent(p)}`, `/fr/products/${encodeURIComponent(p)}`]) {
+    for (const url of [`/search?q=${encodeURIComponent(p)}`, `/products?q=${encodeURIComponent(p)}`, `/products/${encodeURIComponent(p)}`]) {
       await page.goto(`${env.WEB}${url}`, { waitUntil: "domcontentloaded" });
       await settle(page, 300);
       const executed = await page.evaluate(() => window.__xss === 1);
@@ -223,7 +223,7 @@ await run("hostile-input", async () => {
       check(`${url.slice(0, 52)}: the payload did not execute, no element or handler was injected, and the raw HTML contains it only escaped`, !executed && !injected && !unescaped && dialogs === 0, `executed=${executed} injected=${injected} unescaped=${unescaped} dialogs=${dialogs}`);
     }
   }
-  await page.goto(`${env.WEB}/fr/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await page.getByLabel("Référence").fill("<script>window.__xss=1</script>");
   await page.getByLabel("Téléphone").fill("<img src=x onerror=window.__xss=1>");
   await page.getByRole("button", { name: "Afficher ma commande" }).click();
@@ -260,7 +260,7 @@ await run("tracking", async () => {
   const problem = await json(limited);
   check("the 429 carries Retry-After and a stable problem code (no internals)", limited.status === 429 && !!limited.headers.get("retry-after") && problem?.code === "rate_limited");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await page.getByLabel("Référence").fill("ANA-ZZZZZZ");
   await page.getByLabel("Téléphone").fill("37000001");
   await page.getByRole("button", { name: "Afficher ma commande" }).click();
@@ -271,28 +271,28 @@ await run("tracking", async () => {
 await run("keyboard", async () => {
   section("9. Keyboard, labels, focus and status announcements");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
   const reachable = [];
   for (let i = 0; i < 14; i++) { await page.keyboard.press("Tab"); reachable.push(await page.evaluate(() => (document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent || document.activeElement?.getAttribute("placeholder") || "").trim().slice(0, 40))); }
   check("the first Tab reaches the 'skip to content' link", /Aller au contenu/.test(reachable[0] ?? ""), reachable[0]);
   check("search, language (Français / Kreyòl), account and cart are reachable with the keyboard alone, in a sensible order", [/Rechercher/i, /Français/, /Kreyòl/, /connecter|Compte/i, /Panier/].every((re) => reachable.some((t) => re.test(t))) && reachable.findIndex((t) => /Rechercher/i.test(t)) < reachable.findIndex((t) => /Panier/.test(t)), reachable.join(" | "));
-  await page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
   await page.keyboard.press("Tab");
   const focusStyle = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return { outline: s.outlineStyle, width: s.outlineWidth, shadow: s.boxShadow }; });
   check("focus is visible on the skip link (an outline or ring)", focusStyle.outline !== "none" || focusStyle.shadow !== "none", JSON.stringify(focusStyle));
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   check("activating the skip link jumps past the header: the next Tab lands inside the main content", await until(async () => page.evaluate(() => !!document.activeElement?.closest("main"))));
-  await page.goto(`${env.WEB}/fr/auth/login`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/auth/login`, { waitUntil: "networkidle" });
   const unlabeled = await page.evaluate(() => [...document.querySelectorAll("input:not([type=hidden])")].filter((i) => !(i.labels && i.labels.length) && !i.getAttribute("aria-label") && !i.getAttribute("aria-labelledby")).map((i) => i.name || i.type));
   check("every form field on the sign-in page has an accessible label", unlabeled.length === 0, unlabeled.join(","));
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   check("submitting the empty sign-in form is announced (alert or invalid fields), not silent", await until(async () => (await page.locator("[role=alert], [aria-invalid=true], :invalid").count()) > 0));
-  await page.goto(`${env.WEB}/fr/reservations`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/reservations`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Afficher ma commande" }).click();
   check("tracking form: missing fields give an error linked to the field (aria-describedby) and focus moves to it", await until(async () => page.evaluate(() => { const a = document.activeElement; return !!a && a.tagName === "INPUT" && (a.getAttribute("aria-invalid") === "true" || !!a.getAttribute("aria-describedby")); })));
   const m = await newPage(browser, { width: 390 });
-  await m.page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+  await m.page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
   await m.page.getByRole("button", { name: /menu/i }).click();
   check("the phone menu is a dialog and Escape closes it, returning focus", await until(async () => (await m.page.getByRole("dialog").count()) > 0) && (await m.page.keyboard.press("Escape"), await until(async () => (await m.page.getByRole("dialog").count()) === 0)));
   await m.ctx.close();
@@ -302,14 +302,14 @@ await run("keyboard", async () => {
 await run("recovery", async () => {
   section("10. Empty states and recovery when the API is temporarily unavailable");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/cart`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/cart`, { waitUntil: "networkidle" });
   check("the empty cart says so and offers a way forward", /panier est vide/i.test(await bodyText(page)) && (await page.getByRole("link", { name: /Parcourir|produits/i }).count()) > 0);
-  await page.goto(`${env.WEB}/fr/search?q=zzzz-aucun-produit-9`, { waitUntil: "networkidle" });
+  await page.goto(`${env.WEB}/search?q=zzzz-aucun-produit-9`, { waitUntil: "networkidle" });
   await settle(page, 600);
   check("a search with no result shows an explicit empty state, not a blank page", /Aucun|aucun résultat|Pas de résultat/i.test(await bodyText(page)));
   // Changed expectation (F1, owner decision of this phase: keep the static SPA, no SSR): a product slug is only known to the API, so the static host serves the
   // app shell with HTTP 200 (docs/seo.md "Unknown product URLs"). The old "HTTP 404" assertion is replaced by what a crawler and a visitor must get instead.
-  const missing = await page.goto(`${env.WEB}/fr/products/does-not-exist-xyz`, { waitUntil: "networkidle" });
+  const missing = await page.goto(`${env.WEB}/products/does-not-exist-xyz`, { waitUntil: "networkidle" });
   const missingHead = await page.evaluate(() => ({
     robots: document.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",
     canonical: document.querySelectorAll('link[rel="canonical"]').length,
@@ -319,14 +319,14 @@ await run("recovery", async () => {
   check("a missing product shows the localized not-found view with a way back", /introuvable|n'existe pas|trouvé/i.test(await bodyText(page)) && (await page.getByRole("link", { name: /Parcourir|produits/i }).count()) > 0);
   check("a missing product is noindex with no canonical, no JSON-LD and no product Open Graph", /noindex/.test(missingHead.robots) && missingHead.canonical === 0 && missingHead.jsonLd === 0 && missingHead.ogType !== "product", JSON.stringify({ status: missing?.status(), ...missingHead }));
   check("a missing product is not in the sitemap", !(await (await fetch(`${env.WEB}/sitemap.xml`)).text()).includes("does-not-exist-xyz"));
-  const unknown = await page.goto(`${env.WEB}/fr/no-such-page-xyz`);
+  const unknown = await page.goto(`${env.WEB}/no-such-page-xyz`);
   check("an unknown page is a 404 without a stack trace", unknown?.status() === 404 && !/at .*\(.*:\d+:\d+\)|Error:/.test(await bodyText(page)));
 
   // the API becomes unreachable while the storefront is open: the page must say so in plain words, and recover by itself when it returns
   const { ctx: ctx2, page: p2 } = await newPage(browser, { serviceWorkers: "block" });
   const abortApi = (route) => route.abort("connectionrefused");
   await p2.route(`${env.API}/**`, abortApi);
-  await p2.goto(`${env.WEB}/fr/search?q=lampe`, { waitUntil: "domcontentloaded" });
+  await p2.goto(`${env.WEB}/search?q=lampe`, { waitUntil: "domcontentloaded" });
   check("with the API unreachable the search page says so in plain words and offers a retry (no blank page, no raw error)", !!(await until(async () => /Impossible de charger|Connexion impossible/i.test(await bodyText(p2)) && (await p2.getByRole("button", { name: /Réessayer/i }).count()) > 0, { timeout: 15000 })) && !/NetworkError|Failed to fetch|ECONN|undefined|TypeError/.test(await bodyText(p2)));
   await shot(p2, "public-api-down");
   await p2.unroute(`${env.API}/**`, abortApi);

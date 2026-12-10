@@ -17,7 +17,7 @@ async function reserve() {
   return { ...view, phone };
 }
 async function open(page, lang, v) {
-  await page.goto(`${env.WEB}/${lang}/reservations/${v.reference}`); await settle(page, 800);
+  await page.goto(`${env.WEB}/reservations/${v.reference}?lang=${lang}`); await settle(page, 800);
   await page.getByLabel(lang === "fr" ? "Téléphone" : /Telefòn|Nimewo/).fill(v.phone);
   await page.getByRole("button", { name: lang === "fr" ? "Afficher" : /Montre|Afiche/ }).click();
   await page.getByRole("heading", { level: 1 }).filter({ hasText: v.reference }).waitFor({ timeout: 15000 });
@@ -74,7 +74,7 @@ await run("creole", async () => {
   section("3. Haitian Creole");
   const v = await reserve();
   const { ctx, page } = await newPage(browser, { width: 390 });
-  await page.goto(`${env.WEB}/ht/reservations/${v.reference}`); await settle(page, 800);
+  await page.goto(`${env.WEB}/reservations/${v.reference}?lang=ht`); await settle(page, 800);
   await page.locator("input[type=tel]").fill(v.phone);
   await page.locator("form button[type=submit]").click();
   await page.getByRole("button", { name: "Anile kòmand mwen" }).waitFor({ timeout: 15000 });

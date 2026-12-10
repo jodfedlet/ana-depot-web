@@ -33,7 +33,7 @@ const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, `${String(e.message).split("\n")[0]} @ ${(String(e.stack).match(/team\.mjs:(\d+)/) ?? [])[1] ?? "?"}`); } };
 
 async function signIn(page, email, password, next) {
-  await page.goto(`${env.WEB}/fr/auth/login${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  await page.goto(`${env.WEB}/auth/login?lang=fr${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   await settle(page);
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(password);
@@ -112,7 +112,7 @@ await run("team", async () => {
   await owner.page.getByLabel("Code à 6 chiffres").fill(totp(staffSecret));
   await owner.page.getByRole("button", { name: "Vérifier", exact: true }).click();
   await owner.page.waitForFunction(() => /Tableau de bord/.test(document.body.innerText), null, { timeout: 20000 });
-  await owner.page.goto(`${env.WEB}/fr/admin/team`);
+  await owner.page.goto(`${env.WEB}/admin/team`);
   await settle(owner.page, 1200);
   let t = await bodyText(owner.page);
   const ownRow = owner.page.locator("li", { hasText: "Vous" });
@@ -136,19 +136,19 @@ await run("team", async () => {
   // a signed-in stranger tries a wrong code, then the colleague uses the real one through the link (code in the fragment)
   const intruder = await newPage(browser);
   await signIn(intruder.page, intruderEmail, PASSWORD);
-  await intruder.page.goto(`${env.WEB}/fr/account/join-team`);
+  await intruder.page.goto(`${env.WEB}/account/join-team`);
   await settle(intruder.page);
   await intruder.page.getByLabel("Code d'invitation").fill("AAAA-BBBB-CCCC-DDDD-EEEE-FFFF");
   await intruder.page.getByRole("button", { name: "Rejoindre l'équipe" }).click();
   await intruder.page.getByText(/n'est pas valide/).waitFor({ timeout: 10000 });
   check("a wrong code is refused with the same plain message", true);
-  await intruder.page.goto(`${env.WEB}/fr/admin`); await settle(intruder.page);
+  await intruder.page.goto(`${env.WEB}/admin`); await settle(intruder.page);
   check("the stranger still has no access to the administration", !/Tableau de bord/.test(await bodyText(intruder.page)));
   await intruder.ctx.close();
 
   const colleague = await newPage(browser);
   await signIn(colleague.page, colleagueEmail, PASSWORD);
-  await colleague.page.goto(`${env.WEB}/fr/account/join-team#code=${code}`);
+  await colleague.page.goto(`${env.WEB}/account/join-team#code=${code}`);
   await settle(colleague.page);
   check("the code from the link prefills the field", (await colleague.page.getByLabel("Code d'invitation").inputValue()) === code);
   await colleague.page.getByRole("button", { name: "Rejoindre l'équipe" }).click();
@@ -157,7 +157,7 @@ await run("team", async () => {
   await shot(colleague.page, "team-joined-m");
 
   // the colleague is now team, but this deployment requires a second factor: only the verification step shows until they enrol
-  await colleague.page.goto(`${env.WEB}/fr/admin`); await settle(colleague.page);
+  await colleague.page.goto(`${env.WEB}/admin`); await settle(colleague.page);
   check("the new member must set up a second factor before seeing anything", /Vérification en deux étapes/.test(await bodyText(colleague.page)) && !/Tableau de bord/.test(await bodyText(colleague.page)));
   await enrolThroughUi(colleague.page);
   await colleague.page.waitForFunction(() => /Tableau de bord/.test(document.body.innerText), null, { timeout: 20000 });
@@ -167,7 +167,7 @@ await run("team", async () => {
   const late = await newPage(browser);
   const lateEmail = `late-${stamp}@example.test`; await createUser(lateEmail);
   await signIn(late.page, lateEmail, PASSWORD);
-  await late.page.goto(`${env.WEB}/fr/account/join-team#code=${code}`); await settle(late.page);
+  await late.page.goto(`${env.WEB}/account/join-team#code=${code}`); await settle(late.page);
   await late.page.getByRole("button", { name: "Rejoindre l'équipe" }).click();
   await late.page.getByText(/n'est pas valide/).waitFor({ timeout: 10000 });
   check("a used code cannot be used again", true);
@@ -221,7 +221,7 @@ await run("recovery", async () => {
   await owner.page.getByLabel("Code à 6 chiffres").fill(totp(staffSecret));
   await owner.page.getByRole("button", { name: "Vérifier", exact: true }).click();
   await owner.page.waitForFunction(() => /Tableau de bord/.test(document.body.innerText), null, { timeout: 20000 });
-  await owner.page.goto(`${env.WEB}/fr/admin/security`); await settle(owner.page, 1200);
+  await owner.page.goto(`${env.WEB}/admin/security`); await settle(owner.page, 1200);
   check("with no codes yet the page says so", /aucun code de récupération/.test(await bodyText(owner.page)));
   await owner.page.getByRole("button", { name: "Créer de nouveaux codes" }).click();
   await owner.page.getByRole("dialog").getByRole("button", { name: "Créer les codes" }).click();
@@ -233,7 +233,7 @@ await run("recovery", async () => {
   await owner.page.getByRole("button", { name: "J'ai noté mes codes" }).click(); await settle(owner.page, 600);
   const after = await bodyText(owner.page);
   check("afterwards only the count is visible, never a code", /10 codes de récupération restants/.test(after) && !codes.some((c) => after.includes(c)));
-  await owner.page.goto(`${env.WEB}/fr/admin/team`); await settle(owner.page, 1200);
+  await owner.page.goto(`${env.WEB}/admin/team`); await settle(owner.page, 1200);
   check("the Team page shows how many recovery codes each member has (never the codes)", /Codes de récupération : 10/.test(await bodyText(owner.page)));
   await owner.ctx.close();
 
@@ -252,7 +252,7 @@ await run("recovery", async () => {
   await settle(lost.page, 800);
   check("a recovery code opens the administration and says the access is limited", /connecté avec un code de récupération/.test(await bodyText(lost.page)));
   await shot(lost.page, "recovery-session-banner-d");
-  await lost.page.goto(`${env.WEB}/fr/admin/security`); await settle(lost.page, 1200);
+  await lost.page.goto(`${env.WEB}/admin/security`); await settle(lost.page, 1200);
   check("the used code is gone (9 left) and a new set can be made from the recovered session", /9 codes de récupération restants/.test(await bodyText(lost.page)) && (await lost.page.getByRole("button", { name: "Créer de nouveaux codes" }).count()) === 1);
   check("no horizontal overflow on the security page", (await overflow(lost.page)) <= 0, String(await overflow(lost.page)));
   await lost.ctx.close();
@@ -278,10 +278,10 @@ await run("layout", async () => {
   await m.page.getByLabel("Code à 6 chiffres").fill(totp(staffSecret));
   await m.page.getByRole("button", { name: "Vérifier", exact: true }).click();
   await m.page.waitForFunction(() => /Tableau de bord/.test(document.body.innerText), null, { timeout: 20000 });
-  await m.page.goto(`${env.WEB}/fr/admin/team`); await settle(m.page, 1200);
+  await m.page.goto(`${env.WEB}/admin/team`); await settle(m.page, 1200);
   check("the Team page does not scroll sideways at 390 px", (await overflow(m.page)) <= 0, String(await overflow(m.page)));
   await shot(m.page, "team-page-m");
-  await m.page.goto(`${env.WEB}/ht/admin/team`); await settle(m.page, 1200);
+  await m.page.goto(`${env.WEB}/admin/team?lang=ht`); await settle(m.page, 1200);
   const t = await bodyText(m.page);
   check("the Team page is available in Haitian Creole", /Ekip la/.test(t) && /Envite/.test(t) && /Manm yo/.test(t));
   await settleAll();

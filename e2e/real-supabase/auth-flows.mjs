@@ -35,7 +35,7 @@ const email = (tag) => `auth-flow-${stamp}-${tag}@example.com`;
 const PW = "Correct-horse-1";
 
 async function newPage(viewport = { width: 390, height: 844 }) {
-  const ctx = await browser.newContext({ viewport });
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport });
   const page = await ctx.newPage();
   return { ctx, page };
 }
@@ -94,7 +94,7 @@ const A = email("a");
 let confirmLink;
 await run("sign-up (fr)", async () => {
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/fr/auth/sign-up`); await settle(page);
+  await page.goto(`${WEB}/auth/sign-up`); await settle(page);
   const t0 = await body(page);
   check(`sign-up page renders the official block's three fields (e-mail, password, repeat password) and ${EXPECT_OAUTH ? "the Google card" : "no OAuth button by default"}`, (await page.locator("main form input").count()) === 3 && /google/i.test(t0) === EXPECT_OAUTH);
   await fillAuth(page, { mail: A, pw: PW, repeat: PW + "x" }); await submit(page);
@@ -102,19 +102,19 @@ await run("sign-up (fr)", async () => {
   await fillAuth(page, { pw: "123", repeat: "123" }); await submit(page);
   await page.getByText(T.fr.weak).waitFor({ timeout: 10000 }); check("weak password -> Supabase's weak_password code shown as a translated message", true);
   await fillAuth(page, { pw: PW, repeat: PW }); await submit(page);
-  await page.waitForURL(/\/fr\/auth\/sign-up-success/, { timeout: 15000 }); check("valid sign-up lands on the block's sign-up-success page", (await body(page)).includes(T.fr.success));
+  await page.waitForURL(/\/auth\/sign-up-success/, { timeout: 15000 }); check("valid sign-up lands on the block's sign-up-success page", (await body(page)).includes(T.fr.success));
   const mails = await waitMails(A, 1);
   check("Supabase sent the confirmation e-mail (real GoTrue + Mailpit)", mails.length === 1, mails[0]?.Subject);
   const full = await fullMail(mails[0]);
   confirmLink = linkOf(full);
   check("the e-mail is in French (template picks the language from the sign-up locale metadata)", /Confirmez votre adresse/.test(full.HTML ?? full.Text ?? ""));
-  check("the link goes to this app's /fr/auth/callback with a token hash and a safe ?next=", /\/fr\/auth\/callback\?next=%2Faccount&token_hash=.+&type=signup/.test(confirmLink ?? ""), confirmLink?.replace(/token_hash=[^&]+/, "token_hash=…"));
+  check("the link goes to this app's /auth/callback with a token hash and a safe ?next=", /\/auth\/callback\?next=%2Faccount&token_hash=.+&type=signup/.test(confirmLink ?? ""), confirmLink?.replace(/token_hash=[^&]+/, "token_hash=…"));
   await ctx.close();
 });
 
 await run("sign-in before verification + resend (fr)", async () => {
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/fr/auth/login`); await settle(page);
+  await page.goto(`${WEB}/auth/login`); await settle(page);
   await fillAuth(page, { mail: A, pw: PW }); await submit(page);
   await page.getByText(T.fr.unverified).waitFor({ timeout: 10000 });
   check("unverified address -> translated 'not verified yet' message and a resend action", await page.getByRole("button", { name: /Renvoyer/ }).isVisible());
@@ -130,61 +130,61 @@ await run("sign-in before verification + resend (fr)", async () => {
 await run("verification link, sign-in state, sign-out, protected page (fr)", async () => {
   const { ctx, page } = await newPage();
   await page.goto(confirmLink); await settle(page);
-  check("the confirmation link verifies the address and opens the account page", /\/fr\/account\/?$/.test(new URL(page.url()).pathname), page.url());
+  check("the confirmation link verifies the address and opens the account page", /\/account\/?$/.test(new URL(page.url()).pathname), page.url());
   check("Supabase stored the session in the @supabase/ssr cookie (not localStorage)", !!(await readSession(ctx))?.access_token && !(await page.evaluate(() => Object.keys(localStorage).some((k) => /^sb-/.test(k)))));
   const session = await readSession(ctx);
   const claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString());
   check("the access token is the user's real Supabase token (email claim matches)", claims.email === A);
-  await page.goto(`${WEB}/fr/account/profile`); await settle(page);
+  await page.goto(`${WEB}/account/profile`); await settle(page);
   const calls = await (await fetch("http://127.0.0.1:8086/__calls")).json().catch(() => null);
   check("the profile page called the backend (stub) with this user's real token: the bearer token reaches the API (the real backend validates it, not tested here)", Array.isArray(calls) && calls.some((c) => c.path === "/api/v1/me/profile" && c.sub === claims.sub), calls ? `${calls.length} authenticated calls` : "stub not reachable");
   const fields = await page.locator("input").evaluateAll((els) => els.map((e) => e.value));
   check("the profile page shows the Supabase account e-mail", (await body(page)).includes(A) || fields.includes(A), `${fields.length} fields`);
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   // sign out
   await page.getByRole("button", { name: T.fr.signOut }).first().click();
-  await page.waitForURL(/\/fr\/auth\/login\?status=signed_out/, { timeout: 15000 }); await settle(page);
+  await page.waitForURL(/\/auth\/login\?status=signed_out/, { timeout: 15000 }); await settle(page);
   await page.getByText(T.fr.signedOut).waitFor({ timeout: 8000 }).catch(() => {});
   check("sign-out ends the Supabase session and redirects to the login page with a 'signed out' message", (await body(page)).includes(T.fr.signedOut) && (await authCookies(ctx)).length === 0, `cookies left: ${(await authCookies(ctx)).length}`);
-  await page.goto(`${WEB}/fr/account`); await settle(page);
-  check("after sign-out the account page asks for authentication again (protected)", /\/fr\/auth\/login/.test(page.url()) && /next=/.test(page.url()), page.url());
+  await page.goto(`${WEB}/account`); await settle(page);
+  check("after sign-out the account page asks for authentication again (protected)", /\/auth\/login/.test(page.url()) && /next=/.test(page.url()), page.url());
   await ctx.close();
   // the same link cannot be reused
   const second = await newPage();
   await second.page.goto(confirmLink); await settle(second.page);
-  check("reusing an already-used confirmation link -> /auth/error (never a session)", /\/fr\/auth\/error\?reason=verify/.test(second.page.url()) && (await body(second.page)).includes(T.fr.errorTitle) && (await authCookies(second.ctx)).length === 0, second.page.url());
+  check("reusing an already-used confirmation link -> /auth/error (never a session)", /\/auth\/error\?reason=verify/.test(second.page.url()) && (await body(second.page)).includes(T.fr.errorTitle) && (await authCookies(second.ctx)).length === 0, second.page.url());
   await second.ctx.close();
 });
 
 await run("sign-in errors, intended destination, session refresh (fr)", async () => {
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/fr/auth/login`); await settle(page);
+  await page.goto(`${WEB}/auth/login`); await settle(page);
   await fillAuth(page, { mail: A, pw: "wrong-password-1" }); await submit(page);
   await page.getByText(T.fr.bad).waitFor({ timeout: 10000 }); check("wrong password -> translated invalid-credentials message, no session", (await authCookies(ctx)).length === 0);
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   const toLogin = page.url();
-  check("a protected page sends visitors to the login with ?next= (the intended destination)", /\/fr\/auth\/login\?.*next=/.test(toLogin), toLogin);
+  check("a protected page sends visitors to the login with ?next= (the intended destination)", /\/auth\/login\?.*next=/.test(toLogin), toLogin);
   await fillAuth(page, { mail: A, pw: PW }); await submit(page);
-  await page.waitForURL(/\/fr\/account\/?$/, { timeout: 15000 }); check("sign-in returns to the intended page", true);
+  await page.waitForURL(/\/account\/?$/, { timeout: 15000 }); check("sign-in returns to the intended page", true);
   // session refresh: pretend the access token is past its expiry; the refresh token must renew it
   const before = await readSession(ctx);
   await writeSession(ctx, { ...before, expires_at: Math.floor(Date.now() / 1000) - 60 });
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   const after = await readSession(ctx);
-  check("an expired access token is refreshed with the refresh token (page still opens, cookie rotated)", /\/fr\/account\/?$/.test(new URL(page.url()).pathname) && after?.access_token && after.refresh_token !== before.refresh_token, `${page.url()}`);
+  check("an expired access token is refreshed with the refresh token (page still opens, cookie rotated)", /\/account\/?$/.test(new URL(page.url()).pathname) && after?.access_token && after.refresh_token !== before.refresh_token, `${page.url()}`);
   // expired session: no usable refresh token
   await writeSession(ctx, { ...after, expires_at: Math.floor(Date.now() / 1000) - 60, refresh_token: "not-a-valid-refresh-token" });
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   const final = page.url();
-  check("a session that cannot be refreshed is treated as signed out (account page asks to sign in again)", /\/fr\/auth\/login/.test(final), final);
+  check("a session that cannot be refreshed is treated as signed out (account page asks to sign in again)", /\/auth\/login/.test(final), final);
   await ctx.close();
 });
 
 await run("duplicate registration (fr)", async () => {
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/fr/auth/sign-up`); await settle(page);
+  await page.goto(`${WEB}/auth/sign-up`); await settle(page);
   await fillAuth(page, { mail: A, pw: PW, repeat: PW }); await submit(page);
-  await page.waitForURL(/\/fr\/auth\/sign-up-success/, { timeout: 15000 });
+  await page.waitForURL(/\/auth\/sign-up-success/, { timeout: 15000 });
   const t = await body(page);
   check("an already-registered, confirmed address ends on the SAME success screen as a new one (no account-existence disclosure)", t.includes(T.fr.success) && !/déjà utilisé|already/i.test(t));
   await ctx.close();
@@ -193,7 +193,7 @@ await run("duplicate registration (fr)", async () => {
 // ===================== B. password recovery ======================
 await run("forgot password and reset (fr)", async () => {
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/fr/auth/forgot-password`); await settle(page);
+  await page.goto(`${WEB}/auth/forgot-password`); await settle(page);
   await emailWindowOpen(MAIL, A);
   await fillAuth(page, { mail: A }); await submit(page);
   await page.getByText(T.fr.sent).waitFor({ timeout: 10000 });
@@ -201,23 +201,23 @@ await run("forgot password and reset (fr)", async () => {
   const mails = (await waitMails(A, 3)).filter((m) => /Mot de passe|Modpas/.test(m.Subject ?? ""));
   check("Supabase sent the recovery e-mail", mails.length >= 1, mails.at(-1)?.Subject);
   const link = linkOf(await fullMail(mails.at(-1)));
-  check("the recovery link goes through /fr/auth/callback with next=/auth/update-password", /\/fr\/auth\/callback\?next=%2Fauth%2Fupdate-password&token_hash=.+&type=recovery/.test(link ?? ""), link?.replace(/token_hash=[^&]+/, "token_hash=…"));
+  check("the recovery link goes through /auth/callback with next=/auth/update-password", /\/auth\/callback\?next=%2Fauth%2Fupdate-password&token_hash=.+&type=recovery/.test(link ?? ""), link?.replace(/token_hash=[^&]+/, "token_hash=…"));
   await page.goto(link); await settle(page);
-  check("the recovery link opens the update-password page with a recovery session", /\/fr\/auth\/update-password/.test(page.url()) && (await authCookies(ctx)).length > 0, page.url());
+  check("the recovery link opens the update-password page with a recovery session", /\/auth\/update-password/.test(page.url()) && (await authCookies(ctx)).length > 0, page.url());
   await page.locator("input[type=password]").fill("New-Passw0rd-2"); await submit(page);
-  await page.waitForURL(/\/fr\/account\/?$/, { timeout: 15000 }); check("password updated -> signed in and sent to the account page", true);
+  await page.waitForURL(/\/account\/?$/, { timeout: 15000 }); check("password updated -> signed in and sent to the account page", true);
   await ctx.close();
   const fresh = await newPage();
   await fresh.page.goto(link); await settle(fresh.page);
-  check("reusing the recovery link -> /auth/error?reason=reset", /\/fr\/auth\/error\?reason=reset/.test(fresh.page.url()), fresh.page.url());
-  await fresh.page.goto(`${WEB}/fr/auth/login`); await settle(fresh.page);
+  check("reusing the recovery link -> /auth/error?reason=reset", /\/auth\/error\?reason=reset/.test(fresh.page.url()), fresh.page.url());
+  await fresh.page.goto(`${WEB}/auth/login`); await settle(fresh.page);
   await fillAuth(fresh.page, { mail: A, pw: PW }); await submit(fresh.page);
   await fresh.page.getByText(T.fr.bad).waitFor({ timeout: 10000 }); check("the OLD password no longer works", true);
   await fillAuth(fresh.page, { pw: "New-Passw0rd-2" }); await submit(fresh.page);
-  await fresh.page.waitForURL(/\/fr\/account\/?$/, { timeout: 15000 }); check("the NEW password works", true);
+  await fresh.page.waitForURL(/\/account\/?$/, { timeout: 15000 }); check("the NEW password works", true);
   await fresh.ctx.close();
   const nosess = await newPage();
-  await nosess.page.goto(`${WEB}/fr/auth/update-password`); await settle(nosess.page);
+  await nosess.page.goto(`${WEB}/auth/update-password`); await settle(nosess.page);
   await nosess.page.locator("input[type=password]").fill("Another-Passw0rd-3"); await submit(nosess.page);
   await nosess.page.getByText(T.fr.expired).waitFor({ timeout: 10000 }); check("update-password without a recovery session -> 'link invalid or expired', nothing changed", true);
   await nosess.ctx.close();
@@ -227,18 +227,18 @@ await run("forgot password and reset (fr)", async () => {
 await run("sign-up and verification (ht)", async () => {
   const H = email("h");
   const { ctx, page } = await newPage();
-  await page.goto(`${WEB}/ht/auth/sign-up`); await settle(page);
+  await page.goto(`${WEB}/auth/sign-up?lang=ht`); await settle(page);
   await fillAuth(page, { mail: H, pw: PW, repeat: PW }); await submit(page);
-  await page.waitForURL(/\/ht\/auth\/sign-up-success/, { timeout: 15000 });
+  await page.waitForURL(/\/auth\/sign-up-success/, { timeout: 15000 });
   check("sign-up success page is in Haitian Creole", (await body(page)).includes(T.ht.success));
   const mails = await waitMails(H, 1);
   const full = await fullMail(mails[0]);
   check("the confirmation e-mail is in Haitian Creole", /Konfime adrès imèl ou/.test(full.HTML ?? ""));
   await page.goto(linkOf(full)); await settle(page);
-  check("the link opens the Creole account page", /\/ht\/account\/?$/.test(new URL(page.url()).pathname), page.url());
+  check("the link opens the account page, still in Creole", /^\/account\/?$/.test(new URL(page.url()).pathname) && (await page.locator("html").getAttribute("lang")) === "ht", page.url());
   await ctx.close();
   const rec = await newPage();
-  await rec.page.goto(`${WEB}/ht/auth/forgot-password`); await settle(rec.page);
+  await rec.page.goto(`${WEB}/auth/forgot-password?lang=ht`); await settle(rec.page);
   await emailWindowOpen(MAIL, H);
   await fillAuth(rec.page, { mail: H }); await submit(rec.page);
   const recMails = (await waitMails(H, 2)).filter((m) => /Modpas/.test(m.Subject ?? ""));
@@ -250,19 +250,19 @@ await run("sign-up and verification (ht)", async () => {
 // ===================== D. public pages, OAuth, callback failures ======================
 await run("public pages and callback failures", async () => {
   const { ctx, page } = await newPage();
-  for (const p of ["/fr", "/fr/products", "/fr/cart", "/fr/reserve", "/fr/search", "/ht"]) {
+  for (const p of ["/", "/products", "/cart", "/reserve", "/search"]) {
     const r = await page.goto(`${WEB}${p}`); await settle(page);
     check(`anonymous visitor can open ${p} (no sign-in forced)`, r.status() === 200 && !/\/auth\//.test(page.url()), `${r.status()} ${page.url()}`);
   }
-  await page.goto(`${WEB}/fr/auth/callback?error=access_denied&error_code=access_denied&error_description=cancelled`); await settle(page);
-  check("OAuth cancellation / failure redirect (error, no code) -> /auth/error, no session", /\/fr\/auth\/error/.test(page.url()) && (await authCookies(ctx)).length === 0, page.url());
-  await page.goto(`${WEB}/fr/auth/login`); await settle(page);
+  await page.goto(`${WEB}/auth/callback?error=access_denied&error_code=access_denied&error_description=cancelled`); await settle(page);
+  check("OAuth cancellation / failure redirect (error, no code) -> /auth/error, no session", /\/auth\/error/.test(page.url()) && (await authCookies(ctx)).length === 0, page.url());
+  await page.goto(`${WEB}/auth/login`); await settle(page);
   check(EXPECT_OAUTH ? "the Google button shows on login (enabled in the project)" : "no OAuth provider button while Google is disabled in the project", /google/i.test(await body(page)) === EXPECT_OAUTH);
   await ctx.close();
 });
 
 await run("provider disabled in Supabase (direct API)", async () => {
-  const r = await fetch(`${SB}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(`${WEB}/fr/auth/callback`)}`, { headers: { apikey: KEY }, redirect: "manual" });
+  const r = await fetch(`${SB}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(`${WEB}/auth/callback`)}`, { headers: { apikey: KEY }, redirect: "manual" });
   check("Google is NOT enabled in the local Supabase project (the button must stay hidden until it is configured)", r.status >= 400 || (r.headers.get("location") ?? "").includes("error"), `HTTP ${r.status} ${(r.headers.get("location") ?? "").slice(0, 90)}`);
 });
 

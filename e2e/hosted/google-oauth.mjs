@@ -33,7 +33,7 @@ const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  [${detail}]` : ""}`); };
 
 const browser = await chromium.launch({ headless: false });
-const ctx = await browser.newContext();
+const ctx = await browser.newContext({ locale: "fr-FR" });
 const page = await ctx.newPage();
 const me = [];
 const adminCalls = [];
@@ -49,7 +49,7 @@ page.on("response", async (r) => {
 });
 
 try {
-  const login = await page.goto(`${SITE}/${LOCALE}/auth/login?next=${encodeURIComponent(NEXT)}`);
+  const login = await page.goto(`${SITE}/auth/login?next=${encodeURIComponent(NEXT)}&lang=${LOCALE}`);
   const html = (await login?.text()) ?? "";
   check("1. the sign-in page is served by the host (200, app shell, CSP header)", login?.status() === 200 && html.includes('<div id="root"') && !!login?.headers()["content-security-policy"], `status ${login?.status()}`);
   const google = page.getByRole("button", { name: /Google/ });

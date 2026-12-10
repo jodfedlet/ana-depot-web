@@ -33,8 +33,10 @@ async function hydrated(page) {
   if (!(await page.locator("main form input").count())) return;
   await page.waitForFunction(() => Object.keys(document.querySelector("main form input")).some((k) => k.startsWith("__reactProps")), null, { timeout: 8000 }).catch(() => {});
 }
-async function open(path) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+/** The language is the browser's, never part of the address. */
+const tag = (loc) => (loc === "ht" ? "ht-HT" : "fr-FR");
+async function open(loc, path) {
+  const ctx = await browser.newContext({ locale: tag(loc), viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await page.goto(`${WEB}${path}`); await page.waitForLoadState("networkidle"); await hydrated(page);
   return { ctx, page };
@@ -44,7 +46,7 @@ for (const loc of ["fr", "ht"]) {
   await ctl("/__reset");
   const t = T[loc];
   // login errors
-  let { ctx, page } = await open(`/${loc}/auth/login`);
+  let { ctx, page } = await open(loc, `/auth/login`);
   await fill(page, "alex.sample@example.com", "wrong-pass-1"); await submit(page);
   await page.getByText(t.bad).waitFor({ timeout: 10000 }); check(`[${loc}] wrong password -> translated invalid-credentials message (no Supabase English text)`, !/Invalid login/i.test(await text(page)));
   await page.locator("input[type=email]").fill("ratelimit@example.com"); await submit(page);
@@ -55,26 +57,26 @@ for (const loc of ["fr", "ht"]) {
   await ctx.close();
 
   // success, cookie session, next handling
-  ({ ctx, page } = await open(`/${loc}/auth/login?next=%2Faccount%2Freservations`));
+  ({ ctx, page } = await open(loc, `/auth/login?next=%2Faccount%2Freservations`));
   await fill(page, "alex.sample@example.com", "correct horse"); await submit(page);
-  await page.waitForURL(new RegExp(`/${loc}/account/reservations`), { timeout: 15000 }); check(`[${loc}] sign-in honors a safe ?next=`, true);
+  await page.waitForURL(new RegExp(`/account/reservations`), { timeout: 15000 }); check(`[${loc}] sign-in honors a safe ?next=`, true);
   const names = (await ctx.cookies()).map((c) => c.name);
   check(`[${loc}] session stored in the @supabase/ssr cookie`, names.some((n) => /^sb-.*-auth-token/.test(n)), names.join(","));
   const calls = (await ctl("/__log")).filter((l) => l.path === "/auth/v1/token");
   check(`[${loc}] the token request went to the configured (stub) Supabase URL`, calls.length > 0);
   await ctx.close();
-  ({ ctx, page } = await open(`/${loc}/auth/login?next=%2F%2Fevil.example`));
+  ({ ctx, page } = await open(loc, `/auth/login?next=%2F%2Fevil.example`));
   await fill(page, "alex.sample@example.com", "correct horse"); await submit(page);
-  await page.waitForURL(new RegExp(`/${loc}/account`), { timeout: 15000 }); check(`[${loc}] an open-redirect ?next=//evil.example is ignored`, new URL(page.url()).host === new URL(WEB).host);
+  await page.waitForURL(new RegExp(`/account`), { timeout: 15000 }); check(`[${loc}] an open-redirect ?next=//evil.example is ignored`, new URL(page.url()).host === new URL(WEB).host);
   await ctx.close();
 
   // sign-up: weak password, new and already-registered look the same
-  ({ ctx, page } = await open(`/${loc}/auth/sign-up`));
+  ({ ctx, page } = await open(loc, `/auth/sign-up`));
   await fill(page, "weak@example.com", "password"); await page.locator("input[type=password]").nth(1).fill("password"); await submit(page);
   await page.getByText(t.weak).waitFor({ timeout: 10000 }); check(`[${loc}] provider weak_password -> translated message`, true);
   const shapes = [];
   for (const email of [`new-${loc}@example.com`, "alex.sample@example.com"]) {
-    await page.goto(`${WEB}/${loc}/auth/sign-up`); await page.waitForLoadState("networkidle"); await hydrated(page);
+    await page.goto(`${WEB}/auth/sign-up`); await page.waitForLoadState("networkidle"); await hydrated(page);
     await fill(page, email, "longpassword1"); await page.locator("input[type=password]").nth(1).fill("longpassword1"); await submit(page);
     await page.waitForURL(/sign-up-success/, { timeout: 15000 });
     shapes.push((await text(page)).replace(/\s+/g, " "));
@@ -83,20 +85,20 @@ for (const loc of ["fr", "ht"]) {
   await ctx.close();
 
   // recovery request + update-password without a session
-  ({ ctx, page } = await open(`/${loc}/auth/forgot-password`));
+  ({ ctx, page } = await open(loc, `/auth/forgot-password`));
   await fill(page, "nobody@example.com"); await submit(page);
   await page.waitForURL(/forgot-password/); await page.locator("[role=status]").first().waitFor({ timeout: 10000 });
   const rec = (await ctl("/__log")).find((l) => l.path === "/auth/v1/recover");
-  check(`[${loc}] recovery request redirects back to /${loc}/auth/callback?next=/auth/update-password`, !!rec && decodeURIComponent(JSON.stringify(rec)).includes(`/${loc}/auth/callback?next=/auth/update-password`), JSON.stringify(rec?.query));
+  check(`[${loc}] recovery request redirects back to /auth/callback?next=/auth/update-password (no language in the address)`, !!rec && decodeURIComponent(JSON.stringify(rec)).includes(`${WEB}/auth/callback?next=/auth/update-password`), JSON.stringify(rec?.query));
   await ctx.close();
-  ({ ctx, page } = await open(`/${loc}/auth/update-password`));
+  ({ ctx, page } = await open(loc, `/auth/update-password`));
   await page.locator("input[type=password]").fill("a-new-long-password"); await submit(page);
   await page.getByText(t.noSession).waitFor({ timeout: 10000 }); check(`[${loc}] update-password without a recovery session -> expired-link state, no success`, true);
   await ctx.close();
 
   // callback with a bad code
-  ({ ctx, page } = await open(`/${loc}/auth/callback?code=bad&next=%2Fauth%2Fupdate-password`));
-  check(`[${loc}] callback with an invalid code lands on /auth/error?reason=reset`, new RegExp(`/${loc}/auth/error\\?reason=reset`).test(page.url()), page.url());
+  ({ ctx, page } = await open(loc, `/auth/callback?code=bad&next=%2Fauth%2Fupdate-password`));
+  check(`[${loc}] callback with an invalid code lands on /auth/error?reason=reset`, new RegExp(`/auth/error\\?reason=reset`).test(page.url()), page.url());
   await ctx.close();
 }
 console.log(`\n${results.filter(Boolean).length} passed, ${results.filter((x) => !x).length} failed`);

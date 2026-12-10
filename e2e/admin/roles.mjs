@@ -23,10 +23,10 @@ const browser = await launch();
 const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}: script`, false, `${String(e.message).split("\n")[0]} @ ${(String(e.stack).match(/roles\.mjs:(\d+)/) ?? [])[1] ?? "?"}`); } };
 
 async function signIn(page, email, password) {
-  await page.goto(`${env.WEB}/fr/auth/login?next=${encodeURIComponent("/admin")}`); await settle(page);
+  await page.goto(`${env.WEB}/auth/login?next=${encodeURIComponent("/admin")}&lang=fr`); await settle(page);
   await page.getByLabel("E-mail").fill(email); await page.getByLabel("Mot de passe", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await page.waitForURL(/\/fr\/admin/, { timeout: 20000 }); await settle(page, 1200);
+  await page.waitForURL(/\/admin/, { timeout: 20000 }); await settle(page, 1200);
 }
 const navText = async (page) => (await page.locator("nav[aria-label]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
 async function openMenuIfMobile(page, width) { if (width < 1024) { await page.getByRole("button", { name: /Ouvrir le menu|menu/i }).first().click(); await settle(page, 500); } }
@@ -103,7 +103,7 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     await shot(page, `roles-${role.toLowerCase()}-home-${width}`);
 
     // a page the role may not open: an explanation, not a broken screen
-    const forbiddenPage = { STAFF: "/fr/admin/reports", MANAGER: "/fr/admin/team", OWNER: null }[role];
+    const forbiddenPage = { STAFF: "/admin/reports", MANAGER: "/admin/team", OWNER: null }[role];
     if (forbiddenPage) {
       await page.goto(`${env.WEB}${forbiddenPage}`); await settle(page, 1000);
       const t = await bodyText(page);
@@ -112,7 +112,7 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     }
 
     // the reservation with a payment: who sees which payment actions
-    await page.goto(`${env.WEB}/fr/admin/reservations/${reservation.reference}`); await settle(page, 1500);
+    await page.goto(`${env.WEB}/admin/reservations/${reservation.reference}`); await settle(page, 1500);
     const rt = await bodyText(page);
     check(`${role}@${width}: every role records a cash payment`, /Enregistrer le paiement/.test(rt));
     const canCorrect = role !== "STAFF";
@@ -121,7 +121,7 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     await shot(page, `roles-${role.toLowerCase()}-reservation-${width}`);
 
     // stock: adjustments are for owner and manager
-    await page.goto(`${env.WEB}/fr/admin/inventory`); await settle(page, 1500);
+    await page.goto(`${env.WEB}/admin/inventory`); await settle(page, 1500);
     const it = await bodyText(page);
     check(`${role}@${width}: stock is visible to all, stock adjustment only to Owner and Manager`, /Inventaire|Stock/.test(it) && (await page.getByRole("button", { name: "Ajuster" }).count() > 0) === (role !== "STAFF"));
     await ctx.close();
@@ -132,7 +132,7 @@ await run("team", async () => {
   section("3. The owner sees and changes roles; the change applies on the very next request");
   const { ctx, page } = await newPage(browser, { width: 1280 });
   await signIn(page, env.STAFF_EMAIL, env.STAFF_PASSWORD);
-  await page.goto(`${env.WEB}/fr/admin/team`); await settle(page, 1500);
+  await page.goto(`${env.WEB}/admin/team`); await settle(page, 1500);
   let t = await bodyText(page);
   check("the team list shows each member's role", /Responsable/.test(t) && /Équipe comptoir/.test(t) && /Propriétaire/.test(t));
   const counterRow = page.locator("li", { hasText: `STAFF e2e ${stamp}` }).filter({ has: page.getByRole("button", { name: "Changer le rôle" }) });

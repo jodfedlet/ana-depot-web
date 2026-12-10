@@ -18,14 +18,14 @@ for (const locale of ["fr", "ht"]) {
   test(`axe: public and sign-in screens have no WCAG A/AA violation (${locale})`, async ({ page }) => {
     const found: string[] = [];
     for (const p of PAGES) {
-      await page.goto(`/${locale}${p}`);
+      await page.goto(`${p || "/"}${p.includes("?") ? "&" : "?"}lang=${locale}`);
       await page.waitForLoadState("networkidle");
       await page.evaluate(AXE); // CSP (2026-12-08): script-src is 'self', so an injected inline <script> is blocked; DevTools evaluation is not page script, and the CSP stays enforced during the audit
       const violations = await page.evaluate(async (tags) => {
         const r = await (window as unknown as { axe: { run: (c: Document, o: object) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }> } }).axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
         return r.violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
       }, TAGS);
-      for (const v of violations) found.push(`/${locale}${p}: ${v}`);
+      for (const v of violations) found.push(`${locale} ${p || "/"}: ${v}`);
     }
     expect(found).toEqual([]);
   });

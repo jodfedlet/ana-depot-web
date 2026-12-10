@@ -45,7 +45,7 @@ const slug = products[0].slug;
 const mix = [
   ["API  /products?size=20", () => call("GET", "/api/v1/products?size=20")], ["API  /products/search", () => call("GET", "/api/v1/products/search?q=tube&size=20")], ["API  /products/{slug}", () => call("GET", `/api/v1/products/${slug}`)],
   ["API  /categories", () => call("GET", "/api/v1/categories")], ["API  /store/payment-options", () => call("GET", "/api/v1/store/payment-options")], ["API  /store/pickup", () => call("GET", "/api/v1/store/pickup")],
-  ["WEB  /fr (home)", () => call("GET", "/fr", undefined, {}, WEB)], ["WEB  /fr/products/{slug}", () => call("GET", `/fr/products/${slug}`, undefined, {}, WEB)], ["WEB  /ht/products", () => call("GET", "/ht/products", undefined, {}, WEB)],
+  ["WEB  / (home)", () => call("GET", "/", undefined, {}, WEB)], ["WEB  /products/{slug}", () => call("GET", `/products/${slug}`, undefined, {}, WEB)], ["WEB  /products", () => call("GET", "/products", undefined, {}, WEB)],
 ];
 console.log(`\nA. READ LOAD (${SECONDS} s per level; mix of ${mix.length} routes: 6 API, 3 server-rendered pages)`);
 console.log("users   req/s     p50     p95     p99     max   errors(non-2xx/3xx)  5xx");

@@ -11,12 +11,12 @@ const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}
 /** Signs in through the real Supabase auth UI (no custom form) and lands on the administration. */
 async function staffSession(opts = {}) {
   const { ctx, page } = await newPage(browser, opts);
-  await page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin`);
+  await page.goto(`${env.WEB}/auth/login?next=%2Fadmin&lang=fr`);
   await settle(page);
   await page.getByLabel("E-mail").fill(env.STAFF_EMAIL);
   await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await page.waitForURL(/\/fr\/admin/, { timeout: 20000 });
+  await page.waitForURL(/\/admin/, { timeout: 20000 });
   await settle(page);
   return { ctx, page };
 }
@@ -24,7 +24,7 @@ async function staffSession(opts = {}) {
 await run("access", async () => {
   section("A. Access control: who may open the administration");
   const anon = await newPage(browser);
-  await anon.page.goto(`${env.WEB}/fr/admin`);
+  await anon.page.goto(`${env.WEB}/admin`);
   await settle(anon.page);
   check("anonymous visitor is sent to sign in (no admin content)", /auth\/login/.test(anon.page.url()) && !/Tableau de bord/.test(await bodyText(anon.page)), anon.page.url());
   const { page, ctx } = await staffSession();
@@ -40,11 +40,11 @@ await run("access", async () => {
     const email = `cust-admin-${Date.now()}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
     const c = await newPage(browser);
-    await c.page.goto(`${env.WEB}/fr/auth/login`); await settle(c.page);
+    await c.page.goto(`${env.WEB}/auth/login`); await settle(c.page);
     await c.page.getByLabel("E-mail").fill(email); await c.page.getByLabel("Mot de passe", { exact: true }).fill("Str0ng-pass-1");
     await c.page.getByRole("button", { name: "Se connecter", exact: true }).click();
     await c.page.waitForURL(/\/account/, { timeout: 20000 });
-    await c.page.goto(`${env.WEB}/fr/admin`); await settle(c.page);
+    await c.page.goto(`${env.WEB}/admin`); await settle(c.page);
     const ct = await bodyText(c.page);
     check("a customer with a valid Supabase account is DENIED (backend says not staff)", /Accès refusé|pas autorisé|n'a pas accès/i.test(ct) && !/Tableau de bord/.test(ct), ct.slice(0, 120));
     const tok = (await (await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1" }) })).json()).access_token;
@@ -56,7 +56,7 @@ await run("dashboard", async () => {
   section("B. Dashboard and reports from the reporting APIs");
   const { page, ctx } = await staffSession();
   const ov = (await admin("GET", "/admin/reports/overview")).body;
-  await page.goto(`${env.WEB}/fr/admin`);
+  await page.goto(`${env.WEB}/admin`);
   await settle(page, 1200);
   let t = await bodyText(page);
   check("dashboard shows the server's open-now counts", t.includes("En cours en ce moment") && new RegExp(`En attente de validation\\s*\\n?\\s*${ov.openNow.PENDING_REVIEW ?? 0}`).test(t), JSON.stringify(ov.openNow));
@@ -67,21 +67,21 @@ await run("dashboard", async () => {
   await shot(page, "admin-01-dashboard-1280");
   // Changed expectation (F4): the dashboard moved from /admin to /admin/dashboard in 872499d (2026-11-23; /admin became the entry point that redirects
   // there, as at b195ad6). The filter is the dashboard's own query; the assertions are unchanged.
-  await page.goto(`${env.WEB}/fr/admin/dashboard?from=2020-01-01&to=2020-12-31`);
+  await page.goto(`${env.WEB}/admin/dashboard?from=2020-01-01&to=2020-12-31`);
   await settle(page, 1000);
   t = await bodyText(page);
   check("a date filter re-queries the server (empty past period)", /2020-01-01/.test(t) && /Aucune vente retirée/.test(t));
-  await page.goto(`${env.WEB}/fr/admin/dashboard?from=2026-12-31&to=2026-01-01`);
+  await page.goto(`${env.WEB}/admin/dashboard?from=2026-12-31&to=2026-01-01`);
   await settle(page, 1000);
   check("an invalid period shows the server's translated validation message", /date de fin doit être postérieure|Vérifiez les informations/.test(await bodyText(page)));
   for (const tab of ["sales", "payments", "products", "reservations", "stock"]) {
-    await page.goto(`${env.WEB}/fr/admin/reports?tab=${tab}`);
+    await page.goto(`${env.WEB}/admin/reports?tab=${tab}`);
     await settle(page, 900);
     const rt = await bodyText(page);
     check(`reports/${tab}: loads from the server without error`, !/Impossible de charger|Une erreur/.test(rt) && /Ventes|Paiements|Produits|Commandes|Stock/.test(rt));
     if (tab === "sales") await shot(page, "admin-02-reports-sales-1280");
   }
-  await page.goto(`${env.WEB}/fr/admin/reports?tab=payments`);
+  await page.goto(`${env.WEB}/admin/reports?tab=payments`);
   await settle(page, 900);
   const pt = await bodyText(page);
   check("payments report has separate HTG and USD tables (never one total)", /HTG/.test(pt) && /USD/.test(pt) && /Reçu/.test(pt) && /Net/.test(pt));
@@ -99,7 +99,7 @@ const publicCats = async () => (await publicApi("/categories")).map((c) => c.slu
 await run("categories", async () => {
   section("C. Categories on the real API");
   const { page, ctx } = await staffSession();
-  await page.goto(`${env.WEB}/fr/admin/categories`);
+  await page.goto(`${env.WEB}/admin/categories`);
   await settle(page, 900);
   const before = (await adminCats()).map((c) => c.slug);
   const t0 = await bodyText(page);
@@ -151,7 +151,7 @@ await run("categories", async () => {
 
   // ordering
   const order0 = (await adminCats()).map((c) => c.id);
-  await page.goto(`${env.WEB}/fr/admin/categories`);
+  await page.goto(`${env.WEB}/admin/categories`);
   await settle(page, 900);
   const row = page.locator("li", { hasText: E2E.catFr });
   await row.getByRole("button", { name: /Monter/ }).click();
@@ -177,7 +177,7 @@ await run("categories", async () => {
 await run("products", async () => {
   section("D. Products: create, attributes, HTG+USD prices, images (MinIO), publish, storefront, edit, lifecycle");
   const { page, ctx } = await staffSession();
-  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await page.goto(`${env.WEB}/admin/products/new`);
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await settle(page, 900);
@@ -236,7 +236,7 @@ await run("products", async () => {
   check("the public storefront serves the product with BOTH currencies and its images", pub.prices.map((x) => x.currency).sort().join() === "HTG,USD" && pub.images.length === 2 && pub.sellingUnit === "UNIT");
   check("a published product with no stock record is not purchasable yet (availability OUT_OF_STOCK, no number invented)", pub.availability === "OUT_OF_STOCK");
   const web = await newPage(browser);
-  await web.page.goto(`${env.WEB}/fr/products/${state.slug}`);
+  await web.page.goto(`${env.WEB}/products/${state.slug}`);
   await settle(web.page, 1200);
   // Changed (F4): one currency is displayed at a time since 327b2d5 (header switch HTG | USD); both of the product's own prices are checked through it.
   const wtHtg = await bodyText(web.page);
@@ -247,7 +247,7 @@ await run("products", async () => {
   await web.ctx.close();
 
   // edit price: storefront reflects it, images preserved
-  await page.goto(`${env.WEB}/fr/admin/products/${state.prodId}`);
+  await page.goto(`${env.WEB}/admin/products/${state.prodId}`);
   await settle(page, 1000);
   await page.getByLabel("Prix de détail (HTG)").fill("1600.00");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -268,7 +268,7 @@ await run("products", async () => {
   await page.reload(); await settle(page, 900);
 
   // duplicate SKU
-  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await page.goto(`${env.WEB}/admin/products/new`);
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Doublon ${stamp}`);
@@ -279,7 +279,7 @@ await run("products", async () => {
   check("a duplicate SKU is refused with a translated message", /déjà utilisée/.test(await bodyText(page)) && (await admin("GET", `/admin/products?q=Doublon ${stamp}`)).body.items.length === 0);
 
   // The SKU is optional (owner decision 2026-12-09): the form publishes a product without one.
-  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await page.goto(`${env.WEB}/admin/products/new`);
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Sans référence ${stamp}`);
@@ -292,7 +292,7 @@ await run("products", async () => {
   check("a product without a SKU is published", !!noSku && noSku.status === "ACTIVE" && !noSku.sku, JSON.stringify(noSku ?? null).slice(0, 120));
 
   // concurrency on products
-  await page.goto(`${env.WEB}/fr/admin/products/${state.prodId}`);
+  await page.goto(`${env.WEB}/admin/products/${state.prodId}`);
   await settle(page, 1000);
   const d = (await admin("GET", `/admin/products/${state.prodId}`)).body;
   const rq = { version: d.version, sku: d.sku, slug: d.slug, categoryId: d.categoryId, name: d.name, description: d.description, brand: "Ailleurs", unit: d.unit, unitNote: d.unitNote, prices: d.prices, variants: d.variants, attributes: d.attributes };
@@ -314,16 +314,16 @@ await run("products", async () => {
   check("reactivating shows it again", (await fetch(`${env.API}/api/v1/products/${state.slug}`)).status === 200);
 
   // list: search + filters from the server
-  await page.goto(`${env.WEB}/fr/admin/products?q=${encodeURIComponent(E2E.sku)}`);
+  await page.goto(`${env.WEB}/admin/products?q=${encodeURIComponent(E2E.sku)}`);
   await settle(page, 1000);
   const lt = await bodyText(page);
   check("the product list searches on the server (by SKU) and shows prices per currency", lt.includes(E2E.prodFr) && /1 600,00 HTG/.test(lt) && /10,50 USD/.test(lt) && /1 produit/.test(lt));
-  await page.goto(`${env.WEB}/fr/admin/products?status=DRAFT&currency=USD`);
+  await page.goto(`${env.WEB}/admin/products?status=DRAFT&currency=USD`);
   await settle(page, 1000);
   check("status and currency filters are applied by the API", !(await bodyText(page)).includes(E2E.prodFr));
 
   // deleting: a draft goes; a product with images/stock cannot
-  await page.goto(`${env.WEB}/fr/admin/products/new`);
+  await page.goto(`${env.WEB}/admin/products/new`);
   await settle(page, 900);
   await page.getByLabel("Catégorie du produit").selectOption({ label: E2E.catFr });
   await page.getByLabel("Nom (français)").fill(`Brouillon à supprimer ${stamp}`);
@@ -349,7 +349,7 @@ await run("inventory", async () => {
   if (!state.prodId) throw new Error("no product from section D");
   const skuS = `${E2E.sku}-S`, skuM = `${E2E.sku}-M`;
   const { page, ctx } = await staffSession();
-  await page.goto(`${env.WEB}/fr/admin/inventory?productId=${state.prodId}`);
+  await page.goto(`${env.WEB}/admin/inventory?productId=${state.prodId}`);
   await settle(page, 1000);
   check("a product without stock is offered for registration", /Produits sans stock enregistré/.test(await bodyText(page)));
   for (const [sku, qty, thr] of [[skuS, "5", "2"], [skuM, "3", ""]]) {
@@ -366,7 +366,7 @@ await run("inventory", async () => {
   // Changed expectation (F4): the exact available quantity left the PUBLIC API on 2026-11-29 (API be01961 "the exact available quantity is never exposed";
   // web 327b2d5; public-surface.mjs forbids the field). The quantity is now checked where it lives (the staff API) and its absence where it must not be.
   check("the staff API shows 8 available (5 + 3); the public API says IN_STOCK and never exposes onHand/reserved/availableQuantity", s0.available + m0.available === 8 && pa.availability === "IN_STOCK" && pa.qty === undefined && !/onHand|reserved|availableQuantity/.test(pa.json), JSON.stringify([s0.available, m0.available, pa.availability]));
-  await page.goto(`${env.WEB}/fr/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
+  await page.goto(`${env.WEB}/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
   await settle(page, 1000);
   const row = () => page.locator("tr", { hasText: skuS });
   check("the table shows on hand / reserved / available from the server", /5/.test(await row().innerText()) && /Disponible/.test(await bodyText(page)));
@@ -436,7 +436,7 @@ await run("inventory", async () => {
   await settleAll();
 
   // recount to zero -> OUT
-  await page.goto(`${env.WEB}/fr/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
+  await page.goto(`${env.WEB}/admin/inventory?q=${encodeURIComponent(E2E.sku)}`);
   await settle(page, 1000);
   for (const sku of [skuS, skuM]) {
     await page.locator("tr", { hasText: sku }).getByRole("button", { name: "Ajuster" }).click();
@@ -479,14 +479,14 @@ await run("reservations", async () => {
   state.mainPhone = phone;
   const g = await newPage(browser);
   const gp = g.page;
-  await gp.goto(`${env.WEB}/fr/products/${state.slug}`); await settle(gp, 1200);
+  await gp.goto(`${env.WEB}/products/${state.slug}`); await settle(gp, 1200);
   await gp.getByRole("radio", { name: /Taille E2E S/ }).click();
   const q = gp.getByRole("group", { name: /Quantité/ }).locator("input").first(); await q.fill("2"); await q.blur();
   await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
-  await gp.goto(`${env.WEB}/fr/products/${state.slug}`); await settle(gp, 1200);
+  await gp.goto(`${env.WEB}/products/${state.slug}`); await settle(gp, 1200);
   await gp.getByRole("radio", { name: /Taille E2E M/ }).click();
   await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
-  await gp.goto(`${env.WEB}/fr/reserve`); await settle(gp, 1000);
+  await gp.goto(`${env.WEB}/reserve`); await settle(gp, 1000);
   await gp.getByLabel("Prénom").fill("Gaëlle"); await gp.getByLabel("Nom", { exact: true }).fill("Invitée"); await gp.getByLabel("Téléphone").fill(phone);
   await gp.getByRole("button", { name: "Continuer vers le retrait" }).click();
   await gp.getByRole("button", { name: "Continuer vers la vérification" }).click();
@@ -500,10 +500,10 @@ await run("reservations", async () => {
 
   // 2. staff finds it (server-side search by phone), filters, opens it
   const { page, ctx } = await staffSession();
-  await page.goto(`${env.WEB}/fr/admin/reservations?q=${phone}`);
+  await page.goto(`${env.WEB}/admin/reservations?q=${phone}`);
   await settle(page, 1000);
   check("staff finds the reservation by the guest's phone (server-side search)", (await bodyText(page)).includes(ref));
-  await page.goto(`${env.WEB}/fr/admin/reservations?status=PENDING_REVIEW&currency=HTG&q=${ref}`);
+  await page.goto(`${env.WEB}/admin/reservations?status=PENDING_REVIEW&currency=HTG&q=${ref}`);
   await settle(page, 1000);
   check("status + currency filters are applied by the API", (await bodyText(page)).includes(ref));
   await shot(page, "admin-07-reservation-list-1280");
@@ -544,7 +544,7 @@ await run("reservations", async () => {
 
   // the customer sees only the customer-visible note
   const web = await newPage(browser);
-  await web.page.goto(`${env.WEB}/fr/reservations`); await settle(web.page, 800);
+  await web.page.goto(`${env.WEB}/reservations`); await settle(web.page, 800);
   await web.page.getByLabel("Référence").fill(ref); await web.page.getByLabel("Téléphone").fill(phone);
   await web.page.getByRole("button", { name: "Afficher ma commande" }).click();
   await web.page.waitForURL(/reservations\/ANA-/); await settle(web.page, 1000);
@@ -603,9 +603,9 @@ await run("reservations", async () => {
   const delta = (cur, a, b) => (Number(b[cur] ?? 0) - Number(a[cur] ?? 0)).toFixed(2);
   check("reports: collected value rose by exactly this reservation's HTG total, and USD not at all (currencies kept apart)", delta("HTG", ovBefore.collected, ovAfter.collected) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.collected, ovAfter.collected) === "0.00", JSON.stringify([ovBefore.collected, ovAfter.collected]));
   check("reports: net payments rose by exactly the money recorded, per currency", delta("HTG", ovBefore.paymentsNet, ovAfter.paymentsNet) === Number(htg.total).toFixed(2) && delta("USD", ovBefore.paymentsNet, ovAfter.paymentsNet) === "0.00");
-  await page.goto(`${env.WEB}/fr/admin`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin`); await settle(page, 1200);
   check("the dashboard shows the new figures (no stale cache)", (await bodyText(page)).includes(money(Number(ovAfter.paymentsNet.HTG), "HTG")));
-  await page.goto(`${env.WEB}/fr/admin/payments?currency=HTG`); await settle(page, 1000);
+  await page.goto(`${env.WEB}/admin/payments?currency=HTG`); await settle(page, 1000);
   const pt = await bodyText(page);
   check("the payments page lists payments with the currency filter applied by the API", pt.includes(ref) && !/ USD/.test(pt.slice(pt.indexOf("Reçu le"))), "");
   const rec = (await admin("GET", `/admin/reservations/${id}/reconciliation`)).body;
@@ -614,7 +614,7 @@ await run("reservations", async () => {
   // 11. over-payment (D3, approved: refused; the counter gives change)
   const over = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
   await toReady(over.id);
-  await page.goto(`${env.WEB}/fr/admin/reservations/${over.reference}`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/reservations/${over.reference}`); await settle(page, 1200);
   const total = (await resDetail(over.id)).balances[0].total;
   await page.getByRole("button", { name: "Enregistrer le paiement" }).first().click();
   check("the payment dialog states the maximum (the amount due) and pre-fills it", /ne peut pas dépasser le solde dû/.test(await dialog(page).innerText()) && (await dialog(page).getByLabel("Montant reçu (HTG)").inputValue()) === total);
@@ -627,7 +627,7 @@ await run("reservations", async () => {
   // 12. reject: OTHER needs an explanation
   const rej = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
   const reservedBefore = (await positionOf(skuS)).reserved;
-  await page.goto(`${env.WEB}/fr/admin/reservations/${rej.reference}`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/reservations/${rej.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Refuser", exact: true }).click();
   await dialog(page).getByLabel("Motif du refus").selectOption("OTHER");
   check("rejecting for 'Autre' is blocked until an explanation is given", await dialog(page).getByRole("button", { name: "Refuser la commande" }).isDisabled());
@@ -640,7 +640,7 @@ await run("reservations", async () => {
   const can = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
   await toReady(can.id);
   await admin("POST", `/admin/reservations/${can.id}/payments`, { amount: "100.00", currency: "HTG", method: "CASH_AT_PICKUP" }, key());
-  await page.goto(`${env.WEB}/fr/admin/reservations/${can.reference}`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/reservations/${can.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Annuler la commande" }).first().click();
   const dt = await bodyText(page);
   check("cancelling a paid reservation states the financial consequence (no refund, payment stays on the ledger)", /Des paiements sont enregistrés/.test(dt) && /ne rembourse rien/.test(dt) && /ne gère aucun remboursement/.test(dt));
@@ -655,7 +655,7 @@ await run("reservations", async () => {
   const rev = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuM), quantity: 1, currency: "USD" }]);
   await toReady(rev.id);
   await admin("POST", `/admin/reservations/${rev.id}/payments`, { amount: "5.00", currency: "USD", method: "CASH_AT_PICKUP" }, key());
-  await page.goto(`${env.WEB}/fr/admin/reservations/${rev.reference}`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/reservations/${rev.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Annuler le paiement" }).first().click();
   await dialog(page).getByLabel("Motif").fill("Erreur de saisie");
   await dialog(page).getByRole("button", { name: "Annuler le paiement" }).click(); await settleAll();
@@ -672,7 +672,7 @@ await run("reservations", async () => {
 
   // 15. two staff members: the second accept is refused and the screen refreshes
   const race = await apiReserve([{ productId: state.prodId, variantId: await variantId(skuS), quantity: 1, currency: "HTG" }]);
-  await page.goto(`${env.WEB}/fr/admin/reservations/${race.reference}`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/reservations/${race.reference}`); await settle(page, 1200);
   await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await admin("POST", `/admin/reservations/${race.id}/reject`, { reason: "CANNOT_FULFILL" }, key()); // someone else decided first
   await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click(); await settleAll();
@@ -687,7 +687,7 @@ await run("customers", async () => {
   section("G. Customers: list, detail, per-currency summary, guest correction, registered read-only, never merged");
   if (!state.mainPhone) throw new Error("no guest from section F");
   const { page, ctx } = await staffSession();
-  await page.goto(`${env.WEB}/fr/admin/customers?q=${state.mainPhone}`);
+  await page.goto(`${env.WEB}/admin/customers?q=${state.mainPhone}`);
   await settle(page, 1000);
   const lt = await bodyText(page);
   check("the guest from the journey is found by phone (server-side search) and marked as a guest", /Invité/.test(lt) && /Gaëlle/.test(lt));
@@ -732,7 +732,7 @@ await run("customers", async () => {
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
     const tok = (await (await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1" }) })).json()).access_token;
     await fetch(`${env.API}/api/v1/me/profile`, { method: "PUT", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: JSON.stringify({ firstName: "Reg", lastName: "Istré", dialCode: "+509", phone: state.mainPhone, email }) });
-    await page.goto(`${env.WEB}/fr/admin/customers?q=${state.mainPhone}`); await settle(page, 1000);
+    await page.goto(`${env.WEB}/admin/customers?q=${state.mainPhone}`); await settle(page, 1000);
     const both = await bodyText(page);
     check("a registered customer with the SAME phone is a SEPARATE record next to the guest (never merged)", /Inscrit/.test(both) && /Invité/.test(both) && /2 clients/.test(both));
     await page.getByRole("link", { name: /Reg Istré/ }).first().click();
@@ -751,12 +751,12 @@ await run("settings", async () => {
   const { page, ctx } = await staffSession();
   const orig = (await admin("GET", "/admin/settings/pickup")).body;
   const origAddress = orig.location.addressLine;
-  await page.goto(`${env.WEB}/fr/admin/settings`); await settle(page, 1800);
+  await page.goto(`${env.WEB}/admin/settings`); await settle(page, 1800);
   const st = await bodyText(page);
   check("settings overview reflects the server: pickup configured and the effective hold period (the approved default applies when the store set none)", /Configuré/.test(st) && /durée par défaut de \d+ jours s'applique/.test(st));
   const oldRes = (await admin("GET", `/admin/reservations?q=${state.mainRef}`)).body.items[0];
   const oldPickup = (await admin("GET", `/admin/reservations/${oldRes.id}`)).body.pickup.location.addressLine;
-  await page.goto(`${env.WEB}/fr/admin/pickup-settings`); await settle(page, 1200);
+  await page.goto(`${env.WEB}/admin/pickup-settings`); await settle(page, 1200);
   check("the form shows the configuration loaded from the API", (await page.getByLabel("Adresse", { exact: true }).inputValue()) === origAddress);
   await page.getByLabel("Adresse", { exact: true }).fill("99, avenue du Test");
   await page.getByRole("button", { name: "Enregistrer" }).last().click();
@@ -798,7 +798,7 @@ await run("responsive-i18n", async () => {
   const m = await staffSession({ width: 390, height: 844 });
   const mp = m.page;
   const cust = (await admin("GET", `/admin/customers?q=${state.mainPhone}&kind=GUEST`)).body.items[0];
-  const pages = [["dashboard", "/fr/admin"], ["reservations", "/fr/admin/reservations"], ["reservation-detail", `/fr/admin/reservations/${state.mainRef}`], ["payments", "/fr/admin/payments"], ["products", "/fr/admin/products"], ["product-edit", `/fr/admin/products/${state.prodId}`], ["categories", "/fr/admin/categories"], ["category-edit", `/fr/admin/categories/${state.catId}`], ["inventory", "/fr/admin/inventory"], ["customers", "/fr/admin/customers"], ["customer-detail", `/fr/admin/customers/${cust?.id}`], ["reports", "/fr/admin/reports?tab=sales"], ["settings", "/fr/admin/settings"], ["pickup-settings", "/fr/admin/pickup-settings"]];
+  const pages = [["dashboard", "/admin"], ["reservations", "/admin/reservations"], ["reservation-detail", `/admin/reservations/${state.mainRef}`], ["payments", "/admin/payments"], ["products", "/admin/products"], ["product-edit", `/admin/products/${state.prodId}`], ["categories", "/admin/categories"], ["category-edit", `/admin/categories/${state.catId}`], ["inventory", "/admin/inventory"], ["customers", "/admin/customers"], ["customer-detail", `/admin/customers/${cust?.id}`], ["reports", "/admin/reports?tab=sales"], ["settings", "/admin/settings"], ["pickup-settings", "/admin/pickup-settings"]];
   let n = 40;
   const demo = [];
   for (const [name, path] of pages) {
@@ -809,7 +809,7 @@ await run("responsive-i18n", async () => {
     await shot(mp, `admin-${n++}-mobile-${name}-390`);
   }
   check("no administration page mentions demo/simulated data", demo.length === 0, demo.join(","));
-  await mp.goto(`${env.WEB}/fr/admin`); await settle(mp, 1000);
+  await mp.goto(`${env.WEB}/admin`); await settle(mp, 1000);
   await mp.getByRole("button", { name: /Ouvrir le menu|menu/i }).first().click();
   await settleAll();
   check("390px: the navigation drawer opens and lists every module", (await mp.getByRole("dialog").getByRole("link").count()) >= 9);
@@ -818,14 +818,15 @@ await run("responsive-i18n", async () => {
   const h = await staffSession();
   const hp = h.page;
   let raw = [];
-  for (const [name, path] of [["dashboard", "/ht/admin"], ["products", "/ht/admin/products"], ["product-edit", `/ht/admin/products/${state.prodId}`], ["inventory", "/ht/admin/inventory"], ["reservations", "/ht/admin/reservations"], ["reservation-detail", `/ht/admin/reservations/${state.mainRef}`], ["customers", "/ht/admin/customers"], ["reports", "/ht/admin/reports"], ["settings", "/ht/admin/settings"], ["categories", "/ht/admin/categories"]]) {
+  await hp.goto(`${env.WEB}/admin?lang=ht`); await settle(hp, 1200);   // the choice stays for every screen of this session
+  for (const [name, path] of [["dashboard", "/admin"], ["products", "/admin/products"], ["product-edit", `/admin/products/${state.prodId}`], ["inventory", "/admin/inventory"], ["reservations", "/admin/reservations"], ["reservation-detail", `/admin/reservations/${state.mainRef}`], ["customers", "/admin/customers"], ["reports", "/admin/reports"], ["settings", "/admin/settings"], ["categories", "/admin/categories"]]) {
     await hp.goto(`${env.WEB}${path}`);
     await settle(hp, 1300);
     const t = await bodyText(hp);
     if (/\b(adminCommon|adminDash|adminCat|adminProd|adminInv|adminRes|adminCust|apiErrors|fieldErrors|dataState)\.[a-zA-Z_]+/.test(t) || /\[i18n\]/.test(t)) raw.push(name);
   }
   check("Haitian Creole admin pages show no raw message keys", raw.length === 0, raw.join(","));
-  await hp.goto(`${env.WEB}/ht/admin`); await settle(hp, 1200);
+  await hp.goto(`${env.WEB}/admin`); await settle(hp, 1200);
   const ht = await bodyText(hp);
   check("Haitian Creole admin dashboard is localized (Creole labels, data from the API)", /Tablo|Kòmand|Pwodwi|Peman/.test(ht));
   await shot(hp, "admin-60-dashboard-ht-1280");

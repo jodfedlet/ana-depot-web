@@ -55,7 +55,7 @@ async function reservationByRef(staff: string, reference: string) {
 /** E2E_EVIDENCE_DIR: where to save screenshots of the key screens (docs/migration/evidence for the acceptance report). */
 const shot = async (page: Page, name: string) => { if (process.env.E2E_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.E2E_EVIDENCE_DIR}/${name}.png`, fullPage: false }); };
 async function signIn(page: Page, email: string, password: string, next: string) {
-  await page.goto(`${env.web}/fr/auth/login?next=${encodeURIComponent(next)}`);
+  await page.goto(`${env.web}/auth/login?next=${encodeURIComponent(next)}&lang=fr`);
   await page.getByLabel(/e-mail/i).fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
@@ -69,7 +69,7 @@ async function act(page: Page, action: string, confirm: string, fill?: (dialog: 
 }
 
 async function track(page: Page, reference: string) {
-  if (!page.url().includes(`/reservations/${reference}`)) await page.goto(`${env.web}/fr/reservations/${reference}`);
+  if (!page.url().includes(`/reservations/${reference}`)) await page.goto(`${env.web}/reservations/${reference}`);
   const phone = page.getByLabel("Téléphone");
   const heading = page.getByRole("heading", { level: 1 }).filter({ hasText: reference });
   await expect(phone.or(heading)).toBeVisible({ timeout: 15_000 });
@@ -87,9 +87,9 @@ const newPhone = () => `37${String(Math.floor(Math.random() * 1e6)).padStart(6, 
 
 async function guestReserve(page: Page, slug: string, quantity: number): Promise<string> {
   const phone = newPhone();
-  await page.goto(`${env.web}/fr/products/${slug}`);
+  await page.goto(`${env.web}/products/${slug}`);
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
-  await page.goto(`${env.web}/fr/cart`);
+  await page.goto(`${env.web}/cart`);
   const qty = page.getByRole("textbox", { name: /Quantité de/ });
   await qty.fill(String(quantity)); await qty.press("Tab");
   await page.getByRole("link", { name: "Commander ces produits" }).or(page.getByRole("button", { name: "Commander ces produits" })).first().click();
@@ -100,7 +100,7 @@ async function guestReserve(page: Page, slug: string, quantity: number): Promise
   await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
   await page.getByLabel(/J'ai lu et je comprends/).check();
   await page.getByRole("button", { name: "Passer la commande" }).click();
-  await page.waitForURL(/\/fr\/reserve\/confirmation\/ANA-/, { timeout: 20_000 });
+  await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 20_000 });
   const reference = page.url().match(/ANA-[A-Z0-9]+/)![0];
   phones.set(reference, phone);
   return reference;
@@ -126,15 +126,15 @@ test("customer: browse → search → product → cart → reservation → statu
   const apiOrigins = new Set<string>();
   page.on("request", (r) => { if (/\/api\/v1\//.test(r.url())) apiOrigins.add(new URL(r.url()).origin); });
 
-  await page.goto(`${env.web}/fr`);
+  await page.goto(`${env.web}/`);
   await expect(page.getByRole("link", { name: "Maison" }).first()).toBeVisible();                       // categories from the API
   await page.getByRole("link", { name: "Maison" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Maison");
 
-  await page.goto(`${env.web}/fr/search?q=tapis`);
+  await page.goto(`${env.web}/search?q=tapis`);
   await expect(page.getByRole("link", { name: /Tapis de sol/ }).first()).toBeVisible();
   await page.getByRole("link", { name: /Tapis de sol/ }).first().click();
-  await expect(page).toHaveURL(/\/fr\/products\/tapis-de-sol/);
+  await expect(page).toHaveURL(/\/products\/tapis-de-sol/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tapis de sol");
 
   const before = await position(staff, rug.id);
@@ -153,7 +153,7 @@ test("customer: browse → search → product → cart → reservation → statu
   // Tracking: this tab already holds reference + phone (tab-scoped); a NEW browser context must prove them to the server.
   await track(page, reference);
   const other = await page.context().browser()!.newPage();
-  await other.goto(`${env.web}/fr/reservations/${reference}`);
+  await other.goto(`${env.web}/reservations/${reference}`);
   await expect(other.getByLabel("Téléphone")).toBeVisible();
   await track(other, reference);
   await expect(other.getByText("En attente de validation").first()).toBeVisible();
@@ -171,8 +171,8 @@ test("staff: sign in → review → confirm → internal note → prepare → re
   const held = await position(staff, rug.id);
 
   await signIn(page, env.staffEmail, env.staffPassword, "/admin");
-  await page.waitForURL(/\/fr\/admin\/dashboard/);
-  await page.goto(`${env.web}/fr/admin/reservations/${reference}`);
+  await page.waitForURL(/\/admin\/dashboard/);
+  await page.goto(`${env.web}/admin/reservations/${reference}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(reference);
 
   // Collecting before payment is refused BY THE SERVER, whatever the UI offers.
@@ -228,8 +228,8 @@ test("staff: rejection needs a reason, releases the stock, and the customer sees
   const held = await position(staff, rug.id);
 
   await signIn(page, env.staffEmail, env.staffPassword, "/admin");
-  await page.waitForURL(/\/fr\/admin\/dashboard/);
-  await page.goto(`${env.web}/fr/admin/reservations/${reference}`);
+  await page.waitForURL(/\/admin\/dashboard/);
+  await page.goto(`${env.web}/admin/reservations/${reference}`);
   await page.getByRole("button", { name: "Refuser", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Motif du refus").selectOption("QUANTITY_UNAVAILABLE");
@@ -239,7 +239,7 @@ test("staff: rejection needs a reason, releases the stock, and the customer sees
   await expect.poll(async () => (await reservationByRef(staff, reference)).status).toBe("REJECTED");
   expect(held.reserved - (await position(staff, rug.id)).reserved).toBe(3);
 
-  await guest.goto(`${env.web}/fr/reservations/${reference}`);
+  await guest.goto(`${env.web}/reservations/${reference}`);
   await track(guest, reference);
   await expect(guest.getByText(/Refusée/).first()).toBeVisible();
   await guest.close();

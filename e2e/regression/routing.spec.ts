@@ -52,9 +52,16 @@ test.describe("storefront addresses", () => {
   test("the language never appears in an address while browsing", async ({ page }) => {
     await page.goto("/?lang=ht");
     await expect.poll(() => pathAndQuery(page.url())).toBe("/");
-    for (const path of ["/products", "/categories", "/cart"]) {
-      await page.locator(`a[href="${path}"]`).first().click();
-      await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+    // the links a visitor really has: the catalog, a category of it, a product, the cart
+    const steps = [
+      ['a[href="/products"]', /^\/products$/],
+      ['a[href^="/products?category="]', /^\/products\?category=[^&]+$/],
+      ['a[href^="/products/"]', /^\/products\/[^/?]+$/],
+      ['a[href="/cart"]', /^\/cart$/],
+    ] as const;
+    for (const [link, address] of steps) {
+      await page.locator(link).filter({ visible: true }).first().click();
+      await expect.poll(() => pathAndQuery(page.url())).toMatch(address);
       await settled(page);
       await expectCleanPage(page);
     }

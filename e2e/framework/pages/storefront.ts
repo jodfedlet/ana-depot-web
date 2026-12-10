@@ -4,7 +4,7 @@ import { env } from "../env";
 /** PAGE OBJECTS of the storefront (French UI). They hold selectors and user steps only; assertions about business outcomes stay in the tests. */
 export class ProductPage {
   constructor(private readonly page: Page) {}
-  async open(slug: string, locale = "fr") { await this.page.goto(`${env.web}/${locale}/products/${slug}`); await expect(this.heading).toBeVisible(); }
+  async open(slug: string, locale = "fr") { await this.page.goto(`${env.web}/products/${slug}?lang=${locale}`); await expect(this.heading).toBeVisible(); }
   get heading() { return this.page.getByRole("heading", { level: 1 }); }
   /** The price shown for one currency (the page lists each currency's own price; nothing is converted). */
   priceIn(currency: "HTG" | "USD") { return this.page.getByText(new RegExp(`\\d[\\d\\s ,.]*\\s${currency}\\b`)).first(); }
@@ -17,7 +17,7 @@ export class ProductPage {
 
 export class CartPage {
   constructor(private readonly page: Page) {}
-  async open() { await this.page.goto(`${env.web}/fr/cart`); }
+  async open() { await this.page.goto(`${env.web}/cart`); }
   line(name: string) { return this.page.getByRole("listitem").filter({ hasText: name }).or(this.page.getByRole("row").filter({ hasText: name })).first(); }
   async setQuantity(quantity: number) { const q = this.page.getByRole("textbox", { name: /Quantité de/ }).first(); await q.fill(String(quantity)); await q.press("Tab"); }
   async checkout() { await this.page.getByRole("link", { name: "Commander ces produits" }).or(this.page.getByRole("button", { name: "Commander ces produits" })).first().click(); }
@@ -39,7 +39,7 @@ export class ReservePage {
   }
   /** The reference the SERVER assigned, read from the confirmation URL. */
   async reference(): Promise<string> {
-    await this.page.waitForURL(/\/fr\/reserve\/confirmation\/ANA-[A-Z0-9]+/, { timeout: 30_000 });
+    await this.page.waitForURL(/\/reserve\/confirmation\/ANA-[A-Z0-9]+/, { timeout: 30_000 });
     return this.page.url().match(/ANA-[A-Z0-9]+/)![0];
   }
 }
@@ -47,7 +47,7 @@ export class ReservePage {
 export class TrackingPage {
   constructor(private readonly page: Page) {}
   async open(reference: string, phone: string) {
-    await this.page.goto(`${env.web}/fr/reservations/${reference}`);
+    await this.page.goto(`${env.web}/reservations/${reference}`);
     const phoneField = this.page.getByLabel("Téléphone");
     const heading = this.page.getByRole("heading", { level: 1 }).filter({ hasText: reference });
     await expect(phoneField.or(heading)).toBeVisible({ timeout: 15_000 });

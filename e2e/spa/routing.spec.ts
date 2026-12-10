@@ -1,67 +1,67 @@
 import { expect, test } from "@playwright/test";
 import { API_ORIGIN, recordRequests, stubBackend } from "./support";
 
-/** Routing of the static SPA on the production static host: every route under /fr and /ht, deep links, reloads, history, redirects, private-route gates. */
+/** Routing of the static SPA on the production static host: one address per page in every language, deep links, reloads, history, redirects, private-route gates. */
 test.beforeEach(async ({ page }) => stubBackend(page));
 
-test("/ sends the visitor to their language (browser language, then the saved choice)", async ({ page, context }) => {
+test("/ shows the browser's language, then the saved choice, and the address stays /", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/fr$/);
-  await context.addCookies([{ name: "ana_locale", value: "ht", url: page.url() }]);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.goto("/?lang=ht");
+  await expect(page).toHaveURL(/:\d+\/$/);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/ht$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ht");
 });
 
-test("bare and legacy URLs gain a language and keep their query", async ({ page }) => {
-  await page.goto("/products?page=2");
-  await expect(page).toHaveURL(/\/fr\/products\?page=2$/);
+test("former language-prefixed and legacy addresses lead to the one address, keeping their query", async ({ page }) => {
+  await page.goto("/fr/products?page=2");
+  await expect(page).toHaveURL(/\/products\?page=2$/);
   await page.goto("/login");
-  await expect(page).toHaveURL(/\/fr\/auth\/login$/);
+  await expect(page).toHaveURL(/\/auth\/login$/);
   await page.goto("/admin/sign-in");
-  await expect(page).toHaveURL(/\/fr\/auth\/login\?next=%2Fadmin$/);
+  await expect(page).toHaveURL(/\/auth\/login\?next=%2Fadmin$/);
 });
 
-for (const [path, heading] of [
-  ["/fr/products", /Tous les produits/],
-  ["/ht/products", /./],
-  ["/fr/info/terms", /./],
-  ["/ht/info/privacy", /./],
-  ["/fr/cart", /Panier/i],
-  ["/fr/auth/login", /Connexion|Se connecter/i],
-  ["/ht/auth/sign-up", /./],
-  ["/fr/reservations", /./],
+for (const [path, heading, lang] of [
+  ["/products", /Tous les produits/, "fr"],
+  ["/products", /./, "ht"],
+  ["/info/terms", /./, "fr"],
+  ["/info/privacy", /./, "ht"],
+  ["/cart", /Panier/i, "fr"],
+  ["/auth/login", /Connexion|Se connecter/i, "fr"],
+  ["/auth/sign-up", /./, "ht"],
+  ["/reservations", /./, "fr"],
 ] as const) {
-  test(`deep link ${path} renders directly and survives a reload`, async ({ page }) => {
-    await page.goto(path);
+  test(`deep link ${path} (${lang}) renders directly and survives a reload`, async ({ page }) => {
+    await page.goto(`${path}?lang=${lang}`);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(heading);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(heading);
-    await expect(page.locator("html")).toHaveAttribute("lang", path.slice(1, 3));
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
   });
 }
 
 test("client-side navigation, back and forward stay in the SPA (no full reload)", async ({ page }) => {
-  await page.goto("/fr/products");
+  await page.goto("/products");
   await page.evaluate(() => ((window as unknown as { __spa: number }).__spa = 1));
-  await page.goto("/fr/products"); // a full load resets the marker...
+  await page.goto("/products"); // a full load resets the marker...
   await page.evaluate(() => ((window as unknown as { __spa: number }).__spa = 1));
   await page.getByRole("link", { name: /Panier/i }).first().click();
-  await expect(page).toHaveURL(/\/fr\/cart$/);
+  await expect(page).toHaveURL(/\/cart$/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/fr\/products$/);
+  await expect(page).toHaveURL(/\/products$/);
   await page.goForward();
-  await expect(page).toHaveURL(/\/fr\/cart$/);
+  await expect(page).toHaveURL(/\/cart$/);
   expect(await page.evaluate(() => (window as unknown as { __spa?: number }).__spa)).toBe(1); // ...so it is still here: no document reload happened
 });
 
-test("an unknown page under a language is a real 404 that shows the localized not-found view", async ({ page }) => {
-  const res = await page.goto("/fr/this-page-does-not-exist");
+test("an unknown page is a real 404 that shows the localized not-found view", async ({ page }) => {
+  const res = await page.goto("/this-page-does-not-exist");
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: /Page introuvable/i })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  const ht = await page.goto("/ht/admin/sign-up"); // no admin registration page exists
+  const ht = await page.goto("/admin/sign-up?lang=ht"); // no admin registration page exists
   expect(ht?.status()).toBe(404);
   await expect(page.locator("html")).toHaveAttribute("lang", "ht");
 });
@@ -70,7 +70,7 @@ test("an unknown page under a language is a real 404 that shows the localized no
 // static-SPA limitation, docs/seo.md "Unknown product URLs"). What it must still be: localized not-found content, noindex, and no product metadata.
 test("an unknown product shows the localized not-found view, is noindex and declares no product metadata", async ({ page }) => {
   // On the context, not the page: once the service worker controls the page it fetches public catalog reads itself (docs/pwa.md),
-  // and only a context route sees those requests (Chromium). A page route made the second visit (/ht) a real network failure.
+  // and only a context route sees those requests (Chromium). A page route made the second visit (Creole) a real network failure.
   await page.context().route(`${API_ORIGIN}/api/v1/products/n-existe-pas-xyz*`, async (route) => {
     const origin = (await route.request().headerValue("origin")) ?? "*";
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": origin, "access-control-allow-headers": "*", "access-control-allow-methods": "GET" } });
@@ -80,7 +80,7 @@ test("an unknown product shows the localized not-found view, is noindex and decl
     });
   });
   for (const [loc, heading] of [["fr", /Page introuvable/i], ["ht", /Nou pa jwenn paj sa a/i]] as const) {
-    await page.goto(`/${loc}/products/n-existe-pas-xyz`);
+    await page.goto(`/products/n-existe-pas-xyz?lang=${loc}`);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", loc);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
@@ -94,15 +94,15 @@ test("an unknown product shows the localized not-found view, is noindex and decl
 });
 
 test("private areas send a signed-out visitor to sign-in with the way back", async ({ page }) => {
-  await page.goto("/fr/account/profile");
-  await expect(page).toHaveURL(/\/fr\/auth\/login\?next=%2Faccount$/);
-  await page.goto("/ht/admin/products");
-  await expect(page).toHaveURL(/\/ht\/auth\/login\?next=%2Fadmin$/);
+  await page.goto("/account/profile");
+  await expect(page).toHaveURL(/\/auth\/login\?next=%2Faccount%2Fprofile$/);
+  await page.goto("/admin/products");
+  await expect(page).toHaveURL(/\/auth\/login\?next=%2Fadmin%2Fproducts$/);
 });
 
 test("the old payment-methods admin URL is kept as a redirect into settings", async ({ page }) => {
-  await page.goto("/fr/admin/payment-methods");
-  await expect(page).toHaveURL(/\/fr\/auth\/login\?next=%2Fadmin$/); // signed out: gate first (the route itself is unit-tested)
+  await page.goto("/admin/payment-methods");
+  await expect(page).toHaveURL(/\/auth\/login\?next=%2Fadmin%2Fpayment-methods$/); // signed out: gate first (the route itself is unit-tested)
 });
 
 test("the static host has no API: /api/* is a plain 404 that does not boot the app", async ({ page }) => {
@@ -114,9 +114,9 @@ test("the static host has no API: /api/* is a plain 404 that does not boot the a
 
 test("every API request goes DIRECTLY to the configured Spring Boot origin (none to the site's own origin)", async ({ page, baseURL }) => {
   const rec = recordRequests(page);
-  await page.goto("/fr/products");
+  await page.goto("/products");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.goto("/ht");
+  await page.goto("/?lang=ht");
   await page.waitForLoadState("networkidle");
   rec.stop();
   const site = new URL(baseURL!).origin;

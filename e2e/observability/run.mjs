@@ -83,7 +83,7 @@ const overview = await api("GET", "/admin/reports/overview");
 // ---------------------------------------------------------------- browser
 function chromiumPath() { if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH; const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`); return `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`; }
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: process.env.E2E_HEADED !== "1" });
-const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
+const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width: 1360, height: 900 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
 const apiCalls = [];      // browser requests to API paths at the backend or storefront origin
 const consoleLines = [];
@@ -99,17 +99,17 @@ const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 const mainText = () => page.locator("main").innerText().then((t) => t.replace(/\s+/g, " "));
 
 section("Sign in through the real sign-in page");
-await page.goto(`${WEB}/fr/auth/login?next=%2Fadmin`);
+await page.goto(`${WEB}/auth/login?next=%2Fadmin&lang=fr`);
 await page.getByLabel("E-mail").fill(process.env.STAFF_EMAIL);
 await page.getByLabel("Mot de passe", { exact: true }).fill(process.env.STAFF_PASSWORD);
 await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-await page.waitForURL(/\/fr\/admin/, { timeout: 30000 });
+await page.waitForURL(/\/admin/, { timeout: 30000 });
 await page.waitForLoadState("networkidle").catch(() => {});
 
 // ------------------------------------------------------------------------------------------------ 1. Dashboard
 section("1. The Dashboard loads real API data");
 const dashStart = apiCalls.length;
-await page.goto(`${WEB}/fr/admin/dashboard`);
+await page.goto(`${WEB}/admin/dashboard`);
 const dashLoaded = await until(async () => (await page.locator('main [role="alert"]').count()) === 0 && /Prêt pour l'ouverture/.test(await mainText()) && /Commandes/i.test(await mainText()));
 await settle(page);
 const dashApi = apiCalls.slice(dashStart);
@@ -125,7 +125,7 @@ check("API figures are displayed: pending reservations from /reports/overview ap
 // ------------------------------------------------------------------------------------------------ 2. Reservations
 section("2. Reservations loads real API data");
 const resStart = apiCalls.length;
-await page.goto(`${WEB}/fr/admin/reservations`);
+await page.goto(`${WEB}/admin/reservations`);
 const rows = await until(async () => { const n = await page.locator("main table tbody tr").count(); return n > 0 ? n : null; });
 await settle(page);
 const resText = await mainText();
@@ -183,7 +183,7 @@ await page.route(`${API}/api/v1/admin/reservations*`, async (route) => {
   return route.continue();
 });
 const failStart = consoleLines.length;
-await page.goto(`${WEB}/fr/admin/reservations?page=0`);
+await page.goto(`${WEB}/admin/reservations?page=0`);
 const alert = await until(async () => { const a = page.locator('main [data-testid="error-details"]'); return (await a.count()) ? a.first().innerText() : null; }, 20000);
 await shot("4-failed-request");
 const errText = await mainText();
@@ -205,7 +205,7 @@ check("the page recovers: the error disappears and the real rows appear", !!reco
 // unavailable (503): the GET is retried automatically, a bounded number of times, with the same correlation id
 mode = "unavailable";
 intercepted = 0;
-await page.goto(`${WEB}/fr/admin/reservations?page=0`);
+await page.goto(`${WEB}/admin/reservations?page=0`);
 await until(async () => (await page.locator('main [data-testid="error-details"]').count()) > 0, 25000);
 await settle(page);
 check("a 503 GET is retried automatically at most 3 attempts in total, never an endless loop", intercepted === 3, `attempts=${intercepted}`);
@@ -217,7 +217,7 @@ check("…and Retry works after a 503", !!(await until(async () => (await page.l
 // network failure
 mode = "network";
 const netStart = consoleLines.length;
-await page.goto(`${WEB}/fr/admin/reservations?page=0`);
+await page.goto(`${WEB}/admin/reservations?page=0`);
 const netDetails = await until(async () => { const a = page.locator('main [data-testid="error-details"]'); return (await a.count()) ? a.first().innerText() : null; }, 20000);
 check("a network failure has its own localized customer message and only a safe reference", /Connexion impossible/.test(await mainText()) && !/network_error/.test(netDetails ?? ""), netDetails);
 check("the console has api.request.network_error (warn) and retries logged", consoleLines.slice(netStart).some((l) => l.text.includes("api.request.network_error")) && consoleLines.slice(netStart).some((l) => l.text.includes("api.request.retry")), "");
@@ -227,7 +227,7 @@ check("…and Retry works after a network failure", !!(await until(async () => (
 
 // permission failure
 mode = "forbidden";
-await page.goto(`${WEB}/fr/admin/reservations?page=0`);
+await page.goto(`${WEB}/admin/reservations?page=0`);
 const forbidden = await until(async () => /Accès refusé/.test(await mainText()), 15000);
 await shot("5b-forbidden");
 check("a permission failure is told apart (403 -> access denied, no data, no retry loop)", !!forbidden && (await page.locator("main table tbody tr").count()) === 0, "");
@@ -237,7 +237,7 @@ await page.unroute(`${API}/api/v1/admin/reservations*`);
 
 // ------------------------------------------------------------------------------------------------ 6. dev indicator
 section("6. No Next.js development indicator");
-await page.goto(`${WEB}/fr/admin/dashboard`);
+await page.goto(`${WEB}/admin/dashboard`);
 await settle(page);
 const indicator = await page.evaluate(() => {
   const portal = document.querySelector("nextjs-portal");
@@ -249,14 +249,14 @@ if (MODE === "dev") {
   check("(vite dev) no dev-tools badge is rendered (the N button, #next-logo)", indicator.found.length === 0 && !indicator.bodyHasN, JSON.stringify(indicator));
   await shot("6-no-dev-indicator");
 } else console.log("N/A   dev indicator check needs E2E_MODE=dev (a production build never renders it)");
-check("the Ana Dépôt interface itself is intact (header, navigation, title)", /Tableau de bord/.test(await page.locator("main h1").innerText()) && (await page.locator('aside nav a[href="/fr/admin/reservations"]').count()) === 1, "");
+check("the Ana Dépôt interface itself is intact (header, navigation, title)", /Tableau de bord/.test(await page.locator("main h1").innerText()) && (await page.locator('aside nav a[href="/admin/reservations"]').count()) === 1, "");
 
 // ------------------------------------------------------------------------------------------------ 7. duplicates
 section("7. No excessive or duplicate requests");
 const fresh = await ctx.newPage();
 const freshApi = [];
 fresh.on("request", (r) => { const u = new URL(r.url()); if (r.method() !== "OPTIONS" && (u.origin === API_ORIGIN || u.origin === WEB_ORIGIN) && u.pathname.startsWith("/api/v1/")) freshApi.push({ key: `${u.origin} ${r.method()} ${u.pathname}?${[...u.searchParams].filter(([k]) => k !== "_op").sort().map(([k, v]) => `${k}=${v}`).join("&")}`, t: Date.now() }); });
-await fresh.goto(`${WEB}/fr/admin/dashboard`);
+await fresh.goto(`${WEB}/admin/dashboard`);
 // every request the load starts has finished (network idle, no loading placeholder, DOM quiet): a duplicate would be among them
 await settle(fresh);
 const counts = freshApi.reduce((m, c) => (m.set(c.key, (m.get(c.key) ?? 0) + 1), m), new Map());
@@ -265,7 +265,7 @@ check("on a fresh dashboard load no identical API call is sent twice", dup.lengt
 console.log(`INFO  dashboard load: ${freshApi.length} API calls`);
 // The SPA has no server render to prefetch: route code loads on navigation (src/i18n/link.tsx). Hovering the menu must not start API traffic.
 const beforeHover = freshApi.length;
-await fresh.hover('aside nav a[href="/fr/admin/payments"]');
+await fresh.hover('aside nav a[href="/admin/payments"]');
 await settle(fresh);
 check("hovering a menu entry sends no API request (nothing is fetched before the staff member navigates)", freshApi.length === beforeHover, freshApi.slice(beforeHover).map((c) => c.key).join(" | "));
 check("no uncaught page error in the whole run", pageErrors.length === 0, pageErrors.join(" | "));

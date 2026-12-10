@@ -36,9 +36,9 @@ if (!plain) { console.error("seed the catalog first (e2e/storefront/seed.py)"); 
 
 async function reserveThroughTheUi(email, _lang = "fr") {
   const { ctx, page } = await newPage(browser, { serviceWorkers: "block" });
-  await page.goto(`${env.WEB}/fr/products/${plain.slug}`); await settle(page, 800);
+  await page.goto(`${env.WEB}/products/${plain.slug}`); await settle(page, 800);
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
-  await page.goto(`${env.WEB}/fr/reserve`); await settle(page, 800);
+  await page.goto(`${env.WEB}/reserve`); await settle(page, 800);
   await page.getByLabel("Prénom").fill("Évelyne"); await page.getByLabel("Nom", { exact: true }).fill("Test");
   await page.getByLabel("Téléphone").fill(uniqPhone()); await page.getByLabel("E-mail").fill(email);
   await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
@@ -107,7 +107,7 @@ await run("creole", async () => {
 await run("screens", async () => {
   section("C. Staff see the messages: reservation page, Messages screen, summary");
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin%2Fnotifications`); await settle(page);
+  await page.goto(`${env.WEB}/auth/login?next=%2Fadmin%2Fnotifications&lang=fr`); await settle(page);
   await page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await page.waitForURL(/\/admin\/notifications/, { timeout: 20000 }); await settle(page, 1500);
@@ -116,13 +116,13 @@ await run("screens", async () => {
   check("real sending is active (no development banner)", !/Mode développement|désactivé/.test(t));
   check("sent messages are shown as sent", /Envoyé/.test(t));
   await shot(page, "notifications-d");
-  await page.goto(`${env.WEB}/fr/admin/reservations/${ref}`); await settle(page, 1500);
+  await page.goto(`${env.WEB}/admin/reservations/${ref}`); await settle(page, 1500);
   t = norm(await bodyText(page));
   check("the reservation page shows what the customer was told", /Messages envoyés au client/.test(t) && /Paiement reçu/.test(t) && /Retrait enregistré/.test(t));
-  await page.goto(`${env.WEB}/ht/admin/notifications`); await settle(page, 1500);
+  await page.goto(`${env.WEB}/admin/notifications?lang=ht`); await settle(page, 1500);
   check("the Messages screen exists in Haitian Creole", /Mesaj kliyan yo/.test(await bodyText(page)));
   const m = await newPage(browser, { width: 390, height: 844 });
-  await m.page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin%2Fnotifications`); await settle(m.page);
+  await m.page.goto(`${env.WEB}/auth/login?next=%2Fadmin%2Fnotifications&lang=fr`); await settle(m.page);
   await m.page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await m.page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
   await m.page.getByRole("button", { name: "Se connecter", exact: true }).click(); await m.page.waitForURL(/\/admin\/notifications/, { timeout: 20000 }); await settle(m.page, 1500);
   check("no horizontal scroll at 390 px", (await overflow(m.page)) <= 0, String(await overflow(m.page)));
@@ -148,11 +148,11 @@ await run("outage", async () => {
   } finally { docker("start"); await until(async () => (await fetch(`${process.env.MAIL_URL ?? "http://127.0.0.1:54324"}/api/v1/messages?limit=1`)).ok, { timeout: 30000, interval: 300 }); }
 
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/auth/login?next=%2Fadmin`); await settle(page);
+  await page.goto(`${env.WEB}/auth/login?next=%2Fadmin&lang=fr`); await settle(page);
   await page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click(); await page.waitForURL(/\/admin/, { timeout: 20000 }); await settle(page, 1500);
   check("the dashboard warns that customer messages failed", /message\(s\) client n'ont pas pu être envoyés/.test(norm(await bodyText(page))));
-  await page.goto(`${env.WEB}/fr/admin/notifications?status=DEAD`); await settle(page, 1500);
+  await page.goto(`${env.WEB}/admin/notifications?status=DEAD`); await settle(page, 1500);
   const t = norm(await bodyText(page));
   check("the Messages screen shows the failure in plain words with a Resend button", /Échec définitif/.test(t) && /Serveur d'e-mail injoignable|n'a pas répondu à temps/.test(t));
   await shot(page, "notifications-dead-d");

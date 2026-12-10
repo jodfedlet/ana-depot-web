@@ -19,19 +19,19 @@ const check = (n, ok, x = "") => { results.push(ok); console.log(`${ok ? "PASS" 
 const title = { fr: "Connexion indisponible", ht: "Koneksyon pa disponib" };
 const requests = [];
 for (const loc of ["fr", "ht"]) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ locale: loc === "ht" ? "ht-HT" : "fr-FR", viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   page.on("request", (r) => { if (/\/auth\/v1\//.test(r.url())) requests.push(r.url()); });
   for (const p of ["login", "sign-up", "sign-up-success", "forgot-password", "update-password"]) {
-    await page.goto(`${WEB}/${loc}/auth/${p}`); await page.waitForLoadState("networkidle");
+    await page.goto(`${WEB}/auth/${p}`); await page.waitForLoadState("networkidle");
     const main = page.locator("main");
-    check(`/${loc}/auth/${p}: localized unavailable state, no inputs, no form`, (await main.getByText(title[loc]).count()) === 1 && (await main.locator("input, form, textarea").count()) === 0);
+    check(`[${loc}] /auth/${p}: localized unavailable state, no inputs, no form`, (await main.getByText(title[loc]).count()) === 1 && (await main.locator("input, form, textarea").count()) === 0);
   }
-  await page.goto(`${WEB}/${loc}/admin`); await page.waitForLoadState("networkidle");
+  await page.goto(`${WEB}/admin`); await page.waitForLoadState("networkidle");
   // Without a configuration nobody can be signed in: the gate sends the visitor to the ONE sign-in page (as before the migration: /admin -> /admin/dashboard -> sign-in),
   // which shows the localized "unavailable" state. What matters: no staff content and no input anywhere on the way.
-  await page.waitForURL(new RegExp(`/${loc}/auth/login`), { timeout: 10000 }).catch(() => {});
-  check(`/${loc}/admin: no staff access and no sign-in inputs when auth is not configured`, new URL(page.url()).pathname === `/${loc}/auth/login` && (await page.locator("main").getByText(title[loc]).count()) === 1 && (await page.locator("main").locator("input, form, textarea").count()) === 0 && !/Tableau de bord|Tablo bò/.test(await page.locator("body").innerText()), page.url());
+  await page.waitForURL(new RegExp(`/auth/login`), { timeout: 10000 }).catch(() => {});
+  check(`[${loc}] /admin: no staff access and no sign-in inputs when auth is not configured`, new URL(page.url()).pathname === `/auth/login` && (await page.locator("main").getByText(title[loc]).count()) === 1 && (await page.locator("main").locator("input, form, textarea").count()) === 0 && !/Tableau de bord|Tablo bò/.test(await page.locator("body").innerText()), page.url());
   await ctx.close();
 }
 check("no request to any Supabase Auth endpoint was made", requests.length === 0, requests.join(","));
