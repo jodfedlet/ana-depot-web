@@ -15,6 +15,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,6 +99,15 @@ function supabaseUpToDate() {
   }
 }
 
+/** The tests must reach the servers THIS run starts: something already listening (a server left by an interrupted run) would be tested instead. */
+async function requireFreePorts() {
+  const busy = [];
+  for (const port of Object.values(PORTS)) {
+    if (await new Promise((resolve) => { const s = net.connect({ host: "127.0.0.1", port }); s.once("connect", () => { s.destroy(); resolve(true); }); s.once("error", () => resolve(false)); })) busy.push(port);
+  }
+  if (busy.length) stop(`port ${busy.join(", ")} already in use — stop the process listening there, then run again`);
+}
+
 async function localStack() {
   const jarDir = path.join(API, "target");
   const newest = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((m, e) => Math.max(m, e.isDirectory() ? newest(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).mtimeMs), 0);
@@ -111,6 +121,7 @@ async function localStack() {
     E2E_WEB_SERVER: target === "local-dev" ? "dev" : "render", E2E_EXTRA_CORS_ORIGINS: `http://127.0.0.1:${PORTS.noRules},http://127.0.0.1:${PORTS.cloudflare}`,
     PRERENDER_CATALOG: "off", PWA_VERSION: "regression" };
   run("bash", ["e2e/stack/down.sh"], { env, log: "stack.log" });
+  await requireFreePorts();
   say(target === "local-dev" ? "starting the API and the development server" : "building the production site and starting it with the API");
   run("bash", ["e2e/stack/up.sh"], { env, log: "stack.log" });
   const stack = { ...supabase, ...envOf(path.join(STATE, "env.sh")) };
