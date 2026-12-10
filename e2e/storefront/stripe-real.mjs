@@ -70,7 +70,7 @@ try {
     check("payment-options from the real API: online offered for USD only (the fake account cannot charge HTG)", options.online?.currencies?.length === 1 && options.online.currencies[0] === "USD", JSON.stringify(options));
     for (const cur of ["USD", "HTG"]) {
       await page.goto(`${env.WEB}/products/${slug}`); await settle(page);
-      await page.getByRole("button", { name: new RegExp(cur) }).click();
+      await page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: cur, exact: true }).click();
       await page.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
     }
     // negative: the mixed HTG+USD cart is never submitted (the browser blocks it), and the API refuses it on its own

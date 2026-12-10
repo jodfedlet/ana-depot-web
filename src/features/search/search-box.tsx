@@ -119,7 +119,7 @@ function SearchBoxInner({ autoFocus = false, onNavigate, className, initialQuery
           onChange={(e) => { setQuery(e.target.value); setActive(-1); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="min-h-11 w-full rounded-control border border-ink/25 bg-surface pl-3.5 pr-12 text-body text-ink transition-[border-color,box-shadow] placeholder:text-ink-muted hover:border-ink focus-visible:border-brand-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 lg:min-h-12 lg:pl-4 lg:pr-14 [&::-webkit-search-cancel-button]:appearance-none"
+          className="min-h-11 w-full rounded-control border border-ink/25 bg-surface pl-3.5 pr-12 text-body text-ink text-ellipsis transition-[border-color,box-shadow] placeholder:text-ink-muted hover:border-ink focus-visible:border-brand-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 lg:min-h-12 lg:pl-4 lg:pr-14 [&::-webkit-search-cancel-button]:appearance-none"
         />
         {/* type="button" on purpose: this form sits above the page, and it must never be the document's first submit button */}
         <button type="button" onClick={() => formRef.current?.requestSubmit()} aria-label={t("nav.searchTitle")} className="absolute right-0 top-0 grid h-full w-11 place-items-center rounded-r-control text-ink hover:bg-sand-100 lg:w-13 lg:bg-brand-700 lg:text-white lg:hover:bg-brand-900">

@@ -1,6 +1,10 @@
 /** Messages of the administration screens that work on the real API (the old demo screens' texts stay in admin*.ts until each module is converted). */
 export const adminLive = {
   adminDash: {
+    closedTitle: "La boutique ne peut pas recevoir de commandes",
+    closedOff: "Le retrait en magasin est désactivé : les clients peuvent remplir leur panier mais pas envoyer leur commande.",
+    closedNone: "Le retrait n'est pas encore configuré (nom du magasin, adresse, ville, téléphone). Les clients ne peuvent pas envoyer de commande.",
+    closedAction: "Configurer le retrait",
     launchTitle: "Prêt pour l'ouverture",
     launchNote: "Ce contrôle lit les réglages déjà enregistrés. Il n'invente aucune coordonnée et ne demande pas de rédiger les pages juridiques.",
     launchReady: "Prêt",
@@ -192,6 +196,9 @@ export const adminLive = {
     sku: "Référence (SKU)",
     slug: "Adresse web (facultatif)",
     slugHint: "Générée à partir du nom si vous la laissez vide.",
+    stockMissingTitle: "Dernière étape : enregistrer le stock",
+    stockMissingText: "Tant qu'aucun stock n'est enregistré, la boutique peut afficher ce produit comme épuisé et les clients ne peuvent pas l'ajouter au panier.",
+    stockMissingAction: "Enregistrer le stock",
     viewInStore: "Voir dans la boutique",
     fieldNames: { sku: "Référence", slug: "Adresse", categoryId: "Catégorie", "name.fr": "Nom (français)", "name.ht": "Nom (créole)", prices: "Prix", variants: "Variantes", attributes: "Caractéristiques" },
     sub: { retail: "prix de détail", sale: "prix promotionnel", minOrderQuantity: "quantité minimale", tiers: "paliers de gros", sku: "référence", axisValues: "options", position: "position" },

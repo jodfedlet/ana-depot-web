@@ -9,7 +9,7 @@ function world(opts: { controlled?: boolean; waiting?: boolean; hidden?: boolean
     busy: false,
     hidden: opts.hidden ?? false,
     idleMs: 0,
-    pathname: "/fr/products",
+    pathname: "/products",
     stamp: null as number | null,
     reloads: 0,
     timers: [] as (() => void)[],
@@ -144,7 +144,7 @@ describe("silent application of a new deployment", () => {
   it("never reloads on the reservation, payment and sign-in pages", () => {
     const { w, coordinator, controllerChange, newVersionWaits } = world();
     newVersionWaits();
-    for (const p of ["/fr/reserve", "/ht/reservations/ANA-1", "/fr/auth/login"]) {
+    for (const p of ["/reserve", "/reservations/ANA-1", "/auth/login"]) {
       w.pathname = p;
       coordinator.routeChanged();
       w.hidden = true;
@@ -154,7 +154,7 @@ describe("silent application of a new deployment", () => {
     expect(w.skipWaiting).toBe(0);
     controllerChange();
     expect(w.reloads).toBe(0);
-    w.pathname = "/fr/cart"; // the person leaves the sensitive page: now it is free
+    w.pathname = "/cart"; // the person leaves the sensitive page: now it is free
     coordinator.routeChanged();
     expect(w.reloads).toBe(1);
   });

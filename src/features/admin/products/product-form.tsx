@@ -141,6 +141,13 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
       </header>
 
       <div className="max-w-5xl space-y-6">
+        {/* A product without a stock record is not sellable yet: say it where the product was just saved, with the way to finish. */}
+        {product && product.stock.positions.length < Math.max(1, product.variants.length) && (
+          <Alert tone="warning" title={t("adminProd.stockMissingTitle")}>
+            {t("adminProd.stockMissingText")}
+            <div className="mt-3"><ButtonLink href={`/admin/inventory?productId=${encodeURIComponent(product.id)}`} size="sm">{t("adminProd.stockMissingAction")}</ButtonLink></div>
+          </Alert>
+        )}
         {save.error != null && <ActionError error={save.error} onReload={onReload} fieldLabel={label} />}
         {showGaps && gaps.length > 0 && (
           <div id="publish-gaps"><Alert tone="danger" live="assertive" title={t("adminProd.publishGap.title")}>

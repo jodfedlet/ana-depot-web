@@ -65,16 +65,18 @@ only single-object pages (ticket, account, confirmation) are centred.
 `@layer components`, so utilities such as `lg:sticky` placed beside `.ticket` still apply. Do not use it as a generic card.
 
 ## Imagery
-- **Own photographs first.** Three or more photographed products make the home hero (name and price from the API); a category with a photograph shows it.
-- **Campaign still lifes** (`src/assets/campaign`, chosen in `features/home/campaign.ts`) are rendered with Blender (`scripts/campaign/render.py`, then
-  `export.py`). They are art direction, **not product photography**: never on a product card, never presented as a catalog article.
-- A product with no photograph shows the empty depot door with a "no image" mark; the product name stays its accessible name. No stock photography.
+- **Own photographs only.** Three or more photographed products make the home hero (name and price from the API); a category with a photograph shows it.
+- **No staged imagery.** Without photographs the home hero is the three-step order slip (`features/home/steps.tsx`), a category is its name on a painted colour,
+  and a product shows the depot door with its initial and "photo coming" (`NoPhoto` in `components/ui/product-image.tsx`). A photograph that fails to load, and the
+  small thumbnails (search, order lines, admin lists), show the plain door (`public/sample/placeholder.svg`), with no claim that a photograph is on its way.
+  Never a picture of goods the store may not sell, no stock photography.
+- **Sparse shelves.** One to three products are laid out as rows (`ProductGrid`), never as a mostly empty grid; the departments block appears from two categories.
 
 ## Components
 | Component | Notes |
 |---|---|
 | `Button` / `ButtonLink` | `primary` (act), `ink` (header, hero, wholesale), `secondary`, `outline`, `ghost`, `danger` (outlined; destructive actions always confirm), `accent` (publish), `inverse`, `inverseGhost`; `sm md lg card`; `loading`. `cn` does not merge classes: add a variant instead of overriding colours. |
-| Icon button | square, ≥ 44px, `aria-label` required (e.g. `QuickAdd` "+") |
+| Icon button | square, ≥ 44px, `aria-label` required |
 | `TextField` `PasswordField` `SelectField` `TextAreaField` `Checkbox` | label, hint, error wired with `aria-describedby` / `aria-invalid`; `focusFirstInvalid()` after a failed submit. Radios are native inputs inside a `fieldset`. |
 | Search | ARIA combobox (`features/search/search-box.tsx`); admin lists use a labelled search input with a leading icon |
 | Tabs | underline: 3px bar under the current item (catalog categories, account, admin status and report tabs) |
@@ -95,7 +97,7 @@ only single-object pages (ticket, account, confirmation) are centred.
 ## Page anatomy
 - **Header**: optional announcement · utility strip on `lg` (order tracking, currency, language; kept before the brand row so language is reached early by
   keyboard) · mark, wide search, account, cart · departments row (all, new, wholesale in ochre, categories). Phones: brand row scrolls away; menu, search and cart stay.
-- **Home**: hero on `studio` (headline, two actions, three facts) → the three ordering steps as one perforated slip → category mosaic → newest products →
+- **Home**: hero on deep teal (headline, actions, facts, beside the order slip) → ordering-closed notice when pickup is off → departments → newest products →
   reductions (only when there are some) → one collection per category → buying in quantity → where to collect.
 - **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; description, specifications and pickup below.
 - **Cart / reservation**: ledger lines or form steps beside a ticket summary. **Account**: one column with tabs; orders show their progress.

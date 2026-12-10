@@ -24,7 +24,7 @@ for (const [prod, variantSku, target] of [[P.pot, null, 40], [P.tee, "TEE-001-S"
 async function addFromPage(page, slug, { currency, variant, qty } = {}) {
   await page.goto(`${env.WEB}/products/${slug}`);
   await settle(page);
-  if (currency) await page.getByRole("button", { name: new RegExp(currency) }).click();
+  if (currency) await page.getByRole("group", { name: /devise/i }).first().getByRole("button", { name: currency, exact: true }).click();
   if (variant) await page.getByRole("radio", { name: new RegExp(`^(Taille|Gwosè) ${variant}`) }).click();
   if (qty && qty > 1) { const q = page.getByRole("group", { name: /Quantité/ }).locator("input").first(); await q.fill(String(qty)); await q.blur(); }
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click();

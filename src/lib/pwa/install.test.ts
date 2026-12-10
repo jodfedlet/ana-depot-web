@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DISMISS_MS, MIN_VISITS, isIosSafari, isQuietPath, parseCount, parseStamp, shouldOfferInstall } from "./install";
 
-const base = { visits: MIN_VISITS, dismissedAt: null, now: 1_000_000_000_000, standalone: false, pathname: "/fr/products" };
+const base = { visits: MIN_VISITS, dismissedAt: null, now: 1_000_000_000_000, standalone: false, pathname: "/products" };
 
 describe("install guidance", () => {
   it("is not offered on the first visit, when installed, or during a task", () => {
     expect(shouldOfferInstall({ ...base, visits: 1 })).toBe(false);
     expect(shouldOfferInstall({ ...base, standalone: true })).toBe(false);
-    for (const p of ["/fr/reserve", "/ht/reservations/ANA-1", "/fr/auth/login", "/fr/admin", "/ht/account/profile"]) expect(shouldOfferInstall({ ...base, pathname: p })).toBe(false);
-    expect(isQuietPath("/fr/cart")).toBe(false);
+    for (const p of ["/reserve", "/reservations/ANA-1", "/payment/success", "/auth/login", "/admin", "/account/profile"]) expect(shouldOfferInstall({ ...base, pathname: p })).toBe(false);
+    expect(isQuietPath("/cart")).toBe(false);
   });
   it("comes back only after the quiet period following 'not now'", () => {
     expect(shouldOfferInstall(base)).toBe(true);

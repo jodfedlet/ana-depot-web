@@ -14,11 +14,12 @@ export function ProductGallery({ images, index, onIndexChange }: { images: Produ
   const count = images.length;
   const go = (i: number) => onIndexChange((i + count) % count);
   const current = images[index] ?? images[0];
+  const bare = count === 1 && current.src === PLACEHOLDER_IMAGE;
 
   return (
     <div className={cn("-mx-4 min-w-0 sm:mx-0 md:self-start lg:sticky lg:top-32", count > 1 && "lg:flex lg:flex-row-reverse lg:gap-3")}>
       <div
-        className="relative aspect-square min-w-0 flex-1 overflow-hidden bg-sand-100 sm:rounded-card"
+        className={cn("relative min-w-0 flex-1 overflow-hidden bg-sand-100 sm:rounded-card", bare ? "aspect-[4/3] md:aspect-square lg:aspect-[6/5]" : "aspect-square")}
         onTouchStart={(e) => (touchStart.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchStart.current === null || count < 2) return;
@@ -27,20 +28,7 @@ export function ProductGallery({ images, index, onIndexChange }: { images: Produ
           touchStart.current = null;
         }}
       >
-        {current.src && current.src !== PLACEHOLDER_IMAGE ? (
-          <Image
-            key={current.src}
-            src={current.src}
-            alt={current.alt}
-            fill
-            sizes="(min-width:1024px) 55vw, 100vw"
-            loading="eager"
-            fetchPriority="high"
-            className="object-cover"
-          />
-        ) : (
-          <ProductImageFrame image={current} sizes="(min-width:1024px) 55vw, 100vw" />
-        )}
+        <ProductImageFrame key={current.src} image={current} sizes="(min-width:1024px) 55vw, 100vw" priority className={bare ? "size-full !aspect-auto" : undefined} />
         {count > 1 && (
           <>
             <button type="button" onClick={() => go(index - 1)} aria-label={t("product.prevImage")} className="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-control bg-surface text-ink shadow-raised hover:bg-ink hover:text-white">

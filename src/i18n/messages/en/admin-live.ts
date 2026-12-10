@@ -3,6 +3,10 @@ import type { adminLive as fr } from "../fr/admin-live";
 /** Messages of the administration screens that work on the real API. */
 export const adminLive: typeof fr = {
   adminDash: {
+    closedTitle: "The store cannot receive orders",
+    closedOff: "Store pickup is turned off: customers can fill their cart but cannot send the order.",
+    closedNone: "Pickup is not set up yet (store name, address, city, phone). Customers cannot send an order.",
+    closedAction: "Set up pickup",
     launchTitle: "Ready to open",
     launchNote: "This check reads the settings already saved. It makes up no contact details and does not ask you to write the legal pages.",
     launchReady: "Ready",
@@ -194,6 +198,9 @@ export const adminLive: typeof fr = {
     sku: "Reference (SKU)",
     slug: "Web address (optional)",
     slugHint: "Generated from the name if you leave it empty.",
+    stockMissingTitle: "Last step: record the stock",
+    stockMissingText: "Until stock is recorded, the shop can show this product as sold out and customers cannot add it to their cart.",
+    stockMissingAction: "Record stock",
     viewInStore: "View in the store",
     fieldNames: { sku: "Reference", slug: "Address", categoryId: "Category", "name.fr": "Name (French)", "name.ht": "Name (Creole)", prices: "Price", variants: "Variants", attributes: "Characteristics" },
     sub: { retail: "retail price", sale: "sale price", minOrderQuantity: "minimum quantity", tiers: "wholesale tiers", sku: "reference", axisValues: "options", position: "position" },

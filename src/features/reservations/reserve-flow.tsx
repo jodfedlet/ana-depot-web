@@ -27,6 +27,8 @@ import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { keepOfferedChoice, paymentMethodField, type CheckoutChoice } from "@/lib/payments/manual";
 import { PaymentChoice } from "./payment-choice";
 import { PaymentNotice } from "./payment-notice";
+import { OrderingClosedNotice } from "./ordering";
+import { loginPath } from "@/lib/auth/paths";
 import { PickupInfo, SectionCard } from "./shared";
 import { Stepper } from "./stepper";
 
@@ -170,9 +172,10 @@ export function ReserveFlow() {
           {step === "contact" && (
             <form method="post" ref={formRef} onSubmit={continueContact} noValidate className="space-y-6">
               <h2 ref={headingRef} tabIndex={-1} className={heading}>{t("reserve.contact.title")}</h2>
+              <OrderingClosedNotice />
               <p className="text-label font-normal text-ink-soft">
                 {t("reserve.contact.intro")}{" "}
-                {!session && <>{t("reserve.contact.haveAccount")} <Link href="/auth/login" className="font-semibold text-brand-700 underline underline-offset-2">{t("reserve.contact.signIn")}</Link></>}
+                {!session && <>{t("reserve.contact.haveAccount")} <Link href={loginPath("/reserve")} className="font-semibold text-brand-700 underline underline-offset-2">{t("reserve.contact.signIn")}</Link></>}
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label={t("reserve.contact.firstName")} name="given-name" autoComplete="given-name" value={contact.firstName} onChange={(e) => edit("firstName", e.target.value)} error={errors.firstName} />

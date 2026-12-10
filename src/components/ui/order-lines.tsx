@@ -1,7 +1,7 @@
 
-import { Package } from "lucide-react";
 import Image from "@/components/ui/smart-image";
 import { useT } from "@/i18n/provider";
+import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import type { UnitId } from "@/lib/catalog/model";
 import type { PriceKind } from "@/lib/catalog/pricing";
 import type { Money } from "@/lib/money";
@@ -30,7 +30,7 @@ export function OrderLines({ lines }: { lines: DisplayLine[] }) {
       {lines.map((l, i) => (
         <li key={`${l.name}-${l.variantLabel}-${i}`} className="flex gap-3 py-3.5 first:pt-0 last:pb-0">
           <div className="relative size-14 shrink-0 overflow-hidden rounded-control bg-sand-100">
-            {l.image ? <Image src={l.image.src} alt={l.image.alt} fill sizes="64px" className="object-cover" /> : <span aria-hidden className="grid size-full place-items-center text-ink-muted"><Package className="size-6" /></span>}
+            <Image src={l.image?.src ?? PLACEHOLDER_IMAGE} alt={l.image?.alt ?? ""} fill sizes="64px" className="object-cover" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-label font-semibold break-words">{l.name}</p>

@@ -1,14 +1,11 @@
 import { PackageSearch, Phone } from "lucide-react";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { ButtonLink } from "@/components/ui/button";
-import Image from "@/components/ui/smart-image";
 import { Skeleton } from "@/components/ui/states";
 import { useLText, useT } from "@/i18n/provider";
 import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { HOME_QUERY } from "@/lib/catalog-query";
-import { OFFERS_ART } from "./campaign";
 import { CategoryGrid } from "./category-grid";
 import { Collections, NewArrivals, Offers, Wholesale } from "./merchandising";
 import { Reveal } from "./reveal";
@@ -16,33 +13,6 @@ import { SectionHeading } from "./section-heading";
 
 export { CategoryGrid } from "./category-grid";
 export { Hero } from "./hero";
-
-/** Reserve, the store confirms, then pay and pick up: one slip, three stubs, laid across the foot of the hero. */
-export function StepsStrip() {
-  const t = useT();
-  const cardOffered = useCardOffered();
-  const items = [
-    { title: t("home.strip.reserveTitle"), text: t("home.strip.reserveText") },
-    { title: t("home.strip.confirmTitle"), text: t("home.strip.confirmText") },
-    { title: t("home.strip.payTitle"), text: t(cardOffered ? "home.strip.payTextCard" : "home.strip.payText") },
-  ];
-  return (
-    <section aria-labelledby="steps-title" className="container-page relative z-20 -mt-8">
-      <h2 id="steps-title" className="sr-only">{t("home.strip.label")}</h2>
-      <ol aria-label={t("home.strip.label")} className="grid divide-y-2 divide-dashed divide-line rounded-card bg-surface shadow-raised md:grid-cols-3 md:divide-x-2 md:divide-y-0">
-        {items.map(({ title, text }, i) => (
-          <li key={title} className="flex gap-4 p-5 lg:px-7 lg:py-6">
-            <span aria-hidden className="text-figure w-6 shrink-0 text-3xl text-brand-700">{i + 1}</span>
-            <div className="min-w-0">
-              <p className="font-display text-lg leading-tight">{title}</p>
-              <p className="text-label mt-1 font-normal text-ink-soft">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 /** Pickup facts from the API, set like the sign on the door. An incomplete address is said plainly. Default hours are labeled as a proposal. Nothing is invented. */
 export function PickupSection() {
@@ -70,7 +40,7 @@ export function PickupSection() {
           <>
             <address className="not-italic">
               {loc.storeName && <p className="text-label font-semibold text-ink-soft">{loc.storeName}</p>}
-              <p className="font-display mt-1 text-2xl leading-snug text-balance sm:text-[1.75rem]">{address || t("home.pickup.addressMissing")}</p>
+              <p className={address ? "font-display mt-1 text-2xl leading-snug text-balance sm:text-[1.75rem]" : "text-body mt-1 text-ink-soft"}>{address || t("home.pickup.addressMissing")}</p>
               {loc.phone && (
                 <p className="mt-4">
                   <a href={`tel:${loc.phone.replace(/\s/g, "")}`} className="text-body inline-flex min-h-11 items-center gap-2 font-semibold text-brand-800 underline-offset-4 hover:underline"><Phone aria-hidden className="size-4" />{loc.phone}</a>
@@ -108,8 +78,8 @@ function CatalogInPreparation() {
   return (
     <div className="container-page mt-14 sm:mt-20">
       <div className="grid overflow-hidden rounded-card bg-sand-50 md:grid-cols-[2fr_3fr]">
-        <div className="relative aspect-[16/10] bg-studio md:aspect-auto md:min-h-72">
-          <Image src={OFFERS_ART.src} srcSet={OFFERS_ART.srcSet} sizes="(min-width:768px) 40vw, 100vw" alt="" fill className="object-cover" />
+        <div aria-hidden className="relative aspect-[16/10] bg-brand-100 md:aspect-auto md:min-h-72">
+          <span className="absolute bottom-0 left-1/2 h-[70%] w-[38%] -translate-x-1/2 rounded-t-full bg-brand-700" />
         </div>
         <div className="flex flex-col justify-center p-7 sm:p-12">
           <h2 className="text-h1">{t("home.emptyTitle")}</h2>
@@ -133,7 +103,7 @@ export function HomeCatalogSections() {
   if (!cats.categories.length && !products.length) return <><CatalogInPreparation />{pickup}</>;
   return (
     <>
-      {cats.categories.length > 0 && (
+      {cats.categories.length > 1 && (
         <section id="categories" aria-labelledby="categories-title" className="container-page mt-14 scroll-mt-32 sm:mt-20">
           <SectionHeading id="categories-title" title={t("home.categories")} link={{ label: t("home.allProducts"), href: "/products" }} />
           <CategoryGrid categories={cats.categories} />
@@ -144,7 +114,7 @@ export function HomeCatalogSections() {
         : <CatalogInPreparation />}
       <Offers products={products} />
       <Collections categories={cats.categories} shown={products} total={latest.result?.total ?? products.length} />
-      <Wholesale />
+      <Wholesale shown={products} />
       {pickup}
     </>
   );
