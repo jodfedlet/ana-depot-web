@@ -51,7 +51,7 @@ await new Promise((resolve) => proxy.listen(Number(new URL(WEB).port), "127.0.0.
 const base = (process.env.PLAYWRIGHT_BROWSERS_PATH ?? `${os.homedir()}/.cache/ms-playwright`);
 const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d) => d.startsWith("chromium-"))}/${process.arch === "arm64" ? "chrome-linux-arm64" : "chrome-linux64"}/chrome`;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
 // Observation only: count the SKIP_WAITING messages the page's update coordinator sends (its decision to activate a waiting version is that message,
 // sent synchronously at the moment it judges safe). A "nothing is activated" check then reads the decision instead of waiting to see whether a reload happens.
 await ctx.addInitScript(() => {
@@ -94,7 +94,7 @@ const clearStamp = () => page.evaluate(() => sessionStorage.removeItem("ana.pwa.
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 section("A. First visit: installing the worker is not an update");
-await page.goto(`${WEB}/fr`); await page.waitForLoadState("networkidle");
+await page.goto(`${WEB}/`); await page.waitForLoadState("networkidle");
 const m0 = await mark();
 check("the worker installs and takes control", await until(async () => (await state()).controlled, 15000));
 await decided();
@@ -112,21 +112,21 @@ section("C. Never over a business operation");
 // C1: typed text (a form being filled in)
 await page.evaluate(() => { const i = document.createElement("input"); i.id = "draft"; i.type = "text"; i.setAttribute("aria-label", "draft"); document.body.appendChild(i); });
 await page.locator("#draft").fill("Prix de gros: chaise en bois");
-await softNavigate("/fr/cart");
+await softNavigate("/cart");
 await decided();
 check("typed text in a form: a page change does not activate or reload", (await marker()) === m0 && (await state()).waiting && (await skipSent()) === 0, `SKIP_WAITING sent ${await skipSent()}`);
 // C2: a write in flight (a reservation / payment / save)
 await page.evaluate(() => document.getElementById("draft")?.remove());
 const write = page.evaluate((u) => fetch(u, { method: "POST", body: "{}" }).then((r) => r.status), `${WEB}/__slow-write?ms=4000`);
 await until(async () => writesReceived > 0, 5000);
-await softNavigate("/fr");
+await softNavigate("/");
 await domQuiet(page, { quietMs: 250 });
 check("a write in flight: a page change does not activate or reload", (await marker()) === m0 && (await state()).waiting && (await skipSent()) === 0, `SKIP_WAITING sent ${await skipSent()}`);
 check("the write itself completes normally", (await write) === 200);
 
 section("D. Applied silently at the next safe moment, exactly once (the browser hands over once the old worker is idle: the harness stops idle workers, see above)");
 const before = loads;
-await softNavigate("/fr/cart");
+await softNavigate("/cart");
 check("the new version takes over and the page reloads onto it", await until(async () => (await marker()) === null && (await cacheVersions()).join() === "v2", 40000, { stopIdle: true }), JSON.stringify(await cacheVersions()));
 await decided();
 check("exactly one reload (no loop)", loads - before === 1, `full page loads=${loads - before}`);
@@ -140,13 +140,13 @@ section("E. Loop guard: a second deployment right after a reload waits");
 await deploy("v3");
 check("v3 waits", await until(async () => (await state()).waiting));
 const m1 = await mark();
-await softNavigate("/fr");
+await softNavigate("/");
 await decided();
 check("within a minute of the last reload nothing is activated", (await marker()) === m1 && (await state()).waiting && (await skipSent()) === 0, `SKIP_WAITING sent ${await skipSent()}`);
 
 section("F. Safe pages: reservation, payment tracking and sign-in are never reloaded");
 await clearStamp();
-await page.goto(`${WEB}/fr/reserve`); await page.waitForLoadState("networkidle");
+await page.goto(`${WEB}/reserve`); await page.waitForLoadState("networkidle");
 const m2 = await mark();
 await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
 await until(async () => (await state()).waiting);
@@ -156,7 +156,7 @@ check("on /reserve even a background tab is left alone", (await marker()) === m2
 await page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
 
 section("G. A background tab is updated");
-await page.goto(`${WEB}/fr`); await page.waitForLoadState("networkidle");
+await page.goto(`${WEB}/`); await page.waitForLoadState("networkidle");
 await until(async () => (await state()).controlled);
 await clearStamp();
 await deploy("v4");

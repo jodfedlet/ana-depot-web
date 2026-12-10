@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discoverEnabledProviders, normalizeProviderId, oauthRedirectTo, oauthRequest, parseProviderList, providerLabel, resolveProviders } from "./oauth-providers";
+import { discoverEnabledProviders, normalizeProviderId, oauthRequest, parseProviderList, providerLabel, resolveProviders } from "./oauth-providers";
 
 describe("normalizeProviderId / parseProviderList", () => {
   it("trims, lowercases, de-duplicates and keeps the order written", () => {
@@ -61,17 +61,17 @@ describe("labels and OAuth initiation", () => {
     expect(providerLabel("github")).toBe("GitHub");
     expect(providerLabel("custom:acme-sso")).toBe("Acme Sso");
   });
-  it("initiation passes the provider id through unchanged, with this site's locale callback", () => {
+  it("initiation passes the provider id through unchanged, with this site's callback (no language in the URL)", () => {
     for (const provider of ["google", "apple", "facebook", "github", "azure", "custom:acme"] as const) {
-      expect(oauthRequest(provider, { origin: "https://shop.example", locale: "ht", search: "?next=%2Freservations" })).toEqual({
+      expect(oauthRequest(provider, { origin: "https://shop.example", search: "?next=%2Fadmin%2Fproducts" })).toEqual({
         provider,
-        options: { redirectTo: "https://shop.example/ht/auth/callback?next=%2Freservations" },
+        options: { redirectTo: "https://shop.example/auth/callback?next=%2Fadmin%2Fproducts" },
       });
     }
   });
   it("an open-redirect ?next is replaced by /account; no ?next means /account", () => {
-    expect(oauthRequest("google", { origin: "https://s.example", locale: "fr", search: "?next=%2F%2Fevil.example" }).options.redirectTo).toBe("https://s.example/fr/auth/callback?next=%2Faccount");
-    expect(oauthRequest("google", { origin: "https://s.example", locale: "fr", search: "?next=https%3A%2F%2Fevil.example" }).options.redirectTo).toBe("https://s.example/fr/auth/callback?next=%2Faccount");
-    expect(oauthRequest("apple", { origin: "https://s.example", locale: "fr", search: "" }).options.redirectTo).toBe(oauthRedirectTo("https://s.example", "fr", "/account"));
+    for (const search of ["?next=%2F%2Fevil.example", "?next=https%3A%2F%2Fevil.example", ""]) {
+      expect(oauthRequest("google", { origin: "https://s.example", search }).options.redirectTo).toBe("https://s.example/auth/callback?next=%2Faccount");
+    }
   });
 });

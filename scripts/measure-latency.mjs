@@ -71,13 +71,11 @@ if (staff) {
   await api("admin GET /reports/payments", "/api/v1/admin/reports/payments", staff);
   await api("admin GET /staff", "/api/v1/admin/staff", staff, [200, 403]);
 }
-for (const lang of ["fr", "ht"]) {
-  await web(`/${lang} (home)`, `/${lang}`);
-  await web(`/${lang}/products`, `/${lang}/products`);
-  await web(`/${lang}/products/{slug}`, `/${lang}/products/${slug}`);
-  await web(`/${lang}/categories/{slug}`, `/${lang}/categories/${catSlug}`);
-  await web(`/${lang}/cart`, `/${lang}/cart`);
-}
+await web("/ (home)", "/");
+await web("/products", "/products");
+await web("/products/{slug}", `/products/${slug}`);
+await web("/categories/{slug}", `/categories/${catSlug}`);
+await web("/cart", "/cart");
 await web("/sitemap.xml", "/sitemap.xml");
 
 // ---- write probes: complete operations, one new reservation per sample --------------------------------------------------------------------------------------

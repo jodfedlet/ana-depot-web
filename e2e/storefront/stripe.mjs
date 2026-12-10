@@ -78,7 +78,7 @@ async function mockApi(page, state) {
 const newState = (over = {}) => ({ offered: ["USD"], reservation: reservation(), session: (route) => fulfil(route, 201, { attemptId: "att-1", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_mock", currency: "USD", amount: "18.50", expiresAt: "2026-11-17T10:30:00Z", reused: false }), status: (route) => fulfil(route, 200, statusBody(attempt("PENDING"))), ...over });
 
 async function newPage(browser, { width = 1280, height = 900, locale = "fr", withAccess = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width, height } });
   if (withAccess) await ctx.addInitScript(([ref, phone]) => { try { sessionStorage.setItem("ana.guest-access.v1", JSON.stringify({ [ref]: phone })); } catch { /* none */ } }, [REF, PHONE]);
   const page = await ctx.newPage();
   openPages.add(page);
@@ -101,7 +101,7 @@ try {
   for (const width of [390, 1280]) {
     const { page, ctx } = await newPage(browser, { width });
     const st = newState(); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     const t = await text(page);
     check(`${width}px: pay at pickup is presented first, and online payment has its own heading`, /Payer au retrait/.test(t) && /Payer en ligne/.test(t) && t.indexOf("Payer au retrait") < t.indexOf("Payer en ligne"));
     check(`${width}px: "Paiement sécurisé par Stripe" is shown`, /Paiement sécurisé par Stripe/.test(t));
@@ -120,7 +120,7 @@ try {
   {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState(); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).waitFor();
     await Promise.all([page.waitForURL(/checkout\.stripe\.com/, { timeout: 15000 }), page.getByRole("button", { name: /Payer en ligne —/ }).click()]);
     const call = st.calls.session[0];
     check("one session request, with currency and the guest phone only (no amount, no total, no token)", st.calls.session.length === 1 && JSON.stringify(Object.keys(call.body).sort()) === JSON.stringify(["currency", "phone"]) && call.body.currency === "USD", JSON.stringify(call.body));
@@ -132,7 +132,7 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ session: (route) => fulfil(route, 201, { attemptId: "x", checkoutUrl: "https://evil.example/pay", currency: "USD", amount: "18.50", expiresAt: "x", reused: false }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
     await page.getByText(/adresse de paiement reçue n'est pas valide/).waitFor();
     check("a checkout URL that is not Stripe's https host is refused: no navigation, clear message", page.url().startsWith(WEB) && !/EVIL/.test(await text(page)));
     check("the button is usable again after a refused redirect", await page.getByRole("button", { name: /Payer en ligne —/ }).isEnabled());
@@ -141,7 +141,7 @@ try {
   for (const [code, status, expected] of [["currency_not_available_online", 422, /pas proposé dans cette devise/], ["payment_provider_error", 502, /service de paiement ne répond pas/], ["amount_below_minimum", 422, /inférieur au minimum/], ["rate_limited", 429, /Trop de demandes/]]) {
     const { page, ctx } = await newPage(browser);
     const st = newState({ session: (route) => fulfil(route, status, { status, code }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
     await page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor();
     const alerts = (await page.getByRole("alert").allInnerTexts()).join(" | ");
     check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /Payer au retrait/.test(await text(page)), expected.test(await text(page)) ? "" : `${alerts} | unmocked: ${st.calls.unmocked.join(", ")} | lookups: ${st.calls.lookup}`);
@@ -152,7 +152,7 @@ try {
     const { page, ctx } = await newPage(browser);
     let n = 0;
     const st = newState({ session: (route) => (++n === 1 ? route.abort("failed") : fulfil(route, 201, { attemptId: "att-1", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_mock", currency: "USD", amount: "18.50", expiresAt: "x", reused: true })) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
     await page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor();
     await Promise.all([page.waitForURL(/checkout\.stripe\.com/), page.getByRole("button", { name: /Payer en ligne —/ }).click()]);
     check("after a lost answer, the retry reuses the same Idempotency-Key (cannot create a second session)", st.calls.session.length === 2 && st.calls.session[0].headers["idempotency-key"] === st.calls.session[1].headers["idempotency-key"]);
@@ -164,7 +164,7 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ currency: "HTG" }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     const t = await text(page);
     check("HTG reservation, online offered for USD only: no button, HTG stays payable at the store, no conversion", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0 && /pas proposé pour HTG/.test(t) && !/USD/.test(await page.getByTestId("online-pay").innerText()) && !/convers|taux de change/i.test(t));
     await ctx.close();
@@ -172,7 +172,7 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ offered: ["HTG", "USD"], reservation: reservation({ currency: "HTG" }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     const buttons = (await page.getByRole("button", { name: /Payer en ligne —/ }).allInnerTexts()).map((b) => b.replace(/[\u00a0\u202f]/g, " "));
     check("both currencies offered, HTG reservation: exactly one button, in the reservation's own currency", buttons.length === 1 && /1\s?500,00 HTG/.test(buttons[0]), buttons.join(" | "));
     await ctx.close();
@@ -180,28 +180,28 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ offered: null }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("Stripe disabled (payment-options: online null): no online option at all, pay-at-store text remains", (await page.getByTestId("online-pay").count()) === 0 && /payer au magasin|paiement se fait au magasin/i.test(await text(page)));
     await ctx.close();
   }
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ offered: [] }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("no currency eligible (empty list): no online option", (await page.getByTestId("online-pay").count()) === 0);
     await ctx.close();
   }
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ status: "CONFIRMED" }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     check("reservation not ready yet: online payment is announced, not offered (no button)", /une fois votre commande prête/.test(await text(page)) && (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0);
     await ctx.close();
   }
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ paid: true }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     check("fully paid reservation: no payment prompt", (await page.getByTestId("online-pay").count()) === 0);
     await ctx.close();
   }
@@ -212,7 +212,7 @@ try {
     const { page, ctx } = await newPage(browser, { width });
     let n = 0;
     const st = newState({ status: (route) => { n++; return fulfil(route, 200, statusBody(attempt(n === 1 ? "PENDING" : n === 2 ? "PROCESSING" : "SUCCEEDED"))); } }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: "Vérification du paiement en cours" }).waitFor();
     const early = await text(page);
     check(`${width}px: while PENDING the page says it is checking, and does NOT say confirmed`, /Vérification du paiement en cours/.test(early) && !/Paiement confirmé/.test(early));
@@ -234,7 +234,7 @@ try {
   for (const [status, heading, re] of [["FAILED", "Le paiement a échoué", /Aucun montant n'a été enregistré.*conservée/s], ["EXPIRED", "La page de paiement a expiré", /Aucun montant n'a été enregistré/]]) {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState({ status: (route) => fulfil(route, 200, statusBody(attempt(status))) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: heading }).waitFor();
     const t = await text(page);
     check(`${status}: shown as not paid, reservation kept, balances untouched, no confirmation wording`, re.test(t) && !/Paiement confirmé/.test(t) && /Reste à payer/.test(t));
@@ -253,7 +253,7 @@ try {
     const answered = { n: 0 };
     const st = newState({ status: async (route) => { await new Promise((r) => setTimeout(r, 400)); await fulfil(route, 200, statusBody(attempt("PENDING"))); answered.n++; } });
     await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     const again = page.getByRole("button", { name: "Vérifier à nouveau" });
     await again.waitFor();
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1)); // page timers now move ONLY when this test moves them (no drift from real time)
@@ -286,7 +286,7 @@ try {
   {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState({ status: (route) => fulfil(route, 200, statusBody(attempt("SUCCEEDED"))) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=${REF}`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}`);
     const t0 = await text(page); void t0;
     await page.getByRole("heading", { name: "Paiement confirmé" }).waitFor();
     check("return URL without an attempt id still asks the backend (and uses its attempt)", st.calls.status.length >= 1 && st.calls.status[0].attemptId === undefined);
@@ -298,7 +298,7 @@ try {
   {
     const { page, ctx } = await newPage(browser, { width: 390, withAccess: false });
     const st = newState({ status: (route, body) => (body?.phone === PHONE ? fulfil(route, 200, statusBody(attempt("SUCCEEDED"))) : fulfil(route, 404, { status: 404, code: "reservation_not_found" })) }); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=${REF}&attempt=att-1`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: "Confirmez votre numéro de téléphone" }).waitFor();
     check("no phone known: asks for it, makes no status request yet", st.calls.status.length === 0);
     await page.getByLabel(/Téléphone/i).fill("0000"); await page.getByRole("button", { name: "Afficher l'état du paiement" }).click();
@@ -313,7 +313,7 @@ try {
   {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState(); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/return?reference=../../etc/passwd`);
+    await page.goto(`${WEB}/payment/return?reference=../../etc/passwd`);
     await page.getByText(/Référence de commande introuvable/).waitFor();
     check("a malformed reference is refused locally: no status request is sent", st.calls.status.length === 0);
     await ctx.close();
@@ -324,7 +324,7 @@ try {
   for (const width of [390, 1280]) {
     const { page, ctx } = await newPage(browser, { width });
     const st = newState(); await mockApi(page, st);
-    await page.goto(`${WEB}/fr/payment/cancelled?reference=${REF}`);
+    await page.goto(`${WEB}/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Paiement non terminé" }).waitFor();
     const t = await page.locator("main").innerText().then((x) => x.replace(/[\u00a0\u202f]/g, " "));
     check(`${width}px: "Paiement non terminé", the reservation is kept, pay-at-store still possible`, /Votre commande est conservée/.test(t) && /payer au magasin/.test(t));
@@ -332,7 +332,7 @@ try {
     check(`${width}px: never claims cancellation, success or a refund`, !claim, claim?.[0]);
     check(`${width}px: no payment request was made by the cancelled page`, st.calls.status.length === 0 && st.calls.session.length === 0);
     await page.getByRole("link", { name: "Revenir à ma commande" }).click();
-    await page.waitForURL(new RegExp(`/fr/reservations/${REF}`));
+    await page.waitForURL(new RegExp(`/reservations/${REF}`));
     check(`${width}px: the way back leads to the reservation`, true);
     if (width === 390) { await page.goBack(); await page.screenshot({ path: `${SHOTS}/stripe-cancelled-390.png`, fullPage: true }); }
     await ctx.close();
@@ -343,16 +343,16 @@ try {
   {
     const { page, ctx } = await newPage(browser, { width: 390 });
     const st = newState(); await mockApi(page, st);
-    await page.goto(`${WEB}/ht/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}?lang=ht`); await page.getByTestId("online-pay").waitFor();
     const t = await text(page);
     check("ht: the owner-supplied labels are shown", /Peye lè w vin pran kòmann lan/.test(t) && /Peye sou entènèt/.test(t) && /Peman an sekirite ak Stripe/.test(t));
     check("ht: no French leaked into the payment block", !/Payer au retrait|Paiement sécurisé/.test(t));
     await page.screenshot({ path: `${SHOTS}/stripe-track-ht-390.png` });
-    await page.goto(`${WEB}/ht/payment/cancelled?reference=${REF}`);
+    await page.goto(`${WEB}/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Peman an pa fini" }).waitFor();
     check("ht: cancelled page uses the supplied strings", /Kòmand ou a toujou la/.test(await text(page)));
     st.status = (route) => fulfil(route, 200, statusBody(attempt("PENDING")));
-    await page.goto(`${WEB}/ht/payment/return?reference=${REF}&attempt=att-1`);
+    await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: "N ap verifye peman an" }).waitFor();
     check("ht: checking state uses the supplied string", true);
     st.status = (route) => fulfil(route, 200, statusBody(attempt("SUCCEEDED")));

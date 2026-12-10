@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { locales } from "@/i18n/config";
-import { localizeHref } from "@/i18n/navigation";
+import { en } from "@/i18n/messages/en";
 import { fr } from "@/i18n/messages/fr";
 import { ht } from "@/i18n/messages/ht";
 
@@ -37,12 +36,8 @@ describe("the way into the administration is discoverable and stays safe", () =>
     expect(hook).toContain("canSeeAdminEntry");
   });
 
-  it("the link resolves to the current language and the bare /admin is the same entry point", () => {
-    for (const locale of locales) expect(localizeHref("/admin", locale)).toBe(`/${locale}/admin`);
-  });
-
   it("every language labels the entry (footer, account menu, mobile menu) and the invitation link", () => {
-    for (const d of [fr, ht]) {
+    for (const d of [fr, ht, en]) {
       for (const label of [d.footer.administration, d.nav.administration, d.account.nav.administration, d.admin.guard.joinLink]) expect(label.trim().length).toBeGreaterThan(3);
     }
   });

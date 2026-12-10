@@ -4,6 +4,7 @@
  * members provisioned in the backend (never derived from user-editable metadata). `role` and `permissions` come from the backend's staff table
  * (Owner, Administrator, Manager, Staff); the frontend only ever asks the questions in `authorization.ts`, and only to decide what to SHOW (every endpoint authorizes again).
  */
+import { type Locale, isLocale } from "@/i18n/config";
 import { type CurrencyCode, isSupportedCurrency } from "@/lib/money";
 
 export interface Me {
@@ -30,7 +31,7 @@ export interface Me {
 }
 export type AccountStatus = "ACTIVE" | "SUSPENDED";
 export interface MeProfile { displayName: string | null; firstName: string | null; lastName: string | null; avatarUrl: string | null; complete: boolean }
-export interface MePreferences { currency: CurrencyCode | null; locale: "fr" | "ht" | null }
+export interface MePreferences { currency: CurrencyCode | null; locale: Locale | null }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 
@@ -49,8 +50,8 @@ function parsePreferences(v: unknown): MePreferences | null {
   const currency = str(p.currency);
   const locale = str(p.locale);
   if (currency !== null && !isSupportedCurrency(currency)) return null;
-  if (locale !== null && locale !== "fr" && locale !== "ht") return null;
-  return { currency: currency as CurrencyCode | null, locale: locale as "fr" | "ht" | null };
+  if (locale !== null && !isLocale(locale)) return null;
+  return { currency: currency as CurrencyCode | null, locale: locale as Locale | null };
 }
 
 /** Strict parser: anything unexpected is rejected rather than trusted (a malformed body must never grant access). */

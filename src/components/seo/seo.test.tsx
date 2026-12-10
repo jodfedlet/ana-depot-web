@@ -20,7 +20,7 @@ describe("<Seo> head manager", () => {
     expect(document.title).toBe("Tous les produits · Ana Dépôt");
     expect(document.head.querySelectorAll("title")).toHaveLength(1);
     expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
-    expect(canonical()).toBe("https://shop.test.example/fr/products");
+    expect(canonical()).toBe("https://shop.test.example/products");
     expect(marked().every((el) => el.hasAttribute("data-seo"))).toBe(true);
   });
   it("the most specific level wins and unmounting restores the one underneath", () => {

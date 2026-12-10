@@ -7,7 +7,7 @@ import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
 import { PriceTiersTable } from "@/components/ui/price-tiers";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { useToast } from "@/components/ui/toast";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { formatMoney } from "@/lib/money";
 import { useLocale, useT } from "@/i18n/provider";
 import { buildCartLine } from "@/lib/cart";
@@ -35,7 +35,7 @@ function initialSelection(product: Product): Record<string, string> {
 export function ProductExperience({ product: allOffers, children }: { product: Product; children: ReactNode }) {
   const t = useT();
   const unitLabel = useUnitLabel();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const locale = useLocale();
   const cart = useCart();
   const toast = useToast();
@@ -95,7 +95,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
       <div className="min-w-0">
         {allOffers.brand && <p className="text-eyebrow text-brand-700">{allOffers.brand}</p>}
         <h1 className="text-h1 mt-1.5 text-balance">{allOffers.name}</h1>
-        <p className="text-caption mt-1.5 text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</p>
+        {(variant?.sku || allOffers.sku) && <p className="text-caption mt-1.5 text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</p>}
 
         <div className="mt-5 rounded-panel border border-line bg-surface shadow-card">
           <div className="p-4 sm:p-6">

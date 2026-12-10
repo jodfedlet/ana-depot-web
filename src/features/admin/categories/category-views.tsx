@@ -9,8 +9,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { Checkbox, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useLText, useT } from "@/i18n/provider";
 import { type CategoryForm, categoryToForm, emptyAttribute, emptyCategoryForm, formToRequest } from "@/lib/admin/category-form";
 import { slugify } from "@/lib/admin/slug";
@@ -102,7 +102,7 @@ export function CategoryEditor({ id }: { id?: string }) {
 
 function CategoryFormView({ initial, saved, categories, onReload }: { initial: CategoryForm; saved?: AdminCategory; categories: AdminCategorySummary[]; onReload: () => void; loadingLabel?: string }) {
   const t = useT();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const action = useAction();
   const [f, setF] = useState<CategoryForm>(initial);
@@ -214,7 +214,7 @@ function CategoryProducts({ category, categories }: { category: AdminCategory; c
             {items.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <Checkbox label={<span className="sr-only">{t("adminCat.selectProducts")} — {lt({ fr: p.name.fr ?? "", ht: p.name.ht ?? "" })}</span>} checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
-                <div className="min-w-0 flex-1"><p className="text-label font-semibold">{lt({ fr: p.name.fr ?? "", ht: p.name.ht ?? "" })}</p><p className="text-caption text-ink-soft">{p.sku} · {p.currencies.join(" / ") || "—"}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-label font-semibold">{lt({ fr: p.name.fr ?? "", ht: p.name.ht ?? "" })}</p><p className="text-caption text-ink-soft">{[p.sku, p.currencies.join(" / ") || "—"].filter(Boolean).join(" · ")}</p></div>
                 <Badge tone={p.status === "ACTIVE" ? "success" : "neutral"}>{t(`adminCat.productStatus.${p.status as "ACTIVE"}`)}</Badge>
                 <ButtonLink href={`/admin/products/${p.id}`} variant="ghost" size="sm">{t("adminCat.productsOpen")}</ButtonLink>
               </li>

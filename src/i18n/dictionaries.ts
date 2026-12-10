@@ -11,9 +11,13 @@ import type { Messages } from "./types";
 export type StorefrontMessages = typeof frStorefront;
 
 export async function loadStorefrontMessages(locale: Locale): Promise<StorefrontMessages> {
-  return locale === "ht" ? (await import("./messages/ht-storefront")).htStorefront : (await import("./messages/fr-storefront")).frStorefront;
+  if (locale === "ht") return (await import("./messages/ht-storefront")).htStorefront;
+  if (locale === "en") return (await import("./messages/en-storefront")).enStorefront;
+  return (await import("./messages/fr-storefront")).frStorefront;
 }
 
 export async function loadMessages(locale: Locale): Promise<Messages> {
-  return locale === "ht" ? (await import("./messages/ht")).ht : (await import("./messages/fr")).fr;
+  if (locale === "ht") return (await import("./messages/ht")).ht;
+  if (locale === "en") return (await import("./messages/en")).en;
+  return (await import("./messages/fr")).fr;
 }

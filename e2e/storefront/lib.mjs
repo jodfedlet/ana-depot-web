@@ -86,7 +86,7 @@ const redact = (t) => String(t).replace(/([?&#](access_token|refresh_token|code|
 const note = (type, text, url) => browserLog.push({ at: new Date().toISOString(), type, text: redact(text).slice(0, 400), url: redact(url ?? "") });
 export async function newPage(browser, { width = 1280, height = 900, serviceWorkers = "allow" } = {}) {
   // `serviceWorkers: "block"` for tests that FAKE network answers with `page.route`: the app's service worker (PWA) would otherwise fetch from the API itself, out of the route's sight
-  const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers });
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width, height }, serviceWorkers });
   await ctx.tracing.start({ screenshots: true, snapshots: true }).catch(() => {});
   liveContexts.add(ctx);
   // a context that is closed by the suite loses its trace unless it is saved at that moment: save every trace to a temporary file on close; the exit hook keeps them only when something failed
@@ -112,6 +112,8 @@ export async function newPage(browser, { width = 1280, height = 900, serviceWork
   });
   return { ctx, page };
 }
+/** A page in a given language: the language is a choice (`?lang=`, saved by the app and removed from the address), never part of the path. */
+export const inLanguage = (path, lang) => `${env.WEB}${path || "/"}${path.includes("?") ? "&" : "?"}lang=${lang}`;
 export const bodyText = (page) => page.locator("body").innerText().then((t) => t.replace(/[  ]/g, " "));
 export const shot = (page, name) => { const file = `${env.SHOTS}/${name}.png`; fs.mkdirSync(pathMod.dirname(file), { recursive: true }); return page.screenshot({ path: file, fullPage: true }); };
 export const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

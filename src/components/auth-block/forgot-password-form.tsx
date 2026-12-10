@@ -1,7 +1,8 @@
 
+import { authCallbackUrl } from "@/lib/auth/paths";
 import { useState } from "react";
-import { Link } from "@/i18n/link";
-import { useLocale, useT } from "@/i18n/provider";
+import { Link } from "@/components/navigation/link";
+import { useT } from "@/i18n/provider";
 import { mapAuthError } from "@/lib/auth/errors";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
 import { cn } from "@/lib/utils";
@@ -12,12 +13,11 @@ import { Label } from "./ui/label";
 
 /**
  * Official Supabase UI block `password-based-auth-nextjs`: components/forgot-password-form.tsx. Same state, same `supabase.auth.resetPasswordForEmail`
- * call, same success card. Deviations: i18n strings and fr/ht error messages, shared browser client, locale-aware `Link`, and `redirectTo` goes through
- * the locale callback route (which verifies the e-mailed link and then opens /auth/update-password). The confirmation never says whether the address exists.
+ * call, same success card. Deviations: i18n strings and translated error messages, shared browser client, the app's `Link`, and `redirectTo` goes through
+ * the app's callback route (which verifies the e-mailed link and then opens /auth/update-password). The confirmation never says whether the address exists.
  */
 export function ForgotPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const t = useT();
-  const locale = useLocale();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -33,7 +33,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       if (!supabase) throw Object.assign(new Error("not_configured"), { code: "not_configured" });
       // This URL must be in the redirect allow-list of the Supabase project (docs/deployment.md, docs/authentication.md).
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/${locale}/auth/callback?next=${encodeURIComponent("/auth/update-password")}`,
+        redirectTo: authCallbackUrl(window.location.origin, "/auth/update-password"),
       });
       if (error) throw error;
       setSuccess(true);

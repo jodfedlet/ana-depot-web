@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/states";
 import { ReservationStatusBadge, reservationStatusTone } from "@/features/reservations/shared";
 import { launchReadiness } from "@/lib/admin/launch-readiness";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import { useAdminResource } from "@/lib/api/admin/hooks";
 import { NotificationsAlert } from "./notifications";
@@ -246,7 +246,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
               <div key={k} className="bg-surface p-5">
                 <p className="text-label flex items-center gap-2 font-semibold">{title} <Badge tone={tone}>{k === "out" ? out.totalItems : low.totalItems}</Badge></p>
                 {list.length === 0 ? <p className="text-caption mt-2 text-ink-soft">—</p> : (
-                  <ul className="mt-2 space-y-1.5">{list.map((p) => <li key={p.id}><Link href={`/admin/inventory?q=${encodeURIComponent(p.productSku)}`} className="text-label flex items-baseline justify-between gap-3 font-normal hover:underline"><span className="truncate">{lt({ fr: p.productName.fr ?? "", ht: p.productName.ht ?? "" })}{p.variantSku ? ` · ${p.variantSku}` : ""}</span><span className="tabular-nums text-ink-soft">{p.available ?? 0}</span></Link></li>)}</ul>
+                  <ul className="mt-2 space-y-1.5">{list.map((p) => <li key={p.id}><Link href={`/admin/inventory?productId=${encodeURIComponent(p.productId)}`} className="text-label flex items-baseline justify-between gap-3 font-normal hover:underline"><span className="truncate">{lt({ fr: p.productName.fr ?? "", ht: p.productName.ht ?? "" })}{p.variantSku ? ` · ${p.variantSku}` : p.variantLabel ? ` · ${lt({ fr: p.variantLabel.fr ?? "", ht: p.variantLabel.ht ?? "" })}` : ""}</span><span className="tabular-nums text-ink-soft">{p.available ?? 0}</span></Link></li>)}</ul>
                 )}
               </div>
             ))}
@@ -346,7 +346,7 @@ function CounterDashboard() {
             {([["out", out, "danger", t("adminDash.stockOut")], ["low", low, "warning", t("adminDash.stockLow")]] as const).map(([k, list, tone, title]) => (
               <div key={k}>
                 <p className="text-label flex items-center gap-2 font-semibold">{title} <Badge tone={tone}>{list.totalItems}</Badge></p>
-                {list.items.length === 0 ? <p className="text-caption mt-2 text-ink-soft">—</p> : <ul className="mt-2 space-y-1.5">{list.items.map((p) => <li key={p.id}><Link href={`/admin/inventory?q=${encodeURIComponent(p.productSku)}`} className="text-label font-normal hover:underline" translate="no">{p.productSku}</Link></li>)}</ul>}
+                {list.items.length === 0 ? <p className="text-caption mt-2 text-ink-soft">—</p> : <ul className="mt-2 space-y-1.5">{list.items.map((p) => <li key={p.id}><Link href={`/admin/inventory?productId=${encodeURIComponent(p.productId)}`} className="text-label font-normal hover:underline" translate="no">{p.productSku}</Link></li>)}</ul>}
               </div>
             ))}
           </div>

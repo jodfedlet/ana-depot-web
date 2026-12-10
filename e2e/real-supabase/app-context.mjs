@@ -78,7 +78,7 @@ const exe = process.env.CHROMIUM_PATH ?? `${base}/${fs.readdirSync(base).find((d
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const body = (page) => page.locator("body").innerText();
 async function newPage() {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const calls = [];   // every request the page makes to the API: "GET /api/v1/me"
   page.on("request", (r) => { if (r.url().startsWith(API)) calls.push(`${r.method()} ${new URL(r.url()).pathname}`); });
@@ -89,7 +89,7 @@ const count = (calls, line) => calls.filter((c) => c === line).length;
 const since = (calls, mark) => calls.slice(mark);
 async function settle(page) { await page.waitForLoadState("networkidle").catch(() => {}); await domQuiet(page); }
 async function signIn(page, email, password = PW) {
-  await page.goto(`${WEB}/fr/auth/login`); await settle(page);
+  await page.goto(`${WEB}/auth/login`); await settle(page);
   await page.waitForFunction(() => Object.keys(document.querySelector("main form input")).some((k) => k.startsWith("__reactProps")), null, { timeout: 8000 }).catch(() => {});
   await page.locator("input[type=email]").fill(email);
   await page.locator("input[type=password]").first().fill(password);
@@ -132,7 +132,7 @@ await run("A. context over HTTP", async () => {
 // ============================ B. the interface ============================
 await run("B. interface, guest", async () => {
   const { ctx, page, calls } = await newPage();
-  await page.goto(`${WEB}/fr`); await settle(page);
+  await page.goto(`${WEB}/`); await settle(page);
   check("a guest's home page makes NO account request", calls.filter((c) => c.includes("/api/v1/me")).length === 0, calls.join(" | "));
   check("a guest still sees the sign-in link (guest shopping unchanged)", /connexion|se connecter/i.test(await body(page)));
   await ctx.close();
@@ -142,7 +142,7 @@ await run("B. interface, signed-in customer", async () => {
   const { ctx, page, calls } = await newPage();
   await signIn(page, customer.email);
   const load = calls.length;
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   const loaded = since(calls, load);
   check("after a full page load there is exactly ONE GET /api/v1/me", count(loaded, "GET /api/v1/me") === 1, loaded.filter((c) => c.includes("/me")).join(" | "));
   check("the header shows the BACKEND's profile name (here the provider-name fallback), not a placeholder", (await body(page)).includes("Compte de Marie Metadata"));
@@ -185,14 +185,14 @@ await run("B. interface, signed-in customer", async () => {
   check("the API now refuses the account's own endpoints (403 account_suspended) with a still-valid token", refused.status === 403 && refused.json?.code === "account_suspended", `${refused.status} ${refused.json?.code}`);
   check("the customer cannot lift it themselves (403)", (await api("PUT", `/api/v1/admin/customers/${row.id}/account-status`, mine.access, { status: "ACTIVE" })).status === 403);
   const before = calls.length;
-  await page.goto(`${WEB}/fr/account/profile`); await settle(page);
+  await page.goto(`${WEB}/account/profile`); await settle(page);
   const suspendedBody = await body(page);
   const after = calls.slice(before);
   check("the interface shows the suspension notice instead of the account", /compte est suspendu/i.test(suspendedBody) && !/Enregistrer la préférence/.test(suspendedBody));
   check("no account request was made for the suspended account (only the context)", after.filter((c) => c.includes("/api/v1/me")).every((c) => c === "GET /api/v1/me"), after.join(" | "));
   const react = await api("PUT", `/api/v1/admin/customers/${row.id}/account-status`, ownerTok.access, { status: "ACTIVE" });
   check("the owner reactivates it", react.status === 200 && react.json.accountStatus === "ACTIVE");
-  await page.goto(`${WEB}/fr/account/profile`); await settle(page);
+  await page.goto(`${WEB}/account/profile`); await settle(page);
   check("the account works again", /Enregistrer la préférence/.test(await body(page)));
 
   // ---- sign out ----
@@ -200,7 +200,7 @@ await run("B. interface, signed-in customer", async () => {
   await page.waitForURL((u) => !u.pathname.includes("/account"), { timeout: 10000 }).catch(() => {});
   await settle(page);
   const afterOut = calls.length;
-  await page.goto(`${WEB}/fr`); await settle(page);
+  await page.goto(`${WEB}/`); await settle(page);
   check("after sign-out the visitor is a guest again: no account request, sign-in link back", calls.slice(afterOut).filter((c) => c.includes("/api/v1/me")).length === 0 && /connexion|se connecter/i.test(await body(page)));
   await ctx.close();
 });
@@ -209,9 +209,9 @@ await run("B. interface, owner", async () => {
   const { ctx, page, calls } = await newPage();
   await signIn(page, owner.email, OWNER_PASSWORD);
   const load = calls.length;
-  await page.goto(`${WEB}/fr/account`); await settle(page);
+  await page.goto(`${WEB}/account`); await settle(page);
   check("the owner's account menu offers the administration (from the same single context request)", (await page.locator("nav[aria-label='Sections du compte'] a[href$='/admin']").count()) >= 1 && count(since(calls, load), "GET /api/v1/me") === 1, String(count(since(calls, load), "GET /api/v1/me")));
-  await page.goto(`${WEB}/fr/admin`); await settle(page);
+  await page.goto(`${WEB}/admin`); await settle(page);
   check("and the server-side admin gate lets the owner in", !/accès refusé|non autorisé/i.test(await body(page)) && /tableau de bord|dashboard/i.test(await body(page)), (await body(page)).slice(0, 80));
   await ctx.close();
 });

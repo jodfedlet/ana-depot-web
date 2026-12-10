@@ -23,7 +23,6 @@ export interface CacheableInput {
 }
 
 export const SHELL_FILES: string[];
-export const LOCALES: string[];
 export const KINDS: CacheKind[];
 export const PRIVATE_KINDS: CacheKind[];
 export const MAX_ENTRIES: Record<CacheKind, number>;
@@ -32,7 +31,6 @@ export const CATALOG_MAX_AGE_MS: number;
 export const CACHED_AT_HEADER: string;
 export function cacheName(version: string, kind: CacheKind): string;
 export function isObsoleteCache(name: string, version: string): boolean;
-export function localeOf(pathname: string): string | null;
 export function isPrivatePath(pathname: string): boolean;
 export function isPublicPage(pathname: string): boolean;
 export function isCatalogPath(pathname: string): boolean;
@@ -41,6 +39,5 @@ export function isCacheable(input: CacheableInput): boolean;
 export function catalogFreshness(cachedAt: number | string | null, now: number): "stale" | "expired";
 export function catalogKeysForPage(pageUrl: string, apiOrigin?: string | null): string[];
 export function keyOf(url: string): string;
-export function fallbackKeys(url: string, acceptLanguage?: string | null): string[];
 export function extractStaticUrls(html: string): string[];
 export function purgeNames(version: string): string[];

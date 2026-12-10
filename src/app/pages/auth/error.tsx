@@ -3,7 +3,7 @@ import { AuthShell } from "@/components/auth-block/shell";
 import { Button } from "@/components/auth-block/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/auth-block/ui/card";
 import { Seo } from "@/components/seo/seo";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 
 /** Landing page for a failed e-mail link (expired, already used or invalid) or a cancelled/failed social sign-in (`?reason=oauth`). It never reveals why, nor whether an account exists. */

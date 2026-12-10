@@ -22,7 +22,7 @@ for (const [prod, variantSku, target] of [[P.pot, null, 40], [P.tee, "TEE-001-S"
 
 /** Adds a product from its page: optional currency, optional variant, quantity. */
 async function addFromPage(page, slug, { currency, variant, qty } = {}) {
-  await page.goto(`${env.WEB}/fr/products/${slug}`);
+  await page.goto(`${env.WEB}/products/${slug}`);
   await settle(page);
   if (currency) await page.getByRole("button", { name: new RegExp(currency) }).click();
   if (variant) await page.getByRole("radio", { name: new RegExp(`^(Taille|Gwosè) ${variant}`) }).click();
@@ -37,7 +37,7 @@ await run("browse", async () => {
   const { page } = await newPage(browser);
   const apiCalls = [];
   page.on("request", (r) => { if (r.url().startsWith(env.API)) apiCalls.push(r); });
-  await page.goto(`${env.WEB}/fr`);
+  await page.goto(`${env.WEB}/`);
   await settle(page);
   const t = await bodyText(page);
   check("home: categories come from the API", ["Maison", "Vêtements", "Outils"].every((c) => t.includes(c)));
@@ -61,12 +61,12 @@ await run("browse", async () => {
     const url = p.images?.[0]?.url;
     if (url && (await fetch(url, { method: "HEAD" }).catch(() => ({ ok: false }))).ok) { withImage = p; break; }
   }
-  await page.goto(`${env.WEB}/fr/products/${withImage?.slug}`);
+  await page.goto(`${env.WEB}/products/${withImage?.slug}`);
   await settle(page);
   // Changed expectation (F4): the asset host was hard-coded as ":9000" (an older stack's MinIO port); it is now the configured public asset base (E2E_ASSET_BASE_URL).
   const imgs = await page.evaluate((base) => [...document.images].filter((i) => !!base && i.src.startsWith(`${base}/`)).map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src })), env.ASSET_BASE);
   check("product images load from the configured public asset URL (MinIO standing in for R2)", !!env.ASSET_BASE && withImage !== null && imgs.length >= 1 && imgs.every((i) => i.ok), env.ASSET_BASE ? `${imgs.length} images` : "E2E_ASSET_BASE_URL is not set");
-  await page.goto(`${env.WEB}/fr/products`);
+  await page.goto(`${env.WEB}/products`);
   await settle(page);
   await page.getByRole("link", { name: "Tous les produits" }).first().click();
   await settle(page);
@@ -74,7 +74,7 @@ await run("browse", async () => {
   const totalProducts = (await publicApi("/products?size=1")).totalItems;
   check(`listing: pagination from the API (${totalProducts} products, 12 per page)`, new RegExp(`${totalProducts} produits`).test(list) && (await page.getByRole("navigation", { name: /Pagination/i }).count()) > 0);
   await shot(page, "02-products-1280");
-  await page.goto(`${env.WEB}/fr/products?page=2`);
+  await page.goto(`${env.WEB}/products?page=2`);
   await settle(page);
   check("listing: page 2 shows the remaining products", (await page.locator("article").count()) === Math.min(12, totalProducts - 12), String(await page.locator("article").count()));
 });
@@ -85,7 +85,7 @@ await run("search", async () => {
   const { page } = await newPage(browser);
   const searchCalls = [];
   page.on("request", (r) => { if (r.url().includes("/products/search")) searchCalls.push(r.url()); });
-  await page.goto(`${env.WEB}/fr`);
+  await page.goto(`${env.WEB}/`);
   await settle(page);
   const box = page.getByRole("combobox").first();
   await box.click();
@@ -100,7 +100,7 @@ await run("search", async () => {
   check("the query is preserved in the search box after navigating", (await page.getByRole("combobox").first().inputValue()) === "tapis");
   await shot(page, "03-search-1280");
 
-  const results = async (q, loc = "fr") => { await page.goto(`${env.WEB}/${loc}/search?q=${encodeURIComponent(q)}`); await settle(page); return bodyText(page); };
+  const results = async (q, loc = "fr") => { await page.goto(`${env.WEB}/search?q=${encodeURIComponent(q)}&lang=${loc}`); await settle(page); return bodyText(page); };
   check("accent-folded prefix: 'vetem' (no accent, prefix) finds the T-shirt through its category", (await results("vetem")).includes("T-shirt en coton"));
   check("Haitian Creole: 'tishet' (accent folded) finds 'Tishèt koton'", (await results("tishet", "ht")).includes("Tishèt koton"));
   const typo = await results("tshirt");
@@ -115,29 +115,29 @@ await run("search", async () => {
 await run("filters", async () => {
   section("3. Category, attribute, currency and price filters");
   const { page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr`);
+  await page.goto(`${env.WEB}/`);
   await settle(page);
   await page.getByRole("navigation").getByRole("link", { name: "Vêtements", exact: true }).first().click();
   await page.waitForURL(/category=vetements/);
   await settle(page);
   const cat = await bodyText(page);
   check("category filter: only that category's products", cat.includes("T-shirt en coton") && !cat.includes("Marteau") && !cat.includes("Casserole"));
-  await page.goto(`${env.WEB}/fr/products?category=maison&attr=color:rouge`);
+  await page.goto(`${env.WEB}/products?category=maison&attr=color:rouge`);
   await settle(page);
   const attr = await bodyText(page);
   check("attribute filter (category-defined, from the API): only the red product", attr.includes("Casserole en aluminium") && !attr.includes("Tapis de sol"));
   check("attribute facet shows no invented counts", /Couleur/.test(attr) && !/Rouge \(\d/.test(attr));
-  await page.goto(`${env.WEB}/fr/products?currency=USD&min=10&max=14&sort=price-asc`);
+  await page.goto(`${env.WEB}/products?currency=USD&min=10&max=14&sort=price-asc`);
   await settle(page);
   const usd = await bodyText(page);
   check("currency + price range: only USD products inside the range (HTG-only products absent)", usd.includes("T-shirt en coton") && !usd.includes("Lampe solaire") && !usd.includes("Marteau"), usd.slice(usd.indexOf("produit")).slice(0, 80));
-  await page.goto(`${env.WEB}/fr/products?sort=price-asc`);
+  await page.goto(`${env.WEB}/products?sort=price-asc`);
   await settle(page);
   check("price sort without a currency is explained, never mixes HTG and USD", /Choisissez une devise/.test(await bodyText(page)));
-  await page.goto(`${env.WEB}/fr/products?category=does-not-exist`);
+  await page.goto(`${env.WEB}/products?category=does-not-exist`);
   await settle(page);
   check("unknown category: not-found state", /introuvable|Page introuvable|n'existe/i.test(await bodyText(page)));
-  await page.goto(`${env.WEB}/fr/products?wholesale=1&inStock=1&stock=1`);
+  await page.goto(`${env.WEB}/products?wholesale=1&inStock=1&stock=1`);
   await settle(page);
   check("wholesale + in-stock filters return products", (await page.locator("article").count()) > 0);
 });
@@ -146,7 +146,7 @@ await run("filters", async () => {
 await run("pdp", async () => {
   section("4. Product details: variants, per-currency prices, availability");
   const { page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/products/${slugs.tee}`);
+  await page.goto(`${env.WEB}/products/${slugs.tee}`);
   await settle(page);
   let t = await bodyText(page);
   // Changed expectation (F4): since 327b2d5 (2026-11-29) the visitor picks the display currency in the header (HTG | USD) instead of a price button per currency
@@ -161,7 +161,7 @@ await run("pdp", async () => {
   const usdText = await bodyText(page);
   await currencySwitch("HTG").click();
   await settleAll();
-  check("PDP: ONE product with its own HTG price and its own USD price (header currency switch), same URL", htgShown && usdText.includes(money(10.5, "USD")) && !usdText.includes(money(1500, "HTG")) && page.url().endsWith(`/fr/products/${slugs.tee}`));
+  check("PDP: ONE product with its own HTG price and its own USD price (header currency switch), same URL", htgShown && usdText.includes(money(10.5, "USD")) && !usdText.includes(money(1500, "HTG")) && page.url().endsWith(`/products/${slugs.tee}`));
   check("PDP: sizes come from the category", (await page.getByRole("radio").count()) === 3);
   await page.getByRole("radio", { name: /Taille L/ }).click();
   await settleAll();
@@ -183,10 +183,10 @@ await run("pdp", async () => {
   check("PDP: low-stock variant shows its own availability (no exact quantity, F4)", /Peu de stock/.test(t) && !/\d+ pièces? disponibles?/.test(t));
   await shot(page, "04-pdp-1280");
   await currencySwitch("HTG").click(); // later sections expect the default display currency
-  await page.goto(`${env.WEB}/fr/products/does-not-exist`);
+  await page.goto(`${env.WEB}/products/does-not-exist`);
   await settle(page);
   check("PDP: unknown product is a clean not-found", /introuvable|n'existe/i.test(await bodyText(page)));
-  await page.goto(`${env.WEB}/ht/products/${slugs.tee}`);
+  await page.goto(`${env.WEB}/products/${slugs.tee}?lang=ht`);
   await settle(page);
   t = await bodyText(page);
   check("PDP in Haitian Creole: name, options and labels are localized", t.includes("Tishèt koton") && t.includes("Gwosè") && !/\{|apiErrors\./.test(t));
@@ -199,7 +199,7 @@ await run("cart", async () => {
   await addFromPage(page, slugs.pot, { qty: 1 });
   await addFromPage(page, slugs.tee, { currency: "USD", variant: "S", qty: 2 });
   await addFromPage(page, slugs.hammer, { qty: 1 });
-  await page.goto(`${env.WEB}/fr/cart`);
+  await page.goto(`${env.WEB}/cart`);
   await settle(page);
   let t = await bodyText(page);
   check("cart: lines keep product identity, variant and unit", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && /Taille : S/.test(t) && t.includes("Marteau de menuisier"));
@@ -262,7 +262,7 @@ await run("revalidation", async () => {
   await addFromPage(page, slugs.rug, { currency: "HTG", qty: 1 });
   await setHtgRetail(P.pot.id, "3100.00");
   try {
-    await page.goto(`${env.WEB}/fr/cart`);
+    await page.goto(`${env.WEB}/cart`);
     await settle(page);
     let t = await bodyText(page);
     check("a price that changed on the server is reported with before → after", /Des prix ont changé/.test(t) && /2 800,00 HTG → 3 100,00 HTG/.test(t));
@@ -277,13 +277,13 @@ await run("revalidation", async () => {
   const rugAvailable = (await inventoryOf(P.rug.id)).available;
   await adjust(P.rug.id, "REDUCE", rugAvailable);
   try {
-    await page.goto(`${env.WEB}/fr/cart`);
+    await page.goto(`${env.WEB}/cart`);
     await settle(page);
     const t = await bodyText(page);
     check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0); // F4: disabled button, see above
     await shot(page, "06-cart-issues-1280");
   } finally { await adjust(P.rug.id, "ADD", rugAvailable); }
-  await page.goto(`${env.WEB}/fr/cart`);
+  await page.goto(`${env.WEB}/cart`);
   await settle(page);
   await page.getByRole("button", { name: /Retirer Tapis/ }).or(page.getByRole("button", { name: /^Retirer$/ }).nth(1)).first().click().catch(() => {});
 });
@@ -306,7 +306,7 @@ await run("guest", async () => {
   await addFromPage(page, slugs.tee, { currency: "HTG", variant: "S", qty: 2 });
   const posts = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push({ body: r.postData() ?? "", headers: r.headers() }); });
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page);
   check("reserve page offers guest checkout (no account required)", /sans compte|invité/i.test(await bodyText(page)));
   await fillContact(page, guest);
@@ -347,7 +347,7 @@ await run("tracking", async () => {
   section("8. Guest tracking by reference + phone (fresh browser: no stored access)");
   if (!guestRef) throw new Error("no reservation to track");
   const { page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await settle(page);
   const lookup = async (reference, phone) => {
     await page.getByLabel("Référence").fill(reference);
@@ -376,7 +376,7 @@ await run("tracking", async () => {
   check("history lists only the real events", /Reçue|Envoyée|Commande envoyée|soumise/i.test(t) || (await page.locator("ol[aria-label='Historique'] li").count()) === 1);
   await shot(page, "09-tracking-1280");
   const other = await newPage(browser);
-  await other.page.goto(`${env.WEB}/fr/reservations/${guestRef}`);
+  await other.page.goto(`${env.WEB}/reservations/${guestRef}`);
   await settle(other.page);
   const gate = await bodyText(other.page);
   check("opening the URL without credentials shows only the phone gate (no data)", /Vérifiez votre identité/.test(gate) && !gate.includes("Casserole"));
@@ -394,7 +394,7 @@ await run("lifecycle", async () => {
   const lookupBodies = [];
   page.on("response", async (resp) => { if (resp.url().endsWith("/reservations/lookup")) lookupBodies.push(await resp.text().catch(() => "")); });
   const open = async () => {
-    await page.goto(`${env.WEB}/fr/reservations`);
+    await page.goto(`${env.WEB}/reservations`);
     await settle(page);
     await page.getByLabel("Référence").fill(guestRef);
     await page.getByLabel("Téléphone").fill(guest.phone);
@@ -443,7 +443,7 @@ await run("uncertain", async () => {
   const { page } = await newPage(browser);
   const c = { first: "Jean", last: "Incertain", phone: uniqPhone() };
   await addFromPage(page, slugs.pot, { qty: 1 });
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page);
   await fillContact(page, c);
   await acceptTerms(page);
@@ -477,7 +477,7 @@ await run("insufficient", async () => {
   const { page } = await newPage(browser);
   const c = { first: "Paul", last: "Stock", phone: uniqPhone() };
   await addFromPage(page, slugs.hammer, { currency: "USD", qty: 3 }); // F4: the hammer is sold in USD only; the display currency is chosen in the header
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page);
   await fillContact(page, c);
   await acceptTerms(page);
@@ -512,7 +512,7 @@ await run("pickup-disabled", async () => {
   try {
     // The storefront may serve the pickup answer it read up to 30 s ago: re-open the step until the owner's change is visible (bounded), instead of waiting out the cache.
     const t = (await until(async () => {
-      await page.goto(`${env.WEB}/fr/reserve`);
+      await page.goto(`${env.WEB}/reserve`);
       await settle(page);
       await page.getByLabel("Prénom").fill("A"); await page.getByLabel("Nom", { exact: true }).fill("B"); await page.getByLabel("Téléphone").fill(uniqPhone());
       await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
@@ -534,7 +534,7 @@ await run("errors", async () => {
   const { page } = await newPage(browser, { serviceWorkers: "block" });
   // Catalog data is client-rendered. A failed public API read must show a safe translated error, not an internal code.
   await page.route("**/api/v1/products**", (r) => r.abort("failed"));
-  await page.goto(`${env.WEB}/fr/products`);
+  await page.goto(`${env.WEB}/products`);
   await page.getByText("Connexion impossible").first().waitFor({ timeout: 20000 }).catch(() => {});
   let t = await bodyText(page);
   check("network failure: translated message and a retry button, without technical diagnostics", /Connexion impossible/.test(t) && (await page.getByRole("button", { name: "Réessayer" }).count()) > 0 && !/api_not_configured|network_error|TypeError/i.test(t));
@@ -543,18 +543,18 @@ await run("errors", async () => {
   await settle(page);
   check("retry recovers once the network is back", (await page.locator("article").count()) > 0);
   await page.route("**/api/v1/products**", (r) => r.fulfill({ status: 429, headers: { "Retry-After": "30", "Content-Type": "application/problem+json" }, body: JSON.stringify({ status: 429, code: "rate_limited", detail: "Too many requests" }) }));
-  await page.goto(`${env.WEB}/fr/products?stock=1`); await settle(page);
+  await page.goto(`${env.WEB}/products?stock=1`); await settle(page);
   t = await bodyText(page);
   check("429: translated 'too many requests' message", /Trop de demandes/.test(t) && !/rate_limited|Too many/.test(t));
   await page.unroute("**/api/v1/products**");
   await page.route("**/api/v1/products**", (r) => r.fulfill({ status: 500, headers: { "Content-Type": "application/problem+json" }, body: JSON.stringify({ status: 500, code: "internal_error", detail: "java.lang.NullPointerException at com.anadepot.Secret.line(42)" }) }));
-  await page.goto(`${env.WEB}/fr/products?stock=1`); await settle(page);
+  await page.goto(`${env.WEB}/products?stock=1`); await settle(page);
   t = await bodyText(page);
   check("5xx: generic message, the stack trace/internal detail is never shown", /Une erreur est survenue de notre côté/.test(t) && !/NullPointer|anadepot|Secret/.test(t));
   await shot(page, "14-error-state-1280");
   await page.unroute("**/api/v1/products**");
   await page.route("**/api/v1/store/pickup", () => { /* never answered: the client timeout applies */ });
-  await page.goto(`${env.WEB}/fr/info/pickup`);
+  await page.goto(`${env.WEB}/info/pickup`);
   // a GET that never answers is retried a bounded number of times with backoff (10 s timeout each): wait for the final message, not a fixed time
   await page.getByText(/met trop de temps/).first().waitFor({ timeout: 90000 }).catch(() => {});
   t = await bodyText(page);
@@ -571,7 +571,7 @@ await run("accounts", async () => {
   // a GUEST reservation with the same e-mail and phone, made BEFORE the account exists: it must never merge into the account
   const g = await newPage(browser);
   await addFromPage(g.page, slugs.rug, { qty: 1 });
-  await g.page.goto(`${env.WEB}/fr/reserve`);
+  await g.page.goto(`${env.WEB}/reserve`);
   await settle(g.page);
   await fillContact(g.page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(g.page);
@@ -585,7 +585,7 @@ await run("accounts", async () => {
   const since = Date.now() - 2000;
   if (hasInbox) {
     // the real flow, on the HOSTED Supabase Auth project: the supported sign-up block, a real verification e-mail read from the test inbox, the real link
-    await page.goto(`${env.WEB}/fr/auth/sign-up`);
+    await page.goto(`${env.WEB}/auth/sign-up`);
     await settle(page);
     await page.getByLabel("E-mail").fill(customerEmail);
     await page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
@@ -601,7 +601,7 @@ await run("accounts", async () => {
     // identity created server-side (privileged key) and signed in through the REAL sign-in UI of the hosted project.
     blockedJourney("customer registration through the sign-up UI with real e-mail verification", "E2E_INBOX_COMMAND + E2E_CUSTOMER_EMAIL_TEMPLATE (a test inbox for the hosted project's e-mails)");
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: env.SK, Authorization: `Bearer ${env.SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPw, email_confirm: true }) });
-    await page.goto(`${env.WEB}/fr/auth/login`);
+    await page.goto(`${env.WEB}/auth/login`);
     await settle(page);
     await page.getByLabel("E-mail").fill(customerEmail);
     await page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
@@ -611,10 +611,10 @@ await run("accounts", async () => {
     await ctx.close();
     return;
   }
-  await page.waitForURL(/\/fr\/account/, { timeout: 20000 });
+  await page.waitForURL(/\/account/, { timeout: 20000 });
   await settle(page);
   let t = await bodyText(page);
-  check("verification link / sign-in opens the account", /\/fr\/account/.test(page.url()) && /Bonjour/.test(t));
+  check("verification link / sign-in opens the account", /\/account/.test(page.url()) && /Bonjour/.test(t));
   check("account history does NOT contain the earlier guest reservation (guests are never merged)", !t.includes(guestBefore) && /Aucune commande/.test(t), guestBefore);
   const tokRes = await fetch(`${env.SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: env.KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPw }) });
   customerToken = (await tokRes.json()).access_token;
@@ -623,7 +623,7 @@ await run("accounts", async () => {
 
   // reserve while signed in
   await addFromPage(page, slugs.pot, { qty: 1 });
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page);
   check("signed in: the e-mail is prefilled from the session", (await page.getByLabel("E-mail").inputValue()) === customerEmail);
   await fillContact(page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
@@ -633,7 +633,7 @@ await run("accounts", async () => {
   await settle(page);
   customerRef = ((await bodyText(page)).match(ref) ?? [])[0];
   check("a signed-in reservation gets a real reference", !!customerRef, customerRef);
-  await page.goto(`${env.WEB}/fr/account/reservations`);
+  await page.goto(`${env.WEB}/account/reservations`);
   await settle(page);
   t = await bodyText(page);
   check("history lists the customer's own reservation, not the earlier guest one", t.includes(customerRef) && !t.includes(guestBefore));
@@ -648,7 +648,7 @@ await run("accounts", async () => {
   check("backend: exactly the signed-in reservation is linked to the account", mine.length === 1 && mine[0].reference === customerRef, mine.map((m) => m.reference).join());
 
   // profile
-  await page.goto(`${env.WEB}/fr/account/profile`);
+  await page.goto(`${env.WEB}/account/profile`);
   await settle(page);
   await page.getByLabel("Prénom").fill("Chloé");
   await page.getByLabel("Nom", { exact: true }).fill("Client");
@@ -679,13 +679,13 @@ await run("accounts", async () => {
     console.log("SKIP  cross-customer access checks (set E2E_SUPABASE_SECRET_KEY to run them)");
   }
   check("a customer token is refused on the staff API (403)", (await fetch(`${env.API}/api/v1/admin/products`, { headers: { Authorization: `Bearer ${customerToken}` } })).status === 403);
-  await page.goto(`${env.WEB}/fr/admin`);
+  await page.goto(`${env.WEB}/admin`);
   await settle(page);
   check("a customer session cannot open the admin screens", !/Tableau de bord/.test(await bodyText(page)), page.url());
 
   // expired session while reserving: must not become a guest request
   await addFromPage(page, slugs.rug, { qty: 1 });
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page);
   await fillContact(page, { first: "Chloé", last: "Client", phone: customerPhone, email: customerEmail });
   await acceptTerms(page);
@@ -698,38 +698,38 @@ await run("accounts", async () => {
   check("expired session: the customer is told so, NOT silently submitted as a guest", /Votre session a expiré/.test(t) && posts.length === 0);
   check("expired session: the cart is kept", (await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"))).length === 1);
   await shot(page, "16-session-expired-1280");
-  await page.goto(`${env.WEB}/fr/account/reservations`);
+  await page.goto(`${env.WEB}/account/reservations`);
   await settle(page);
   check("expired session: the account area sends the visitor to sign in", /auth\/login/.test(page.url()));
   await ctx.close();
 
   // an API 401 while the page is open (token expired between loads)
   const b = await newPage(browser);
-  await b.page.goto(`${env.WEB}/fr/auth/login`);
+  await b.page.goto(`${env.WEB}/auth/login`);
   await settle(b.page);
   await b.page.getByLabel("E-mail").fill(customerEmail);
   await b.page.getByLabel("Mot de passe", { exact: true }).fill(customerPw);
   await b.page.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await b.page.waitForURL(/\/fr\/account/, { timeout: 20000 });
+  await b.page.waitForURL(/\/account/, { timeout: 20000 });
   await b.page.route("**/api/v1/me/reservations**", (r) => r.fulfill({ status: 401, headers: { "Content-Type": "application/problem+json" }, body: JSON.stringify({ status: 401, code: "unauthenticated" }) }));
-  await b.page.goto(`${env.WEB}/fr/account/reservations`);
+  await b.page.goto(`${env.WEB}/account/reservations`);
   await settle(b.page);
   t = await bodyText(b.page);
   check("a 401 from the API shows 'session expired' with a sign-in link (never an empty history)", /Votre session a expiré/.test(t) && !/Aucune commande/.test(t));
   await b.page.unroute("**/api/v1/me/reservations**");
 
   // sign out, then guest flows still work
-  await b.page.goto(`${env.WEB}/fr/account`);
+  await b.page.goto(`${env.WEB}/account`);
   await settle(b.page);
   await b.page.getByRole("button", { name: "Se déconnecter" }).first().click();
   await b.page.waitForURL((u) => !/\/account/.test(u.pathname), { timeout: 15000 }).catch(() => {});
   await settle(b.page);
   await addFromPage(b.page, slugs.rug, { qty: 1 });
-  await b.page.goto(`${env.WEB}/fr/reserve`);
+  await b.page.goto(`${env.WEB}/reserve`);
   await settle(b.page);
   t = await bodyText(b.page);
   check("after sign-out the visitor can still browse and start a guest reservation", /Vous commandez en tant qu'invité/.test(t) && (await b.page.getByLabel("Prénom").count()) === 1);
-  check("sign-out cleared the session (account area now asks to sign in)", await (async () => { await b.page.goto(`${env.WEB}/fr/account`); await settle(b.page); return /auth\/login/.test(b.page.url()); })());
+  check("sign-out cleared the session (account area now asks to sign in)", await (async () => { await b.page.goto(`${env.WEB}/account`); await settle(b.page); return /auth\/login/.test(b.page.url()); })());
   await b.ctx.close();
 });
 
@@ -737,7 +737,7 @@ await run("accounts", async () => {
 await run("mobile", async () => {
   section("15. Mobile 390px: no horizontal overflow, readable journeys");
   const { page } = await newPage(browser, { width: 390, height: 844 });
-  const pages = [["home", "/fr"], ["products", "/fr/products"], ["pdp", `/fr/products/${slugs.tee}`], ["search", "/fr/search?q=tapi"], ["tracking-form", "/fr/reservations"], ["info-pickup", "/fr/info/pickup"]];
+  const pages = [["home", "/"], ["products", "/products"], ["pdp", `/products/${slugs.tee}`], ["search", "/search?q=tapi"], ["tracking-form", "/reservations"], ["info-pickup", "/info/pickup"]];
   let n = 20;
   for (const [name, path] of pages) {
     await page.goto(`${env.WEB}${path}`);
@@ -746,7 +746,7 @@ await run("mobile", async () => {
     await shot(page, `${n++}-mobile-${name}-390`);
   }
   // filters drawer on mobile
-  await page.goto(`${env.WEB}/fr/products`);
+  await page.goto(`${env.WEB}/products`);
   await settle(page);
   await page.getByRole("button", { name: /Filtres/ }).click();
   await settleAll();
@@ -754,7 +754,7 @@ await run("mobile", async () => {
   await shot(page, `${n++}-mobile-filters-390`);
   await page.keyboard.press("Escape");
   // mobile search suggestions
-  await page.goto(`${env.WEB}/fr`);
+  await page.goto(`${env.WEB}/`);
   await settle(page);
   const trigger = page.getByRole("button", { name: /Rechercher/ }).first();
   if (await trigger.count()) { await trigger.click(); await settleAll(); }
@@ -768,13 +768,13 @@ await run("mobile", async () => {
   // F4 (be01961/327b2d5, 2026-11-29): one currency per order, chosen in the header, which at 390px is inside the menu. The cart only feeds the 390px
   // overflow checks below, so the tee joins the pot in HTG (the default) instead of switching to USD.
   await addFromPage(page, slugs.tee, { variant: "S", qty: 1 });
-  for (const [name, path] of [["cart", "/fr/cart"], ["reserve", "/fr/reserve"]]) {
+  for (const [name, path] of [["cart", "/cart"], ["reserve", "/reserve"]]) {
     await page.goto(`${env.WEB}${path}`);
     await settle(page);
     check(`390px: ${name} has no horizontal overflow`, (await overflow(page)) <= 0, String(await overflow(page)));
     await shot(page, `${n++}-mobile-${name}-390`);
   }
-  await page.goto(`${env.WEB}/fr/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await settle(page);
   await page.getByLabel("Référence").fill(guestRef);
   await page.getByLabel("Téléphone").fill(guest.phone);
@@ -789,11 +789,11 @@ await run("mobile", async () => {
 await run("creole", async () => {
   section("16. Haitian Creole journeys");
   const { page } = await newPage(browser);
-  await page.goto(`${env.WEB}/ht`);
+  await page.goto(`${env.WEB}/?lang=ht`);
   await settle(page);
   let t = await bodyText(page);
   check("ht home: Creole copy, API categories in Creole", /Lakay/.test(t) && /Rad/.test(t) && /Dènye pwodwi yo/.test(t));
-  await page.goto(`${env.WEB}/ht/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await settle(page);
   await page.getByLabel(/Referans|Nimewo/).first().fill(guestRef ?? "ANA-XXXXXX");
   await page.getByLabel(/Telefòn/).fill("39999999");
@@ -803,13 +803,13 @@ await run("creole", async () => {
   check("ht tracking: wrong credentials give the Creole not-found message", /Nou pa jwenn okenn kòmand/.test(t));
   await page.getByLabel(/Telefòn/).fill(guest.phone);
   await page.getByRole("button").filter({ hasText: /Montre|Afiche/ }).first().click();
-  await page.waitForURL(/\/ht\/reservations\/ANA-/);
+  await page.waitForURL(/\/reservations\/ANA-/);
   await settle(page);
   t = await bodyText(page);
   check("ht tracking: status, balances and pickup in Creole", /Rete pou peye|Rès pou peye/.test(t) && /Retire|Peye/.test(t));
   check("ht pages show no raw message keys", !/\b(reserve|track|cart|account|catalog|apiErrors|dataState)\.[a-zA-Z_]+/.test(t));
   await shot(page, "30-ht-tracking-1280");
-  await page.goto(`${env.WEB}/ht/products?q=tishet`);
+  await page.goto(`${env.WEB}/products?q=tishet`);
   await settle(page);
   check("ht search through the API: 'tishet' finds the T-shirt", (await bodyText(page)).includes("Tishèt koton"));
 });
@@ -828,7 +828,7 @@ await run("rate-limit", async () => {
   }
   check("the API answers 429 after the configured number of lookups", statuses.at(-1) === 429 && statuses.length <= lookupLimit + 1, `${statuses.length} calls, limit ${lookupLimit}`);
   const { page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/reservations`);
+  await page.goto(`${env.WEB}/reservations`);
   await settle(page);
   await page.getByLabel("Référence").fill(guestRef);
   await page.getByLabel("Téléphone").fill(guest.phone);

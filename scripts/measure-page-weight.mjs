@@ -3,7 +3,7 @@
  * Page weight of a running build, measured in Chromium: JS/CSS/other bytes as transferred (encoded), request counts, timings, and the origin of every API request.
  * Used to compare the frontend before/after a change on the same machine and network (numbers are only comparable within one run environment).
  *
- *   node scripts/measure-page-weight.mjs http://127.0.0.1:4173 /fr /fr/products /fr/admin/dashboard
+ *   node scripts/measure-page-weight.mjs http://127.0.0.1:4173 / /products /admin/dashboard
  *
  * Prints one JSON line per page. Nothing is written to disk.
  */
@@ -18,7 +18,7 @@ if (!base || !paths.length) {
 const browser = await chromium.launch();
 try {
   for (const path of paths) {
-    const context = await browser.newContext({ serviceWorkers: "block" });
+    const context = await browser.newContext({ locale: "fr-FR", serviceWorkers: "block" });
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send("Network.enable");

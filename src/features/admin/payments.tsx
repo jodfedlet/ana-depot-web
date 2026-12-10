@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { listPayments } from "@/lib/api/admin/endpoints";
 import { useAdminResource } from "@/lib/api/admin/hooks";

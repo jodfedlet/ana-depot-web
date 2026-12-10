@@ -60,7 +60,7 @@ export const legal = {
   cookies: {
     lead: "Le site dépose quelques cookies pour la langue, la devise affichée et la connexion. Ils ne servent pas à de la publicité.",
     s1h: "Langue",
-    s1p: "Un cookie (ana_locale) mémorise le français ou le kreyòl, pour rouvrir le site dans la même langue. Le sélecteur Français | Kreyòl, en haut de la page, change ce choix et reste sur la page en cours.",
+    s1p: "Un cookie (ana_locale) et la mémoire du navigateur (ana.locale) mémorisent votre langue (anglais, français ou kreyòl), pour rouvrir le site dans la même langue. Le sélecteur de langue, en haut de la page, change ce choix et reste sur la page en cours.",
     s2h: "Devise",
     s2p: "Un cookie (ana_currency) et la mémoire du navigateur (ana.currency) mémorisent HTG ou USD. Cela choisit quel prix du produit afficher. Aucun prix n'est converti.",
     s3h: "Connexion",

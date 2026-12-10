@@ -24,7 +24,7 @@ for (const [locale, widths] of [["fr", [1280, 390]], ["ht", [1280, 390]]]) {
   for (const width of widths) {
     const { ctx, page } = await newPage(browser, { width });
     for (const [name, path, expect] of tour) {
-      await page.goto(`${env.WEB}/${locale}${path}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${env.WEB}${path || "/"}${path.includes("?") ? "&" : "?"}lang=${locale}`, { waitUntil: "domcontentloaded" });
       await settle(page, 400);
       const t = await bodyText(page);
       check(`${locale} ${width}px ${name}: shows its content (no blank page, no raw key) without horizontal overflow`, expect.test(t) && (await overflow(page)) <= 1 && !/^[a-z]+(\.[A-Za-z]+){2,}$/m.test(t), t.replace(/\s+/g, " ").slice(0, 70));
@@ -35,14 +35,14 @@ for (const [locale, widths] of [["fr", [1280, 390]], ["ht", [1280, 390]]]) {
 }
 // mobile menu and currency selector states
 const m = await newPage(browser, { width: 390 });
-await m.page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+await m.page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
 await m.page.getByRole("button", { name: /menu/i }).click();
 await m.page.getByRole("dialog").waitFor();
 await shot(m.page, "customer/public-fr-mobile-menu-open");
 check("the phone menu opens as a dialog with categories, account and currency", (await m.page.getByRole("dialog").count()) === 1);
 await m.ctx.close();
 const d = await newPage(browser);
-await d.page.goto(`${env.WEB}/fr`, { waitUntil: "networkidle" });
+await d.page.goto(`${env.WEB}/`, { waitUntil: "networkidle" });
 await d.page.getByRole("button", { name: "USD" }).first().click();
 await d.page.waitForFunction(() => document.querySelector("[aria-pressed=true]")?.textContent?.trim() === "USD" || [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "USD" && b.getAttribute("aria-pressed") === "true"));
 await shot(d.page, "customer/public-fr-desktop-currency-usd-selected");

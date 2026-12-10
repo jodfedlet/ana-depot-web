@@ -41,7 +41,7 @@ const adminPages = ["/admin", "/admin/reservations", reference ? `/admin/reserva
 for (const [lang, width, device] of [["fr", 1280, "desktop"], ["fr", 390, "mobile"], ["ht", 1280, "desktop"], ["ht", 390, "mobile"]]) {
   section(`Storefront — ${lang}, ${device} (${width}px)`);
   const { ctx, page } = await newPage(browser, { width, height: width > 600 ? 900 : 844 });
-  for (const p of storefront) await visit(page, `/${lang}${p}`, `${lang}/${device} ${p || "/"}`);
+  for (const p of storefront) await visit(page, `${p || "/"}${p.includes("?") ? "&" : "?"}lang=${lang}`, `${lang}/${device} ${p || "/"}`);
   await ctx.close();
 }
 
@@ -51,12 +51,12 @@ if (SK) {
     const email = `a11y-${Date.now()}-${lang}-${width}@example.test`;
     await fetch(`${env.SB}/auth/v1/admin/users`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "Str0ng-pass-1", email_confirm: true }) });
     const { ctx, page } = await newPage(browser, { width, height: width > 600 ? 900 : 844 });
-    await page.goto(`${env.WEB}/${lang}/auth/login`); await settle(page);
+    await page.goto(`${env.WEB}/auth/login?lang=${lang}`); await settle(page);
     await page.getByLabel(lang === "fr" ? "E-mail" : /imèl|e-mail/i).fill(email);
     await page.locator('input[type="password"]').first().fill("Str0ng-pass-1");
     await page.locator('form button[type="submit"]').first().click();
     await page.waitForURL((u) => !/auth\/login/.test(u.pathname), { timeout: 20000 });
-    for (const p of account) await visit(page, `/${lang}${p}`, `${lang}/${device} ${p}`);
+    for (const p of account) await visit(page, p, `${lang}/${device} ${p}`);
     await ctx.close();
   }
 } else console.log("SKIP  account pages (set E2E_SUPABASE_SECRET_KEY)");
@@ -64,12 +64,12 @@ if (SK) {
 for (const [lang, width, device] of [["fr", 1280, "desktop"], ["fr", 390, "mobile"], ["ht", 1280, "desktop"], ["ht", 390, "mobile"]]) {
   section(`Administration — ${lang}, ${device}`);
   const { ctx, page } = await newPage(browser, { width, height: width > 600 ? 900 : 844 });
-  await page.goto(`${env.WEB}/${lang}/auth/login?next=%2Fadmin`); await settle(page);
+  await page.goto(`${env.WEB}/auth/login?next=%2Fadmin&lang=${lang}`); await settle(page);
   await page.locator('input[type="email"], input[name="email"]').first().fill(env.STAFF_EMAIL);
   await page.locator('input[type="password"]').first().fill(env.STAFF_PASSWORD);
   await page.locator('form button[type="submit"]').first().click();
   await page.waitForURL(/\/admin/, { timeout: 20000 });
-  for (const p of adminPages) await visit(page, `/${lang}${p}`, `${lang}/${device} ${p}`);
+  for (const p of adminPages) await visit(page, p, `${lang}/${device} ${p}`);
   await ctx.close();
 }
 

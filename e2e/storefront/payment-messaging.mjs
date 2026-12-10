@@ -66,7 +66,7 @@ for (const lang of ["fr", "ht"]) {
       const m = mode(state), t = T[lang];
       // ---- home, desktop
       await withState(state, lang, 1280, async (page) => {
-        await page.goto(`${env.WEB}/${lang}`); await settle(page, 1200);
+        await page.goto(`${env.WEB}/?lang=${lang}`); await settle(page, 1200);
         const body = norm(await bodyText(page));
         const head = norm(await page.locator("header").first().innerText());
         check("home has no announcement bar repeating the reservation slogan", !/payez au magasin lors du retrait|peye nan magazen an le w vin pran/i.test(head), head.slice(0, 160));
@@ -80,22 +80,22 @@ for (const lang of ["fr", "ht"]) {
       });
       // ---- cart, product, info (desktop)
       await withState(state, lang, 1280, async (page) => {
-        await page.goto(`${env.WEB}/${lang}/products/${plain.slug}`); await settle(page, 1000);
+        await page.goto(`${env.WEB}/products/${plain.slug}`); await settle(page, 1000);
         const prod = norm(await bodyText(page));
         check("product page payment note matches the state", t.product[m === "both" ? "both" : "pickup"].test(prod) || m === "closed", prod.slice(-200));
         if (m !== "both") check("product page advertises no card", !card[lang].test(prod));
         await page.getByRole("button", { name: t.add }).first().click(); await settle(page, 500);
-        await page.goto(`${env.WEB}/${lang}/${t.cartPath}`); await settle(page, 1000);
+        await page.goto(`${env.WEB}/${t.cartPath}`); await settle(page, 1000);
         const cart = norm(await bodyText(page));
         check("cart note matches the state", t.cart[m === "both" ? "both" : "pickup"].test(cart), cart.slice(0, 160));
         if (m !== "both") check("cart advertises no card", !card[lang].test(cart));
-        await page.goto(`${env.WEB}/${lang}/${t.infoPath}`); await settle(page, 1000);
+        await page.goto(`${env.WEB}/${t.infoPath}`); await settle(page, 1000);
         const info = norm(await bodyText(page));
         check("How-it-works page matches the state", t.info[m === "both" ? "both" : "pickup"].test(info), info.slice(0, 120));
         if (m !== "both") check("How-it-works page advertises no card", !card[lang].test(info));
         if (lang === "fr") {
           // the reservation flow: the card option appears (as "available once the reservation is ready", not selectable now) only when the backend says so
-          await page.goto(`${env.WEB}/fr/reserve`); await settle(page, 800);
+          await page.goto(`${env.WEB}/reserve`); await settle(page, 800);
           await page.getByLabel("Prénom").fill("Msg"); await page.getByLabel("Nom", { exact: true }).fill("Check"); await page.getByLabel("Téléphone").fill("3700" + String(Math.floor(Math.random() * 9000 + 1000)));
           await page.getByRole("button", { name: "Continuer vers le retrait" }).click(); await settle(page, 800);
           const flow = norm(await bodyText(page));
@@ -116,7 +116,7 @@ await run("layout", async () => {
   section("Home page at desktop and mobile widths (both / pickup only)");
   for (const [state, width, name] of [["both", 1280, "d-both"], ["both", 390, "m-both"], ["disabled", 1280, "d-pickup"], ["disabled", 390, "m-pickup"]]) {
     await withState(state, "fr", width, async (page) => {
-      await page.goto(`${env.WEB}/fr`); await settle(page, 1500);
+      await page.goto(`${env.WEB}/`); await settle(page, 1500);
       check(`home ${name}: no horizontal scroll`, (await overflow(page)) <= 0, String(await overflow(page)));
       await shot(page, `payment-msg-home-${name}`);
     });

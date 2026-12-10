@@ -1,25 +1,26 @@
-import fs from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { locales } from "@/i18n/config";
+import { en } from "@/i18n/messages/en";
 import { fr } from "@/i18n/messages/fr";
 import { ht } from "@/i18n/messages/ht";
+import { ROUTE_ERROR_TEXT } from "./route-error";
 
 /**
  * The last-resort boundary cannot load the dictionaries, so it carries static copies of existing entries. Regression guard (found in the acceptance review): its
  * Creole once drifted from the dictionary ("Paj sa a pa egziste" vs `errorPage.notFoundTitle`), i.e. new, unreviewed wording.
  */
-const source = fs.readFileSync(path.join(import.meta.dirname, "route-error.tsx"), "utf8");
-const pair = (a: string, b: string) => `${a} · ${b}`;
+const dictionaries = { fr, ht, en };
 
 describe("RouteError static texts", () => {
-  it.each([
-    ["not-found title", pair(fr.errorPage.notFoundTitle, ht.errorPage.notFoundTitle)],
-    ["not-found text", pair(fr.errorPage.notFoundText, ht.errorPage.notFoundText)],
-    ["error title", pair(fr.errorPage.title, ht.errorPage.title)],
-    ["error text", pair(fr.errorPage.text, ht.errorPage.text)],
-    ["reload", pair(fr.adminCommon.reload, ht.adminCommon.reload)],
-    ["home", pair(fr.catalog.home, ht.catalog.home)],
-  ])("%s is the dictionary text in both languages", (_name, text) => {
-    expect(source).toContain(text);
+  it.each(locales)("%s: every text is the dictionary text", (locale) => {
+    const t = dictionaries[locale];
+    expect(ROUTE_ERROR_TEXT[locale]).toEqual({
+      notFoundTitle: t.errorPage.notFoundTitle,
+      notFoundText: t.errorPage.notFoundText,
+      title: t.errorPage.title,
+      text: t.errorPage.text,
+      reload: t.adminCommon.reload,
+      home: t.catalog.home,
+    });
   });
 });

@@ -42,11 +42,11 @@ const zap = async (script, args, name) => {
 };
 const runs = [];
 if (MODE === "baseline") {
-  runs.push(["web", await zap("zap-baseline.py", ["-t", `${WEB}/fr`, "-m", "3"], "web")]);
+  runs.push(["web", await zap("zap-baseline.py", ["-t", `${WEB}/`, "-m", "3"], "web")]);
   if (fs.existsSync(SPEC)) runs.push(["api", await zap("zap-api-scan.py", ["-t", "/zap/openapi.json", "-f", "openapi", "-O", API, "-S"], "api")]);
   else runs.push(["api", null]);
 } else {
-  runs.push(["web", await zap("zap-full-scan.py", ["-t", `${WEB}/fr`, "-m", "5"], "web")]);
+  runs.push(["web", await zap("zap-full-scan.py", ["-t", `${WEB}/`, "-m", "5"], "web")]);
   if (fs.existsSync(SPEC)) runs.push(["api", await zap("zap-api-scan.py", ["-t", "/zap/openapi.json", "-f", "openapi", "-O", API], "api")]);
   else runs.push(["api", null]);
 }
@@ -69,7 +69,7 @@ for (const [target, status] of runs) {
 }
 const blocking = findings.filter((f) => f.blocking);
 const md = [`# OWASP ZAP ${MODE} (${MODE === "baseline" ? "passive" : "ACTIVE"}) — local stack`, "",
-  `Web: ${WEB}/fr · API: ${API} (OpenAPI document${fs.existsSync(SPEC) ? "" : " MISSING"}). Image: ${IMAGE}.`, "",
+  `Web: ${WEB} · API: ${API} (OpenAPI document${fs.existsSync(SPEC) ? "" : " MISSING"}). Image: ${IMAGE}.`, "",
   `**${problems.length ? "INCOMPLETE" : blocking.length ? "FAILED" : "PASSED"}**: ${blocking.length} blocking alert(s) (High, or Medium not accepted), ${findings.length} alert type(s) in total.`, "",
   ...(problems.length ? ["## Could not run", "", ...problems.map((p) => `- ${p}`), ""] : []),
   "| Target | Risk | Alert (plugin) | Instances | Status | Example |", "|---|---|---|---|---|---|",

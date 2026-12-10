@@ -9,7 +9,7 @@ import type { AttributeDto, AvailabilityDto, CategoryDto, LTextDto, PriceDto, Pr
 export const PLACEHOLDER_IMAGE = "/sample/placeholder.svg";
 
 /** The language asked for, else the other one: a product the seller only translated into one language still shows. */
-export const pickText = (text: LTextDto | null | undefined, locale: Locale): string => (text?.[locale] || text?.fr || text?.ht || "").trim();
+export const pickText = (text: LTextDto | null | undefined, locale: Locale): string => ((locale === "ht" && text?.ht) || text?.fr || text?.ht || "").trim();
 
 /**
  * Only http(s) URLs are ever used as image sources (the API sends the public R2 URL). Anything else — `javascript:`, `data:`, relative junk,
@@ -65,7 +65,7 @@ const attributeById = (category: CategoryDto | undefined): Map<string, Attribute
  * specifications are produced, which the card never displays. Returns null when the product has no price this client can read.
  */
 export function toProduct(dto: ProductDto, locale: Locale, category?: CategoryDto, categoryName?: string): Product | null {
-  const name = pickText(dto.name, locale) || dto.sku;
+  const name = pickText(dto.name, locale) || dto.sku || dto.slug;
   const pricings = dto.prices.map((p) => toPricing(p)).filter((p): p is Pricing => p !== null);
   if (pricings.length === 0) return null;
 
@@ -108,7 +108,7 @@ export function toProduct(dto: ProductDto, locale: Locale, category?: CategoryDt
     const own = Object.fromEntries(offers.flatMap((o) => (o.variantPrices[v.id] ? [[o.currency, o.variantPrices[v.id]] as const] : [])));
     return {
       id: v.id,
-      sku: v.sku,
+      sku: v.sku ?? "",
       optionValues: Object.fromEntries(axisIds.filter((a) => v.axisValues?.[a]).map((a) => [optionName(a), optionLabel(a, v.axisValues[a])])),
       price: primary && own[primary.currency],
       prices: Object.keys(own).length ? own : undefined,
@@ -144,7 +144,7 @@ export function toProduct(dto: ProductDto, locale: Locale, category?: CategoryDt
 
   const unit = dto.sellingUnit.toLowerCase();
   return {
-    id: dto.id, slug: dto.slug, sku: dto.sku, name,
+    id: dto.id, slug: dto.slug, sku: dto.sku ?? "", name,
     description: pickText(dto.description, locale).split(/\n\n+/).filter(Boolean),
     categorySlug: dto.categorySlug,
     categoryName: categoryName ?? (category ? pickText(category.name, locale) : ""),

@@ -5,17 +5,17 @@
  *    most link previews — read real titles, descriptions, canonical URLs and Open Graph cards).
  * Pure and dependency-free (relative imports only): it is also loaded by vite.config.ts at build time.
  *
- * Rules kept from the previous release: ONE canonical URL per page (query variants never are), hreflang for both languages + x-default, Open Graph and Twitter cards,
+ * Rules: ONE canonical URL per page, the same in every language (query variants never are; no hreflang, there being no per-language URLs), Open Graph and Twitter cards,
  * `noindex` for pages that belong to one person, and no absolute URL at all when the public site origin is not configured (never guessed).
  */
 import { type Locale, locales } from "../../i18n/config.ts";
-import { absoluteUrl, languageAlternates } from "./site.ts";
+import { absoluteUrl } from "./site.ts";
 
 export const SITE_NAME = "Ana Dépôt";
 
 export interface PageSeo {
   locale: Locale;
-  /** Locale-less path of the CANONICAL version of this page (`/products`, `/products/some-slug`). Omit for pages that have no canonical (private pages). */
+  /** Path of the CANONICAL version of this page (`/products`, `/products/some-slug`). Omit for pages that have no canonical (private pages). */
   path?: string;
   /** Page title without the site suffix; `absoluteTitle` uses it as-is. */
   title?: string;
@@ -39,7 +39,7 @@ export type HeadTag =
   | { tag: "link"; attrs: Record<string, string> }
   | { tag: "jsonld"; json: string };
 
-const OG_LOCALE: Record<Locale, string> = { fr: "fr_HT", ht: "ht_HT" };
+const OG_LOCALE: Record<Locale, string> = { fr: "fr_HT", ht: "ht_HT", en: "en_US" };
 
 /** `<`, `>`, `&` and the JS line separators are escaped so stored text can never close a script tag. */
 export function jsonLdString(data: unknown): string {
@@ -59,12 +59,8 @@ export function buildHead(seo: PageSeo, origin: string | null): HeadTag[] {
   if (noindex) tags.push({ tag: "meta", attrs: { name: "robots", content: `noindex, ${seo.nofollow || seo.area === "admin" ? "nofollow" : "follow"}` } });
   if (seo.area === "admin") return tags;
 
-  const url = seo.path !== undefined && !noindex ? absoluteUrl(seo.locale, seo.path, origin) : null;
-  if (url) {
-    tags.push({ tag: "link", attrs: { rel: "canonical", href: url } });
-    const languages = languageAlternates(seo.path as string, origin);
-    for (const [lang, href] of Object.entries(languages ?? {})) tags.push({ tag: "link", attrs: { rel: "alternate", hreflang: lang, href } });
-  }
+  const url = seo.path !== undefined && !noindex ? absoluteUrl(seo.path, origin) : null;
+  if (url) tags.push({ tag: "link", attrs: { rel: "canonical", href: url } });
   const title = seo.title ?? SITE_NAME;
   const og: [string, string | undefined][] = [
     ["og:type", seo.ogType === "product" ? "product" : (seo.ogType ?? "website")],

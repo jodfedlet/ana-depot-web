@@ -35,11 +35,6 @@ export function rememberAccess(access: KnownAccess) {
   known = access;
 }
 
-function localeOfPath(): string {
-  const first = window.location.pathname.split("/")[1];
-  return first === "ht" ? "ht" : "fr";
-}
-
 async function whoAmI(): Promise<WhoAmI> {
   try {
     const { getMe } = await import("../public");
@@ -58,7 +53,7 @@ export function recheckAccess(): Promise<void> {
     const verdict = verdictAfterRefusal(await whoAmI(), snapshot);
     if (verdict === "leave") {
       // A full page load resets the shared client auth context and lets the display gate choose the next state.
-      window.location.assign(`/${localeOfPath()}/admin`);
+      window.location.assign("/admin");
     } else if (verdict === "reload") {
       let last = 0;
       try { last = Number(window.sessionStorage.getItem(RELOAD_KEY) ?? 0); } catch { /* storage blocked: reload anyway, once */ }

@@ -41,7 +41,6 @@ export const adminCatalog = {
     },
     errors: {
       nameRequired: "Saisissez le nom du produit (au moins en français).",
-      skuRequired: "Saisissez une référence (SKU).",
       skuDuplicate: "Cette référence est déjà utilisée par un autre produit.",
       categoryRequired: "Choisissez une catégorie.",
       retailInvalid: "Saisissez un prix de détail supérieur à zéro.",
@@ -64,7 +63,7 @@ export const adminCatalog = {
     form: {
       titleNew: "Nouveau produit",
       titleEdit: "Modifier le produit",
-      intro: "Remplissez les étapes dans l'ordre. Seuls la catégorie, le nom, la référence et le prix sont obligatoires pour enregistrer.",
+      intro: "Remplissez les étapes dans l'ordre. Seuls la catégorie, le nom et le prix sont obligatoires pour enregistrer.",
       stepsLabel: "Étapes du formulaire",
       steps: {
         category: "Catégorie",
@@ -90,7 +89,7 @@ export const adminCatalog = {
         descHt: "Description (créole haïtien)",
         brand: "Marque (facultatif)",
         sku: "Référence (SKU)",
-        skuHint: "Code unique pour vous repérer. Il n'est pas obligatoirement montré aux clients.",
+        skuHint: "Facultatif. Un code unique pour vous repérer ; il n'est pas obligatoirement montré aux clients.",
         translationHint: "Renseignez le nom dans les deux langues. Une langue manquante sera signalée dans la liste.",
       },
       images: {

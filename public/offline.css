@@ -13,4 +13,4 @@ button{background:var(--brand);color:#fff;border:0}
 button:hover{background:var(--brand-hover)}
 a{color:var(--brand);border:1px solid var(--brand)}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-body[data-l=fr] .ht,body[data-l=ht] .fr{display:none}
+body[data-l=fr] .ht,body[data-l=fr] .en,body[data-l=ht] .fr,body[data-l=ht] .en,body[data-l=en] .fr,body[data-l=en] .ht{display:none}

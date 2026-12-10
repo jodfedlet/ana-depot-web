@@ -18,7 +18,7 @@ export interface Money {
 
 /** Number formatting locale. Haitian Creole has no Intl data, so it shares French (Haiti) conventions. */
 export const DEFAULT_LOCALE = "fr-HT";
-const INTL_LOCALE: Record<string, string> = { fr: "fr-HT", ht: "fr-HT" };
+const INTL_LOCALE: Record<string, string> = { fr: "fr-HT", ht: "fr-HT", en: "en-US" };
 const intl = (locale: string) => INTL_LOCALE[locale] ?? locale;
 
 export function currencyDigits(currency: string, locale: string = DEFAULT_LOCALE): number {

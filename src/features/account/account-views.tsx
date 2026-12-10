@@ -1,4 +1,5 @@
 
+import { isLocale } from "@/i18n/config";
 import { ChevronRight, LogIn, PackageOpen } from "lucide-react";
 import { useState } from "react";
 import { LogoutButton } from "@/components/auth-block/logout-button";
@@ -14,8 +15,8 @@ import { PaymentStatusBadge, ReservationStatusBadge } from "@/features/reservati
 import type { MessageKey } from "@/i18n/types";
 import { dialCodes, market } from "@/config/market";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
-import { useLocalePathname } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { usePathname } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/cn";
 import { useCustomerProfile } from "@/lib/api/account-hooks";
@@ -27,6 +28,7 @@ import { useAdminEntry } from "@/lib/auth/use-admin-entry";
 import { appContext, useAppContext } from "@/lib/auth/use-app-context";
 import { useSession } from "@/lib/auth/use-session";
 import { focusFirstInvalid, isBlank, isValidPhone } from "@/lib/validation";
+import { loginPath } from "@/lib/auth/paths";
 
 /**
  * Client-side account gate. The page body is rendered ONLY when Supabase has confirmed the user AND the backend's application context
@@ -62,7 +64,7 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     case "unauthorized":
       return (
         <Alert tone="warning" live="polite" title={t("apiErrors.session_expired")}>
-          <Link href="/auth/login?next=%2Faccount" className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>
+          <SignInAgain />
         </Alert>
       );
     case "unavailable":
@@ -77,9 +79,16 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
   }
 }
 
+/** Sign in again and come back to this account page. */
+function SignInAgain() {
+  const t = useT();
+  const pathname = usePathname();
+  return <Link href={loginPath(pathname)} className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>;
+}
+
 export function AccountNav() {
   const t = useT();
-  const pathname = useLocalePathname();
+  const pathname = usePathname();
   const { session } = useSession();
   const adminEntry = useAdminEntry();
   const items = [
@@ -116,7 +125,7 @@ function AccountError({ error, onRetry }: { error: unknown; onRetry: () => void 
   if (isSessionProblem(error)) {
     return (
       <Alert tone="warning" live="polite" title={t("apiErrors.session_expired")}>
-        <Link href="/auth/login?next=%2Faccount" className="font-semibold underline underline-offset-2">{t("nav.signIn")}</Link>
+        <SignInAgain />
       </Alert>
     );
   }
@@ -265,7 +274,7 @@ function PreferencesForm() {
     setFailure(undefined);
     try {
       const saved = await savePreferences({ currency: value || null, locale: stored.locale });
-      appContext.applyPreferences({ currency: saved.currency === "HTG" || saved.currency === "USD" ? saved.currency : null, locale: saved.locale === "fr" || saved.locale === "ht" ? saved.locale : null });
+      appContext.applyPreferences({ currency: saved.currency === "HTG" || saved.currency === "USD" ? saved.currency : null, locale: isLocale(saved.locale) ? saved.locale : null });
       setChoice(null);
       toast.show({ tone: "success", message: t("account.preferences.saved") });
     } catch (err) {

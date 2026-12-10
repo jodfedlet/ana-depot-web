@@ -1,4 +1,4 @@
-# Deployment — static site on Cloudflare (Workers static assets)
+# Deployment — static site
 
 The web app (storefront + administration) is a **static single-page application**. `npm run build` writes everything to `dist/`; a static host serves those files and
 nothing else. There is no server code, no request-time rendering, no `/api` route and no proxy: the browser calls the Spring Boot API directly at the origin fixed at
@@ -8,13 +8,32 @@ Status (2026-12-09): **built and verified locally on the same static-assets runt
 development API. Not deployed**: deploying and moving a domain need the owner's authorization (see "Cutover"). Evidence: [migration/report.md](migration/report.md).
 
 **Current state of `dev.anadepot.com` (observed 2026-12-09, read-only):** the `anadepot.com` zone is on Cloudflare DNS (`adam`/`paislee.ns.cloudflare.com`), and
-`dev.anadepot.com` is a **proxied** record (`server: cloudflare`, target hidden by the proxy) whose origin is **Render** (every answer carries `rndr-id`). It is not a
-Cloudflare Worker. Render serves the files of `dist/` but ignores `_redirects` and `_headers`: only prerendered public pages answer, while `/fr|ht/auth/*`, `/account`,
-`/admin`, `/cart` are 404, no CSP is sent, and `_redirects`/`_headers` are downloadable (`npm run smoke:hosted -- https://dev.anadepot.com …`: 16/65 checks pass).
-That is the cause of the 2026-12-09 authentication incident ([incidents/2026-12-09-auth-admin-access.md](incidents/2026-12-09-auth-admin-access.md)).
+`dev.anadepot.com` is a **proxied** record whose origin is a **Render static site** (every answer carries `rndr-id`). Render serves the files of `dist/` and ignores
+`_redirects` and `_headers`. That is why `/admin` and the other application addresses answered 404
+([incidents/2026-12-09-admin-access.md](incidents/2026-12-09-admin-access.md)).
 
-**Intended architecture:** `dev.anadepot.com` → Worker **`ana-depot-web-spa-dev`** (Workers static assets, `wrangler.dev.jsonc`). Production → Worker `ana-depot-web-spa`
-(`wrangler.jsonc`) once a production API exists.
+The application does not depend on a host's routing: every address without a parameter is a real file in `dist/`. Section "Render" below is what the current host
+still needs; the approved target remains the Cloudflare Worker `ana-depot-web-spa-dev` (`wrangler.dev.jsonc`), production `ana-depot-web-spa` (`wrangler.jsonc`) once
+a production API exists.
+
+## Render static site (the current host of `dev.anadepot.com`)
+
+1. Deploy the **API first** (it must accept `en` and send links without a language before the new web app is live).
+2. Service settings: build command `npm ci && npm run build`, publish directory `dist`, and the build variables of section 2 — including `VITE_UPLOAD_ORIGINS`
+   (without it the Content-Security-Policy blocks image and receipt uploads) and `SECURITY_HTTPS_ONLY=true`.
+3. Apply the rules of that build (rewrites for addresses with a parameter, security and cache headers). Render's API replaces all rules of the service; the script
+   first saves the current ones to `.hosting/` and does nothing without `--apply`:
+
+       <the same build variables> npm run build
+       RENDER_API_KEY=… RENDER_SERVICE_ID=srv-… node scripts/render-configure.mjs           # dry run
+       RENDER_API_KEY=… RENDER_SERVICE_ID=srv-… node scripts/render-configure.mjs --apply
+
+   Repeat it after a release that adds an address with a parameter or changes an origin. By hand instead: Dashboard → the static site → *Redirects/Rewrites* and
+   *Headers*, entering the lines the dry run prints.
+4. Verify: `npm run smoke:hosted -- https://dev.anadepot.com --api=<API origin>` and
+   `STAFF_EMAIL=… STAFF_PASSWORD=… npm run test:regression -- --target url --url https://dev.anadepot.com --api <API origin>`.
+
+Render cannot remove a header for a sub-path, so the framing exception for `/embed/*` is not available there.
 
 ## 0. Three origins
 
@@ -26,36 +45,28 @@ Each origin is a different site for the browser, CORS, CSP and Supabase. Configu
 | Served by | Worker `ana-depot-web-spa-dev` on its workers.dev route | today Render (proxied DNS record); after the cutover the same Worker `ana-depot-web-spa-dev` | Worker `ana-depot-web-spa` |
 | Build | the development build (section 2): `VITE_SITE_URL=https://dev.anadepot.com`, so the preview serves the SAME files the cutover will serve. Canonical/sitemap URLs name the development domain, and the auth callbacks are relative, so they stay on the preview | development build | production build (never the dev API) |
 | API CORS (`ANA_CORS_ALLOWED_ORIGINS` of the dev API on Heroku) | **added temporarily** (the SPA calls Spring Boot directly from the browser, so without it every API call fails) | permanent | the production API's own list |
-| Supabase Redirect URLs (dev project `fkffuvmedrqpttqtrxgt`) | **added temporarily**: `<preview>/fr/auth/callback`, `<preview>/ht/auth/callback` | permanent: `https://dev.anadepot.com/fr/auth/callback`, `…/ht/auth/callback`; Site URL `https://dev.anadepot.com` | the production project's |
+| Supabase Redirect URLs (dev project `fkffuvmedrqpttqtrxgt`) | **added temporarily**: `<preview>/auth/callback` | permanent: `https://dev.anadepot.com/auth/callback`; Site URL `https://dev.anadepot.com` | the production project's |
 | Google OAuth client "Authorized redirect URIs" | **unchanged**: Google only ever redirects to the Supabase OAuth callback `https://fkffuvmedrqpttqtrxgt.supabase.co/auth/v1/callback`, never to a site | unchanged | the production Supabase project's callback |
 | R2 bucket CORS (presigned `PUT`) | add temporarily only if image upload is tested on the preview | permanent | production bucket |
 | Lifetime | until the development cutover is accepted (section 5, step 6); then remove every temporary entry above | permanent | permanent |
 
 ## 1. What is deployed
 
-| Path in `dist/` | What it is | Cache policy (from `_headers`) |
+| Path in `dist/` | What it is | Cache policy |
 |---|---|---|
-| `index.html` | the application shell (generic head) | `no-cache` (revalidated on every load) |
-| `fr.html`, `fr/products.html`, `fr/info/*.html`, `ht/...` | **prerendered** public pages: same shell, but with the page's real `<title>`, description, canonical, hreflang, Open Graph/Twitter and JSON-LD, for crawlers and link previews that do not run JavaScript. Product and category pages too when the public API was reachable at build time (`PRERENDER_CATALOG`) | `no-cache` |
-| `fr/404.html`, `ht/404.html` | the localized not-found shell (`noindex`), served with status **404** for unknown pages under a language | `no-cache` |
-| `404.html` | a plain bilingual 404 page that does not load the app: every path outside the app, `/api/**` first | |
+| `index.html`, `products.html`, `info/*.html`, … | **prerendered** public pages (title, description, canonical, Open Graph, JSON-LD) for crawlers and link previews; rendered in English, then the app shows the visitor's language | `no-cache` |
+| `admin.html`, `admin/dashboard.html`, `auth/login.html`, `cart.html`, … | one file per address without a parameter, so any file host answers it with 200 | private sections: `private, no-store` |
+| `fr/…`, `ht/…`, `en/…` | the same files for the former addresses, which the app redirects | `no-cache`, `noindex` |
+| `app-shell.html` | what a rewrite serves for an address with a parameter (`/admin/products/:id`) | |
+| `404.html` | the application too, served with status **404**: an unknown address shows the not-found view in the visitor's language | |
+| `api/404.html` | a plain 404 for `/api/**`: there is no API on the site's origin | |
 | `assets/*` | content-hashed JS/CSS/fonts | `public, max-age=31536000, immutable` |
 | `sw.js` | the service worker (version per build) | `no-cache` + `Service-Worker-Allowed: /` |
-| `_redirects` | which paths get the shell (generated from the route table) | |
-| `_headers` | CSP, security and cache headers (generated from the build variables) | |
-| `robots.txt`, `sitemap.xml`, `manifest.webmanifest`, icons, `offline.*` | | |
+| `_redirects`, `_headers` | Cloudflare's form of the routing and header rules | |
 
-Routing rules (`_redirects`, generated by `vite/plugins.ts` from `src/app/router/routes.tsx`):
-1. every prerendered page answers itself;
-2. every route of the app under `/fr` and `/ht` (`/fr/products/:slug`, `/fr/admin/customers/:key`, …) and the bare legacy paths (`/products`, `/login`, …, which the app
-   redirects to a language) get the shell with status 200;
-3. anything else is a **real 404**: `fr/404.html` / `ht/404.html` under a language (the app shows its localized not-found view), the plain `404.html` elsewhere. In
-   particular `https://<site>/api/v1/...` is a 404 HTML page: the API lives on its own origin.
-
-Headers (`_headers`, generated by `src/lib/security/headers.ts`): CSP with `connect-src 'self' <Supabase> <VITE_API_BASE_URL> <asset origins>`, `frame-ancestors 'none'`
-(embed pages: `'self'` + `EMBED_ALLOWED_ORIGINS`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS when `SECURITY_HTTPS_ONLY=true`,
-`Cache-Control: private, no-store` for every personal section (`admin`, `account`, `auth`, `reservations`, `payment`, with and without a language), and
-`X-Robots-Tag: noindex, nofollow` for every section crawlers must not index (those plus `reserve`, `cart`, `search`, `embed`; the list is `PRIVATE_PATHS` in `src/lib/seo/head.ts`).
+All of it is generated from the route table (`vite/hosting.ts`, `vite/plugins.ts`, `src/lib/security/headers.ts`); `.hosting/manifest.json` (not published) carries the
+same rules for a host configured through an API. Unknown addresses are real 404s: there is no catch-all that answers 200. Every page also carries the
+Content-Security-Policy in a `<meta>` tag, so it applies even before a host is configured (framing protection needs the real header).
 
 ## 2. Build variables
 
@@ -67,6 +78,7 @@ All configuration is **build time** (it is inlined; change = rebuild + deploy). 
 | `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` | the development project's URL and **publishable** key | the production project's |
 | `VITE_SITE_URL` | `https://dev.anadepot.com` | the production origin |
 | `VITE_ASSET_ORIGINS` | the public R2/CDN image origin | same |
+| `VITE_UPLOAD_ORIGINS` | the exact origin of presigned uploads: `https://<R2 account id>.r2.cloudflarestorage.com` | same form |
 | `SECURITY_HTTPS_ONLY` | `true` | `true` |
 | `PRERENDER_CATALOG` | `auto` | `auto` (or `required` to fail the build when the catalog cannot be read) |
 
@@ -75,7 +87,7 @@ It never needs a Supabase secret, database URL, R2 credential or Stripe secret.
 
 Matching settings outside this repository name the **exact** origin. The values for each origin are in section 0:
 - API: `ANA_CORS_ALLOWED_ORIGINS`, for direct browser requests. Checked for dev: `https://dev.anadepot.com` is allowed and `http://127.0.0.1` is refused.
-- Supabase: *Site URL* and *Redirect URLs* `https://<origin>/fr/auth/callback` and `https://<origin>/ht/auth/callback`.
+- Supabase: *Site URL* and *Redirect URLs* `https://<origin>/auth/callback` (one address for every language). The e-mail templates of the project should carry the English branch of `../ana-depot-api/dev/supabase/templates/`.
 - Google OAuth client: only the Supabase callback `https://<project>.supabase.co/auth/v1/callback`.
 - R2 bucket CORS: `PUT` from the site origin (presigned uploads).
 
@@ -102,14 +114,15 @@ Or from a machine: `npm ci && <variables> npm run build && npm run cf:deploy:dev
 A new Worker answers on its `*.workers.dev` URL only, and deploying it changes nothing on `dev.anadepot.com`. The full procedure, with every command and the pass
 conditions, is the runbook [incidents/2026-12-09-preview-and-identity-runbook.md](incidents/2026-12-09-preview-and-identity-runbook.md). In short:
 
-1. Local gates: `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets`.
+1. Local gates: `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets && npm run test:regression`.
 2. Deploy the development build to the preview: `npm run cf:deploy:dev`.
 3. Add the preview origin to the dev API's `ANA_CORS_ALLOWED_ORIGINS` and to the dev Supabase Redirect URLs (section 0). This is **required**: the SPA calls Spring Boot
    directly from the browser, there is no proxy, and the preview is a different origin. (Before 2026-12-09 this document said the preview must not be added. That rule
    is withdrawn: without the entry, nothing that needs the API or a sign-in can be accepted on the preview.)
-4. `npm run smoke:hosted -- <preview> --api=https://ana-depot-api-671ab563217a.herokuapp.com`: 65/65 checks. This covers every route returning 200 with the shell,
+4. `npm run smoke:hosted -- <preview> --api=https://ana-depot-api-671ab563217a.herokuapp.com`: every check passes (exit 0). This covers every route returning 200 with the shell, former `/fr|ht|en` addresses,
    unknown pages returning real 404s, `/api/*` returning 404, headers (CSP `connect-src` names the API), `no-store` on private sections, and immutable hashed assets.
-5. Real sign-ins (Google staff and customer, e-mail staff), staff identity, hosted API authorization, service worker: runbook sections 4–6.
+5. The browser gate on the preview: `STAFF_EMAIL=… STAFF_PASSWORD=… npm run test:regression -- --target url --url <preview> --api <API>`.
+6. Real sign-ins (Google staff and customer, e-mail staff), staff identity, hosted API authorization, service worker: runbook sections 4–6.
 
 ## 5. Cutover of `dev.anadepot.com` from Render to `ana-depot-web-spa-dev` (needs the owner's authorization)
 
@@ -120,12 +133,12 @@ Moving the custom domain changes DNS records: **do not do it without explicit au
 2. Cloudflare → DNS → delete that `dev` record. A Worker custom domain cannot be attached to a hostname that already has a DNS record. From here until step 3,
    `dev.anadepot.com` does not resolve, so do steps 2 and 3 back to back.
 3. Workers & Pages → `ana-depot-web-spa-dev` → Settings → Domains & Routes → Add → Custom domain → `dev.anadepot.com`. Cloudflare creates the record and the certificate.
-4. Immediately run `npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`. It must pass 65/65, and the response must
+4. Immediately run `npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`. It must exit 0, and the response must
    no longer carry `rndr-id`. Then run the Google staff and customer checks of the runbook against `https://dev.anadepot.com`.
 5. Open tabs of the old site keep the Render shell until the next navigation. The new `sw.js` then takes over (`docs/pwa.md`).
 6. After acceptance, remove the temporary preview entries:
    - the preview origin from `ANA_CORS_ALLOWED_ORIGINS`;
-   - the two preview callback URLs from the Supabase Redirect URLs;
+   - the preview callback URL from the Supabase Redirect URLs;
    - the preview origin from the R2 bucket CORS, if it was added.
 
    Optionally disable the workers.dev route of the Worker (Settings → Domains & Routes).

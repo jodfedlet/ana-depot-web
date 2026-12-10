@@ -40,14 +40,14 @@ test("the catalog loads from the real API, directly, with CORS granted to the si
   page.on("requestfailed", (r) => failures.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`));
   page.on("console", (m) => { if (m.type() === "error") failures.push(`console: ${m.text()}`); });
 
-  await page.goto("/fr/products");
+  await page.goto("/products");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Tous les produits/);
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: path.join(evidence, "real-dev-products-fr.png"), fullPage: true });
-  await page.goto("/ht");
+  await page.goto("/?lang=ht");
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: path.join(evidence, "real-dev-home-ht.png"), fullPage: true });
-  await page.goto("/fr/auth/login");
+  await page.goto("/auth/login");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: path.join(evidence, "real-dev-login-fr.png"), fullPage: true });

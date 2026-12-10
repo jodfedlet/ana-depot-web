@@ -92,7 +92,7 @@ and navigates the browser to the URL the backend returns. The backend is the onl
 | API calls (`GET /store/payment-options`, `POST /reservations/{ref}/payments/checkout-session`, `POST …/payments/status`) | `src/lib/api/online-payments.ts` (+ hooks `online-payment-hooks.ts`) |
 | Pure rules (redirect-target check, polling schedule, per-currency split, reference shape) | `src/lib/payments/online.ts` |
 | "How do I pay?" panel (tracking + confirmation pages) | `src/features/payments/online-pay-panel.tsx` |
-| Return pages | `/[locale]/payment/return?reference=…&attempt=…`, `/[locale]/payment/cancelled?reference=…` (noindex) |
+| Return pages | `/payment/return?reference=…&attempt=…`, `/payment/cancelled?reference=…` (noindex; the API adds `lang=` so the page opens in the customer's language) |
 | Staff | `features/admin/payment-attempts.tsx`, payment panel and payments list (method badge + filter) |
 
 Behaviour:

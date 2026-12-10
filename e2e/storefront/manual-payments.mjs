@@ -64,25 +64,25 @@ async function alertOf(reference, type) {
 
 async function staffSession() {
   const { ctx, page } = await newPage(browser);
-  await page.goto(`${env.WEB}/fr/auth/login?next=${encodeURIComponent("/admin/settings")}`);
+  await page.goto(`${env.WEB}/auth/login?next=${encodeURIComponent("/admin/settings")}&lang=fr`);
   await settle(page);
   await page.getByLabel("E-mail").fill(env.STAFF_EMAIL);
   await page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await page.waitForURL(/\/fr\/admin/, { timeout: 20000 });
+  await page.waitForURL(/\/admin/, { timeout: 20000 });
   await settle(page, 1200);
   return { ctx, page };
 }
 
 async function reserveInBrowser(page, who, _method) {
   // Storage belongs to the site's origin: a fresh tab is on about:blank, where Chromium refuses localStorage (SecurityError).
-  if (!page.url().startsWith(env.WEB)) await page.goto(`${env.WEB}/fr`);
+  if (!page.url().startsWith(env.WEB)) await page.goto(`${env.WEB}/`);
   await page.evaluate(() => localStorage.removeItem("ana.cart.v4"));
-  await page.goto(`${env.WEB}/fr/products/tapis-de-sol`);
+  await page.goto(`${env.WEB}/products/tapis-de-sol`);
   await settle(page);
   await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
   await settleAll();
-  await page.goto(`${env.WEB}/fr/reserve`);
+  await page.goto(`${env.WEB}/reserve`);
   await settle(page, 1000);
   await page.getByLabel("Prénom").fill(who.first);
   await page.getByLabel("Nom", { exact: true }).fill(who.last);
@@ -123,7 +123,7 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await settle(page, 400);
     await shot(page, "manual-02-settings-fr-390");
-    await page.goto(`${env.WEB}/ht/admin/settings`);
+    await page.goto(`${env.WEB}/admin/settings?lang=ht`);
     await settle(page, 1200);
     check("Haitian Creole settings say Mòd peman", /Mòd peman/.test(await bodyText(page)));
     await shot(page, "manual-03-settings-ht-390");
@@ -181,7 +181,7 @@ try {
 
       const payment = await manualOf(reference);
       const { page: adminPage, ctx: adminCtx } = await staffSession();
-      await adminPage.goto(`${env.WEB}/fr/admin/manual-payments?q=${encodeURIComponent(reference)}`);
+      await adminPage.goto(`${env.WEB}/admin/manual-payments?q=${encodeURIComponent(reference)}`);
       await settle(adminPage, 1200);
       check("the review queue finds the MonCash payment", (await bodyText(adminPage)).includes(reference));
       await shot(adminPage, "manual-08-queue");

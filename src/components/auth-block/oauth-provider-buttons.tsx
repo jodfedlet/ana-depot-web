@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useLocale, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { mapAuthError } from "@/lib/auth/errors";
 import { type OAuthProviderId, oauthRequest, providerLabel } from "@/lib/auth/oauth-providers";
 import { getBrowserClient } from "@/lib/auth/supabase-browser";
@@ -15,12 +15,11 @@ import { ProviderIcon } from "./provider-icon";
  *  - the provider is not hard-coded: it iterates the list it is given and passes each id, unchanged, to Supabase (one component for every provider; labels and marks come from the single
  *    provider table in lib/auth/oauth-providers.ts and `ProviderIcon`);
  *  - nothing renders for an empty list (no empty divider, no empty section);
- *  - i18n strings, the shared browser client, and `redirectTo` goes through the locale callback route with the official `safeNextPath`.
+ *  - i18n strings, the shared browser client, and `redirectTo` goes through the app's callback route with the official `safeNextPath`.
  * Sign-in and sign-up are the same call: Supabase creates the account for a new person and signs an existing one in.
  */
 export function OAuthProviderButtons({ providers, showDivider = true, className }: { providers: readonly OAuthProviderId[]; showDivider?: boolean; className?: string }) {
   const t = useT();
-  const locale = useLocale();
   const [busy, setBusy] = useState<OAuthProviderId | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (providers.length === 0) return null;
@@ -31,7 +30,7 @@ export function OAuthProviderButtons({ providers, showDivider = true, className 
     setError(null);
     try {
       if (!supabase) throw Object.assign(new Error("not_configured"), { code: "not_configured" });
-      const { error } = await supabase.auth.signInWithOAuth(oauthRequest(provider, { origin: window.location.origin, locale, search: window.location.search }));
+      const { error } = await supabase.auth.signInWithOAuth(oauthRequest(provider, { origin: window.location.origin, search: window.location.search }));
       if (error) throw error;
     } catch (error: unknown) {
       setError(t(`auth.errors.${(error as { code?: unknown })?.code === "not_configured" ? "not_configured" : mapAuthError(error)}`));

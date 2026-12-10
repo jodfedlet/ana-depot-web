@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminCategory, AdminProduct } from "../api/admin/dto";
-import { axesOf, emptyProductForm, emptyVariant, formToRequest, looksLikeAmount, missingCombinations, productAttributesOf, productToForm, publishGaps } from "./product-form";
+import { axesOf, emptyProductForm, emptyVariant, formToRequest, looksLikeAmount, missingCombinations, productAttributesOf, productToForm, publishGaps, variantName } from "./product-form";
 
 const category: AdminCategory = {
   id: "c1", slug: "vetements", name: { fr: "V", ht: "V" }, description: {}, imageUrl: null, active: true, displayOrder: 1, version: 1, createdAt: "", updatedAt: "", productCount: 0, activeProductCount: 0,
@@ -55,28 +55,32 @@ describe("product form <-> API request (MOCKED shapes)", () => {
     expect(missing.map((v) => v.sku)).toEqual(["TEE-1-S", "TEE-1-M"]);
     expect(missingCombinations(axesOf(category), [{ ...emptyVariant(), axisValues: { size: "s" } }], "tee-1").map((v) => v.axisValues.size)).toEqual(["m"]);
   });
-  it("a DRAFT without a SKU (the only status allowed to lack one) loads and can generate combinations without crashing", () => {
+  it("a product without a SKU loads and can generate combinations without crashing", () => {
     const f = productToForm({ ...product, sku: null as unknown as string, variants: [] });
     expect(f.sku).toBe("");
-    expect(() => missingCombinations(axesOf(category), f.variants, f.sku)).not.toThrow();
+    expect(missingCombinations(axesOf(category), f.variants, f.sku).map((v) => v.sku)).toEqual(["", ""]); // nothing proposed: option codes alone would collide
     expect(formToRequest(f).sku).toBeUndefined();
   });
   it("names every gap that blocks publishing", () => {
     const required = { ...category, attributes: category.attributes.map((a) => a.key === "material" ? { ...a, required: true } : a) };
     const draft = emptyProductForm("c1");
-    // Owner decision 2026-12-08: the SKU is mandatory to publish (3375fa0 had left it out of this checklist)
-    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["nameFr", "nameHt", "sku", "price", "attribute"]);
-    expect(publishGaps(draft, required).find((g) => g.code === "sku")?.section).toBe("sec-basics");
+    expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["nameFr", "nameHt", "price", "attribute"]); // the SKU is never a gap
     draft.nameFr = "Tapis";
     draft.nameHt = "Tapi";
-    draft.sku = "   ";
-    expect(publishGaps(draft, required).map((g) => g.code)).toContain("sku");   // blank is missing, as on the server
-    draft.sku = "TAPIS-001";
     draft.prices.HTG.retail = "500.00";
     draft.attributes.mat = { optionId: "cotton", text: "", number: "" };
     expect(publishGaps(draft, required)).toEqual([]);
     draft.variants = [{ ...emptyVariant(), sku: "", active: false }];
     expect(publishGaps(draft, required).map((g) => g.code)).toEqual(["variant"]);
+    draft.variants = [{ ...emptyVariant(), sku: "  ", active: true }];
+    expect(publishGaps(draft, required)).toEqual([]);
+    expect(formToRequest(draft).sku).toBeUndefined();
+    expect(formToRequest(draft).variants[0].sku).toBeUndefined();
+  });
+  it("names a variant by its SKU, or by its options when it has none", () => {
+    const text = (label: { fr?: string | null }) => label.fr ?? "";
+    expect(variantName({ sku: "TEE-1-S", axisValues: { size: "s" } }, category, text)).toBe("TEE-1-S");
+    expect(variantName({ sku: null, axisValues: { size: "s" } }, category, text)).toBe(text(axesOf(category)[0].options[0].label));
   });
   it("the attribute section asks for everything except the axes that currently define variants", () => {
     expect(productAttributesOf(category, []).map((a) => a.key)).toEqual(["size", "material"]);

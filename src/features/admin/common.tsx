@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useLocale, useT } from "@/i18n/provider";
 import { decimalToMinor } from "@/lib/api/decimal";
 import { SUPPORTED_CURRENCIES, formatMoney } from "@/lib/money";
@@ -36,7 +36,7 @@ export function CurrencyFigures({ values, className }: { values: Record<string, 
 /** Reads/writes a few URL search parameters so filters survive a refresh and can be bookmarked. */
 export function useUrlState(path: string) {
   const [params] = useSearchParams();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const get = (k: string) => params.get(k) ?? "";
   const set = (patch: Record<string, string | undefined>, keepPage = false) => {
     const next = new URLSearchParams(params.toString());

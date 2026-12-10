@@ -3,6 +3,24 @@
 Written for developers and CI. One command runs everything: `npm run test:e2e:chromium`. It drives the real application in Chromium (Playwright), authenticates against the
 **hosted Supabase project**, and exercises the real API on a dedicated local database. Nothing is mocked in the commerce workflows, and there is no fake identity provider.
 
+## The routing, language and access gate
+
+`npm run test:regression` is separate from the suite below and needs nothing hosted. It checks prerequisites, builds the API and the production site, starts local
+Supabase Auth, PostgreSQL, object storage and the API, serves the build the way the hosts serve it (Render with its rules, Render without rules, Cloudflare static
+assets) and runs `e2e/regression/` in Chromium: every storefront and admin address (direct, refresh, new tab, back, forward, trailing slash), the three languages,
+former addresses, sign-in, sessions, the callback, and authorization in the screens and the API. Every test also fails on a console or page error, a CSP violation,
+a failed or unexpected 4xx/5xx request, or an address that carries a language.
+
+| Command | Target |
+|---|---|
+| `npm run test:regression` | the production build on the local stack |
+| `npm run test:regression -- --target local-dev` | the Vite dev server on the local stack (not evidence for a release) |
+| `npm run test:regression -- --target url --url https://… --api https://…` | a preview or deployed site (checks that need local data are reported as skipped) |
+
+Evidence: `artifacts/regression/<id>/` (`summary.json`, JUnit, HTML report, screenshots and traces of failures). Exit status: 0 passed, 1 failed,
+2 something was skipped (not verified), 3 prerequisites not met. To test a hosted site as an administrator or customer, give throwaway test accounts in
+`STAFF_EMAIL`/`STAFF_PASSWORD` and `E2E_CUSTOMER_EMAIL`/`E2E_CUSTOMER_PASSWORD` (in the environment, never on the command line).
+
 ## What runs where (four environments, kept apart)
 
 | Environment | What it is | Configured by |

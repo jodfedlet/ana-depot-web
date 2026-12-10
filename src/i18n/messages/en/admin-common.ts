@@ -1,0 +1,33 @@
+import type { adminCommon as fr } from "../fr/admin-common";
+
+/** Shared error wording used by both the storefront and the administration (kept apart so public bundles never carry admin wording). */
+export const adminCommon: typeof fr = {
+  sessionExpiredTitle: "Your session has expired",
+  signInAgain: "Sign in again",
+  forbiddenTitle: "Access denied",
+  forbiddenText: "Your account is signed in, but the server does not recognise it as a staff member. No data is shown.",
+  conflictTitle: "This information was changed by someone else",
+  conflictText: "The data has been reloaded. Check it, then make your change again: nothing was overwritten.",
+  reload: "Reload",
+  loading: "Loading…",
+  saving: "Saving…",
+  refresh: "Refresh",
+  updatedAt: "Updated at {time}",
+  notConnectedTitle: "Cannot reach the server",
+  unsavedKept: "Your unsaved changes are kept.",
+  confirm: "Confirm",
+  cancel: "Cancel",
+  irreversible: "This action is permanent.",
+  close: "Close",
+  yes: "Yes",
+  no: "No",
+  none: "—",
+  page: "Page {page} of {count}",
+  previous: "Previous",
+  next: "Next",
+  results: { one: "{count} result", other: "{count} results" },
+  search: "Search",
+  clearFilters: "Clear filters",
+  emptyTitle: "Nothing to show",
+  emptyFiltered: "No results for these filters.",
+};

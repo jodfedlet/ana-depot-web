@@ -1,30 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { type LoaderFunctionArgs, Outlet, ScrollRestoration, redirect, useLoaderData, useLocation } from "react-router";
+import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { PwaRuntime } from "@/features/pwa/pwa-runtime";
-import { type Locale, isLocale } from "@/i18n/config";
-import { type StorefrontMessages, loadStorefrontMessages } from "@/i18n/dictionaries";
+import { useLocaleSnapshot } from "@/i18n/locale-store";
 import { I18nProvider, useT } from "@/i18n/provider";
-import { preferredLocale, withLocale } from "../router/locale";
 
 /**
- * `/:locale` — every page lives under /fr or /ht. A path whose first segment is not a language is sent to the visitor's language (previously done by the server
- * proxy): `/products` -> `/fr/products`, legacy auth URLs mapped on the way. Only the STOREFRONT dictionary of the language is loaded here.
+ * Every page: the interface in the current language. Only the STOREFRONT dictionary is loaded here. A language change re-renders this tree with the other
+ * dictionary; nothing is remounted.
  */
-export async function localeLoader({ params, request }: LoaderFunctionArgs): Promise<{ locale: Locale; messages: StorefrontMessages }> {
-  const locale = params.locale;
-  if (!isLocale(locale)) {
-    const url = new URL(request.url);
-    throw redirect(withLocale(preferredLocale(), url.pathname, url.search, typeof window !== "undefined" ? window.location.hash : ""));
-  }
-  return { locale, messages: await loadStorefrontMessages(locale) };
-}
-
-export function LocaleLayout() {
-  const { locale, messages } = useLoaderData<typeof localeLoader>();
+export function RootLayout() {
+  const { locale, messages } = useLocaleSnapshot();
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  if (!messages.storefront) return null; // the root loader fills it before the first render
   return (
-    <I18nProvider locale={locale} messages={messages}>
+    <I18nProvider locale={locale} messages={messages.storefront}>
       <SkipLink />
       <PwaRuntime />
       <ToastProvider>

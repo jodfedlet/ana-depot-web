@@ -30,7 +30,7 @@ export interface CategoryProductLine { id: string; sku: string; slug: string; na
 export type ProductStatus = "DRAFT" | "ACTIVE" | "INACTIVE";
 export interface AdminTier { minQuantity: number; unitPrice: string }
 export interface AdminPrice { currency: string; retail: string; sale: string | null; minOrderQuantity: number; wholesaleEnabled: boolean; tiers: AdminTier[]; active: boolean }
-export interface AdminVariant { id: string; sku: string; active: boolean; position: number; axisValues: Record<string, string>; retailOverrides: Record<string, string> | null }
+export interface AdminVariant { id: string; sku: string | null; active: boolean; position: number; axisValues: Record<string, string>; retailOverrides: Record<string, string> | null }
 export interface AdminAttributeValue { attributeId: string; optionId: string | null; text: string | null; number: string | number | null }
 export interface AdminImage { id: string; url: string; alt: LTextDto; position: number }
 export interface StockPosition { id: string; variantId: string | null; tracked: boolean; lowStockThreshold: number | null; onHand: number; reserved: number; available: number }
@@ -46,13 +46,13 @@ export interface AdminProduct {
 export interface ProductRequest {
   version?: number; sku?: string; slug?: string; categoryId: string; name: LText; description?: LText; brand?: string | null; unit: string; unitNote?: LText; status?: ProductStatus;
   prices: { currency: string; retail: string; sale?: string | null; minOrderQuantity?: number; wholesaleEnabled?: boolean; tiers: AdminTier[]; active?: boolean }[];
-  variants: { id?: string; sku: string; active?: boolean; position?: number; axisValues: Record<string, string>; retailOverrides?: Record<string, string> }[];
+  variants: { id?: string; sku?: string; active?: boolean; position?: number; axisValues: Record<string, string>; retailOverrides?: Record<string, string> }[];
   attributes: { attributeId: string; optionId?: string | null; text?: string | null; number?: string | null }[];
 }
 
 // ---- inventory ----
 export interface AdminPosition {
-  id: string; productId: string; variantId: string | null; productSku: string; productName: LTextDto; productStatus: string; categoryId: string; variantSku: string | null; tracked: boolean;
+  id: string; productId: string; variantId: string | null; productSku: string | null; productName: LTextDto; productStatus: string; categoryId: string; variantSku: string | null; variantLabel?: LTextDto | null; tracked: boolean;
   onHand: number | null; reserved: number | null; available: number | null; lowStockThreshold: number | null; state: "OK" | "LOW" | "OUT" | "UNTRACKED"; version: number; updatedAt: string;
 }
 export interface AdminMovement { id: string; inventoryItemId: string; type: string; delta: number; balanceAfter: number; reason: string; reservationId: string | null; note: string | null; at: string; recordedBy: string | null }
@@ -116,10 +116,12 @@ export interface StockReport { stock: StockCounts; activeProducts: number }
 // ---- customer e-mail notifications ----
 export type NotificationStatusDto = "PENDING" | "PROCESSING" | "RETRY" | "SENT" | "DEAD" | "CAPTURED" | "SKIPPED_NO_RECIPIENT" | "SKIPPED_INVALID_RECIPIENT" | "SKIPPED_THROTTLED" | "SUPERSEDED" | "EXPIRED";
 export type NotificationTypeDto = "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
-  | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED";
+  | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED" | "RESERVATION_PREPARING" | "RESERVATION_EXPIRING" | "RESERVATION_CANCELLED_BY_CUSTOMER"
+  | "MANUAL_PAYMENT_INSTRUCTIONS" | "MANUAL_PAYMENT_RECEIPT_SUBMITTED" | "MANUAL_PAYMENT_UNDER_REVIEW" | "MANUAL_PAYMENT_REJECTED" | "MANUAL_PAYMENT_RESUBMISSION_REQUESTED"
+  | "CUSTOMER_WELCOME" | "STAFF_WELCOME" | "ADMIN_WELCOME" | "ACCOUNT_INVITATION";
 /** `recipient` is MASKED by the API ("m***@example.com"); `lastError` is a short code, never provider text. */
 export interface NotificationDto {
-  id: string; type: NotificationTypeDto; reservationId: string; reservationReference: string | null; recipient: string | null; status: NotificationStatusDto; attempts: number;
+  id: string; type: NotificationTypeDto; /** null for a message about an account (welcome, invitation). */ reservationId: string | null; reservationReference: string | null; recipient: string | null; status: NotificationStatusDto; attempts: number;
   lastError: string | null; nextAttemptAt: string | null; createdAt: string; sentAt: string | null;
 }
 /** `mode`: SMTP (sent), LOG (development: nothing is sent), DISABLED (messages wait, nothing is sent). */

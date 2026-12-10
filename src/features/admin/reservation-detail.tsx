@@ -8,7 +8,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ReservationMessages } from "./notifications";
 import { PaymentStatusBadge, PickupInfo, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { Locale } from "@/i18n/config";
 import type { AdminReservation } from "@/lib/api/admin/dto";
@@ -74,7 +74,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
                 <li key={l.id} className="flex gap-3 py-3 first:pt-0">
                   <div className="min-w-0 flex-1">
                     <Link href={`/admin/products/${l.productId}`} className="text-label font-semibold hover:underline">{l.name}</Link>
-                    <p className="text-caption text-ink-soft">{l.sku}{l.variantLabel ? ` · ${l.variantLabel}` : ""}</p>
+                    <p className="text-caption text-ink-soft">{[l.sku, l.variantLabel].filter(Boolean).join(" · ")}</p>
                     <p className="text-caption mt-1 text-ink-soft">{t(`adminRes.priceKind.${l.pricingKind as "RETAIL"}`, { qty: l.tierMinQuantity ?? 0 })}</p>
                   </div>
                   <div className="text-label shrink-0 text-right font-normal">

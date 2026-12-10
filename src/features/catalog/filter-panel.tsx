@@ -4,8 +4,8 @@ import { useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Checkbox } from "@/components/ui/field";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { activeFilterCount, catalogHref } from "@/lib/catalog-query";
 import { type CatalogQuery, type Category, type FacetGroup, type SortKey, sortKeys } from "@/lib/catalog-types";
@@ -32,7 +32,7 @@ export interface CatalogFilterData {
 
 /** The URL is the source of truth; controls update optimistically while the server renders results. */
 function useCatalogNav(data: CatalogFilterData) {
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const [pending, startTransition] = useTransition();
   const [query, setOptimisticQuery] = useOptimistic(data.query);
   const go = (patch: Partial<CatalogQuery>) =>

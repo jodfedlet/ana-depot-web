@@ -91,8 +91,8 @@ describe("one card: e-mail form, divider, provider buttons", () => {
 
   it("password recovery and verification stay where they were: the forgot-password link is in the sign-in form", () => {
     const html = render("fr", createElement(LoginForm, { providers: ["google"] as OAuthProviderId[] }));
-    expect(html).toContain("/fr/auth/forgot-password");
-    expect(html).toContain("/fr/auth/sign-up");
-    expect(render("fr", createElement(SignUpForm, { providers: ["google"] as OAuthProviderId[] }))).toContain("/fr/auth/login");
+    expect(html).toContain("/auth/forgot-password");
+    expect(html).toContain("/auth/sign-up");
+    expect(render("fr", createElement(SignUpForm, { providers: ["google"] as OAuthProviderId[] }))).toContain("/auth/login");
   });
 });

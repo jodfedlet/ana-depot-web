@@ -1,5 +1,6 @@
 
 import { useMemo, useSyncExternalStore } from "react";
+import type { Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/provider";
 import type { CatalogQuery, CatalogResult, Category, FacetGroup, Product } from "../catalog-types";
 import { DEFAULT_PAGE_SIZE } from "../catalog-query";
@@ -35,7 +36,7 @@ export interface CatalogPageState {
 }
 
 /** Filterable CHOICE attributes of the selected category as filter groups: no counts, because the API does not provide them. */
-function facetsOf(category: CategoryDto | undefined, locale: "fr" | "ht"): FacetGroup[] {
+function facetsOf(category: CategoryDto | undefined, locale: Locale): FacetGroup[] {
   return (category?.attributes ?? [])
     .filter((a) => a.filterable && a.type === "CHOICE" && a.options.length > 0)
     .sort((a, b) => a.displayOrder - b.displayOrder)

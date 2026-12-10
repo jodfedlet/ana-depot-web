@@ -1,6 +1,6 @@
 
 import { useState, type ComponentProps } from "react";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useSession } from "@/lib/auth/use-session";
 import { Button } from "./ui/button";
 
@@ -10,7 +10,7 @@ import { Button } from "./ui/button";
  * updates the client-side session mirror, then redirects to the localized login page.
  */
 export function LogoutButton({ children, onSignedOut, ...props }: ComponentProps<typeof Button> & { onSignedOut?: () => void }) {
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const { signOut } = useSession();
   const [busy, setBusy] = useState(false);
   return (

@@ -52,7 +52,7 @@ function chromiumPath() {
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--no-sandbox"], headless: true });
 const pageErrors = [];
 async function newPage({ width = 1280, height = 900, name } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, locale: "fr-FR", serviceWorkers: "block" });
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width, height }, serviceWorkers: "block" });
   await ctx.tracing.start({ screenshots: true, snapshots: true });
   const page = await ctx.newPage();
   openPages.add(page);
@@ -96,15 +96,15 @@ check("pickup is configured and available", pickup.status === "AVAILABLE" || pic
 // =========================================================================================================================================
 section("1. Discover: home, catalog, search, product");
 const page = await newPage({ name: "customer-fr-desktop" });
-await go(page, `${WEB}/fr`);
+await go(page, `${WEB}/`);
 check("home page renders in French", /Ana Dépôt/.test(await text(page)));
 await shot(page, "01-home-fr");
-await go(page, `${WEB}/fr/products`);
+await go(page, `${WEB}/products`);
 const cards = await page.locator("a[href*='/products/']").count();
 check("catalog lists products (first page)", cards >= 5, `${cards} product links`);
 check("catalog has no horizontal overflow on desktop", (await overflow(page)) <= 0);
 await shot(page, "02-catalog-fr");
-await go(page, `${WEB}/fr/products?q=casserole`);
+await go(page, `${WEB}/products?q=casserole`);
 const found = await text(page);
 check("search finds the saucepan and only it", /Casserole en aluminium/.test(found) && !/T-shirt/.test(found));
 await shot(page, "03-search-fr");
@@ -117,10 +117,10 @@ await shot(page, "04-product-fr");
 
 // =========================================================================================================================================
 section("2. Cart: quantity, update, remove, persistence, empty state");
-await go(page, `${WEB}/fr/cart`);
+await go(page, `${WEB}/cart`);
 check("an empty cart explains what to do next", /panier est vide|Votre panier est vide|Aucun produit/i.test(await text(page)) && (await page.getByRole("link", { name: /produits|boutique|parcourir/i }).count()) > 0);
 await shot(page, "05-cart-empty-fr");
-await go(page, `${WEB}/fr/products?q=casserole`);
+await go(page, `${WEB}/products?q=casserole`);
 await page.locator("a[href*='/products/']").filter({ hasText: "Casserole" }).first().click();
 await settle(page);
 const qty = page.locator("main input[type='number'], main input[inputmode='numeric']").first();
@@ -132,7 +132,7 @@ check("quantity 0 is not turned into an order line", !/Casserole en aluminium.*\
 if (await qty.count()) { await qty.fill("2"); await qty.blur(); }
 await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
 await settleAll();
-await go(page, `${WEB}/fr/cart`);
+await go(page, `${WEB}/cart`);
 let cartText = await text(page);
 check("the cart shows the product with its line total", /Casserole en aluminium/.test(cartText) && /(2 800,00|5 600,00) HTG/.test(cartText), cartText.match(/Total de la ligne :\s*([\d  ,]+ HTG)/)?.[1]);
 await page.reload({ waitUntil: "networkidle" });
@@ -149,7 +149,7 @@ check("removing the last product brings back the empty state", /vide/i.test(awai
 // =========================================================================================================================================
 section("3. Out of stock and invalid quantities");
 const lamp = bySku("LAM-001");
-await go(page, `${WEB}/fr/products/${lamp.slug}`);
+await go(page, `${WEB}/products/${lamp.slug}`);
 const lampText = await text(page);
 const buyButtons = await page.getByRole("button", { name: /^(Épuisé|Commander maintenant)$/ }).all();
 check("a product with no stock says so and neither buy button is usable", /Épuisé/.test(lampText) && buyButtons.length > 0 && (await Promise.all(buyButtons.map((b) => b.isEnabled()))).every((e) => !e), `${buyButtons.length} buttons`);
@@ -157,15 +157,15 @@ await shot(page, "07-out-of-stock-fr");
 
 // =========================================================================================================================================
 section("4. Checkout with cash at pickup: no blocked button, no account needed");
-await go(page, `${WEB}/fr/products?q=casserole`);
+await go(page, `${WEB}/products?q=casserole`);
 await page.locator("a[href*='/products/']").filter({ hasText: "Casserole" }).first().click();
 await settle(page);
 await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
 await settleAll();
-await go(page, `${WEB}/fr/cart`);
+await go(page, `${WEB}/cart`);
 say(`cart before checkout: ${(await page.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 200)}`); await shot(page, "debug-cart");
 await page.locator("main").getByText("Commander ces produits", { exact: true }).click();
-await page.waitForURL(/\/fr\/reserve/, { timeout: 15000 });
+await page.waitForURL(/\/reserve/, { timeout: 15000 });
 await settle(page);
 check("checkout opens on the contact step", /Coordonnées|Vos coordonnées|Prénom/i.test(await text(page)));
 await shot(page, "08-checkout-contact-fr");
@@ -225,7 +225,7 @@ check("the customer was e-mailed 'order received' in French with the new wording
 // =========================================================================================================================================
 section("5. Track the order and walk it through the store's lifecycle");
 const track = await newPage({ name: "customer-track" });
-await go(track, `${WEB}/fr/reservations`);
+await go(track, `${WEB}/reservations`);
 await shot(track, "13-track-lookup-fr");
 await track.getByLabel(/Référence|référence/).first().fill(reference);
 await track.getByLabel(/Téléphone/).first().fill(customer.phone);
@@ -280,12 +280,12 @@ await closePage(track);
 // =========================================================================================================================================
 section("6. Failures: network error + retry (one order), expired/unauthorized staff access");
 const offline = await newPage({ name: "customer-network" });
-await go(offline, `${WEB}/fr/products?q=tapis`);
+await go(offline, `${WEB}/products?q=tapis`);
 await offline.locator("a[href*='/products/']").filter({ hasText: "Tapis" }).first().click();
 await settle(offline);
 await offline.getByRole("button", { name: "Ajouter au panier" }).first().click();
 await settleAll();
-await go(offline, `${WEB}/fr/reserve`);
+await go(offline, `${WEB}/reserve`);
 const p2 = phone();
 await offline.getByLabel(/Prénom/).fill("Paul"); await offline.getByLabel(/^Nom/).fill("Reseau"); await offline.getByLabel(/Téléphone/).fill(p2);
 await offline.getByRole("button", { name: /Continuer/ }).first().click(); await settleAll();
@@ -314,7 +314,7 @@ const customerToken = execSync(CUSTOMER_CMD, { encoding: "utf8" }).trim();
 const forbidden = await api("GET", "/admin/reservations", undefined, { bearer: customerToken });
 check("a signed-in customer cannot use the staff API (403)", forbidden.status === 403, forbidden.status);
 const direct = await newPage({ name: "unauthenticated-admin" });
-await go(direct, `${WEB}/fr/admin/dashboard`);
+await go(direct, `${WEB}/admin/dashboard`);
 check("opening an admin URL directly without signing in leads to sign-in, not to data", /\/auth\/login/.test(direct.url()) || /Se connecter|connexion/i.test(await text(direct)), direct.url());
 await shot(direct, "21-admin-direct-url-unauthenticated");
 await closePage(direct);
@@ -345,14 +345,14 @@ check("an order mixing HTG and USD is refused by the server", mixed.status === 4
 // =========================================================================================================================================
 section("9. Haitian Creole and mobile");
 const ht = await newPage({ width: 390, height: 844, name: "customer-ht-mobile" });
-await go(ht, `${WEB}/ht`);
+await go(ht, `${WEB}/?lang=ht`);
 const htHome = await text(ht);
 check("the Creole home page is translated (no French navigation left)", /Panye|Pwodwi|Kòmand/i.test(htHome) && !/Suivre ma commande|Se connecter/.test(htHome));
 check("no horizontal overflow on a 390px phone", (await overflow(ht)) <= 0);
 await shot(ht, "22-home-ht-mobile");
-await go(ht, `${WEB}/ht/products`);
+await go(ht, `${WEB}/products`);
 await shot(ht, "23-catalog-ht-mobile");
-await go(ht, `${WEB}/ht/cart`);
+await go(ht, `${WEB}/cart`);
 check("the Creole empty cart is translated", !/Votre panier|Aucun/.test(await text(ht)));
 await shot(ht, "24-cart-ht-mobile");
 await closePage(ht);

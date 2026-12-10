@@ -4,7 +4,7 @@ import Image from "@/components/ui/smart-image";
 import { useSearchParams } from "react-router";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MoneyText } from "@/components/ui/price";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { useCategories } from "@/lib/api/catalog-hooks";
 import { toProduct } from "@/lib/api/map-catalog";
@@ -43,7 +43,7 @@ function UrlAwareSearchBox(props: BoxProps) {
 }
 
 function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, className, initialQuery }: BoxProps & { initialQuery: string }) {
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const t = useT();
   const locale = useLocale();
   const listId = useId();

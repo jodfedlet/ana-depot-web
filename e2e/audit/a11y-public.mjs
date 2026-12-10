@@ -12,7 +12,7 @@ for (const locale of ["fr", "ht"]) {
   for (const width of [1280, 390]) {
     const { ctx, page } = await newPage(browser, { width });
     for (const path of PAGES) {
-      await page.goto(`${env.WEB}/${locale}${path}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${env.WEB}${path || "/"}${path.includes("?") ? "&" : "?"}lang=${locale}`, { waitUntil: "domcontentloaded" });
       await settle(page, 500);
       await page.evaluate(AXE); // CSP (2026-12-08): script-src is 'self', so an injected inline <script> is blocked; DevTools evaluation is not page script, and the CSP stays enforced during the audit
       const res = await page.evaluate((tags) => axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] }), TAGS);

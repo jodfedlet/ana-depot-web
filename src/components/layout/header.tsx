@@ -2,7 +2,7 @@
 import { PackageSearch } from "lucide-react";
 import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LanguageSelector } from "@/i18n/language-selector";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { siteConfig } from "@/config/site";
 import { SearchBox } from "@/features/search/search-box";

@@ -1,7 +1,7 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { useLocale } from "@/i18n/provider";
 import { authStore } from "@/lib/auth/auth-store";
+import { LOGIN_PATH } from "@/lib/auth/paths";
 import type { Permission } from "@/lib/auth/authorization";
 import { rememberAccess } from "@/lib/api/admin/access-recheck";
 
@@ -25,7 +25,6 @@ export function AdminIdentityProvider({ identity, children }: { identity: AdminI
 
 export function useAdminSession() {
   const identity = useContext(Ctx);
-  const locale = useLocale();
   const permissions = identity?.permissions ?? [];
   return {
     session: identity,
@@ -38,7 +37,7 @@ export function useAdminSession() {
     signOut: async () => {
       await authStore.signOut();
       // Unmount the client gate before its signed-out redirect can race this explicit destination.
-      window.location.assign(`/${locale}/auth/login?status=signed_out`);
+      window.location.assign(`${LOGIN_PATH}?status=signed_out`);
     },
   };
 }

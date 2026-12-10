@@ -1,7 +1,7 @@
 
 import Image from "@/components/ui/smart-image";
 import { MoneyText } from "@/components/ui/price";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { Money } from "@/lib/money";
 

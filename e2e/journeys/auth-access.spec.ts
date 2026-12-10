@@ -24,7 +24,7 @@ const L = {
 type Locale = keyof typeof L;
 
 async function signInThroughTheForm(page: Page, locale: Locale, email: string, password: string, next: string) {
-  await page.goto(`${env.web}/${locale}/auth/login?next=${encodeURIComponent(next)}`);
+  await page.goto(`${env.web}/auth/login?next=${encodeURIComponent(next)}&lang=${locale}`);
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: L[locale].submit, exact: true }).click();
@@ -41,33 +41,31 @@ function recordApiCalls(page: Page) {
 }
 
 test("every auth, account and admin route serves the app shell with its security headers on direct load; unknown pages stay real 404s", async ({ request }) => {
-  for (const locale of ["fr", "ht"]) {
-    for (const path of ["auth/login", "auth/login?next=%2Fadmin", "auth/callback", "auth/callback?code=x&next=%2Fadmin", "account", "admin", "admin/dashboard"]) {
-      const r = await request.get(`${env.web}/${locale}/${path}`, { maxRedirects: 0 });
-      expect(r.status(), `/${locale}/${path}`).toBe(200);
-      expect(await r.text(), `/${locale}/${path} is the SPA shell`).toContain('<div id="root"');
-      expect(r.headers()["content-security-policy"], `/${locale}/${path} keeps its CSP`).toContain(`connect-src 'self'`);
-      expect(r.headers()["x-frame-options"]).toBe("DENY");
-    }
-    const unknown = await request.get(`${env.web}/${locale}/auth/no-such-page-${Date.now()}`, { maxRedirects: 0 });
-    expect(unknown.status(), "an unknown page is a real 404, not a soft 404").toBe(404);
+  for (const path of ["auth/login", "auth/login?next=%2Fadmin", "auth/callback", "auth/callback?code=x&next=%2Fadmin", "account", "admin", "admin/dashboard"]) {
+    const r = await request.get(`${env.web}/${path}`, { maxRedirects: 0 });
+    expect(r.status(), `/${path}`).toBe(200);
+    expect(await r.text(), `/${path} is the SPA shell`).toContain('<div id="root"');
+    expect(r.headers()["content-security-policy"], `/${path} keeps its CSP`).toContain(`connect-src 'self'`);
+    expect(r.headers()["x-frame-options"]).toBe("DENY");
   }
+  const unknown = await request.get(`${env.web}/auth/no-such-page-${Date.now()}`, { maxRedirects: 0 });
+  expect(unknown.status(), "an unknown page is a real 404, not a soft 404").toBe(404);
 });
 
 for (const locale of ["fr", "ht"] as const) {
   test(`staff (${locale}): e-mail/password sign-in → administration; refresh and direct navigation keep it; API calls go directly to the API with the token; sign-out ends it`, async ({ page }) => {
     const calls = recordApiCalls(page);
     await signInThroughTheForm(page, locale, env.staffEmail, env.staffPassword, "/admin");
-    await expect(page).toHaveURL(new RegExp(`/${locale}/admin`), { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/admin(\/|$)/, { timeout: 20_000 });
     const dashboard = page.getByRole("heading", { name: L[locale].dashboard, level: 1 });
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(L[locale].forbidden)).toHaveCount(0);
 
     await page.reload();
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
-    await page.goto(`${env.web}/${locale}/admin/dashboard`);
+    await page.goto(`${env.web}/admin/dashboard`);
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
-    await page.goto(`${env.web}/${locale}/admin`);
+    await page.goto(`${env.web}/admin`);
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
 
     const apiOrigin = new URL(env.api).origin;
@@ -79,9 +77,9 @@ for (const locale of ["fr", "ht"] as const) {
 
     await page.getByRole("button", { name: L[locale].account }).click();
     await page.getByRole("button", { name: L[locale].signOut }).click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/auth/login`), { timeout: 20_000 });
-    await page.goto(`${env.web}/${locale}/admin/dashboard`);
-    await expect(page).toHaveURL(new RegExp(`/${locale}/auth/login\\?next=`), { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/auth\/login/, { timeout: 20_000 });
+    await page.goto(`${env.web}/admin/dashboard`);
+    await expect(page).toHaveURL(/\/auth\/login\?next=/, { timeout: 20_000 });
     await expect(dashboard).toHaveCount(0);
   });
 
@@ -89,19 +87,19 @@ for (const locale of ["fr", "ht"] as const) {
     const customer = await newCustomer();
     const calls = recordApiCalls(page);
     await signInThroughTheForm(page, locale, customer.email, customer.password, "/account");
-    await expect(page).toHaveURL(new RegExp(`/${locale}/account`), { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/account(\/|\?|$)/, { timeout: 20_000 });
     await expect(page.getByText(customer.email).first()).toBeVisible({ timeout: 20_000 });
     await page.reload();
     await expect(page.getByText(customer.email).first()).toBeVisible({ timeout: 20_000 });
 
-    await page.goto(`${env.web}/${locale}/admin/dashboard`);
+    await page.goto(`${env.web}/admin/dashboard`);
     await expect(page.getByRole("heading", { name: L[locale].forbidden })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("heading", { name: L[locale].dashboard, level: 1 })).toHaveCount(0);
     expect(calls.filter((c) => c.path.startsWith("/api/v1/admin/")), "the client gate sends no administration request for a customer").toEqual([]);
 
-    await page.goto(`${env.web}/${locale}/account`);
+    await page.goto(`${env.web}/account`);
     await page.getByRole("button", { name: L[locale].signOut }).first().click();
-    await page.goto(`${env.web}/${locale}/account`);
+    await page.goto(`${env.web}/account`);
     await expect(page.locator('input[type="password"]').or(page.getByRole("link", { name: L[locale].submit })).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(customer.email)).toHaveCount(0);
   });
@@ -134,7 +132,7 @@ test("API authorization, direct HTTP: no token 401, forged token 401, customer 4
 test.describe("with the service worker in control", () => {
   test.use({ serviceWorkers: "allow" });
   test("staff sign-in, refresh and direct /admin behave the same; sign-in and callback pages are never served from a stale cache", async ({ page }) => {
-    await page.goto(`${env.web}/fr`);
+    await page.goto(`${env.web}/`);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { message: "the worker controls the page" }).toBe(true);
@@ -144,9 +142,9 @@ test.describe("with the service worker in control", () => {
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
     await page.reload();
     await expect(dashboard).toBeVisible({ timeout: 20_000 });
-    await page.goto(`${env.web}/ht/admin`);
+    await page.goto(`${env.web}/admin?lang=ht`);
     await expect(page.getByRole("heading", { name: L.ht.dashboard, level: 1 })).toBeVisible({ timeout: 20_000 });
-    const callback = await page.goto(`${env.web}/fr/auth/callback?next=%2Fadmin`);
+    const callback = await page.goto(`${env.web}/auth/callback?next=%2Fadmin`);
     expect(callback?.status(), "the callback document comes from the host, 200").toBe(200);
   });
 });

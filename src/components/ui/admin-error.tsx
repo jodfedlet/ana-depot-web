@@ -2,7 +2,7 @@
 import { ShieldAlert } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { apiErrorKey, fieldErrorKey, fieldProblems, isForbidden, isSessionProblem, isVersionConflict, problemOf } from "@/lib/api/errors";
 import { ApiErrorState } from "./api-error";

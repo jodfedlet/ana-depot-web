@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site";
-import { type Locale } from "@/i18n/config";
+import { locales } from "@/i18n/config";
 import type { Product } from "@/lib/catalog-types";
 import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { currencyDigits } from "@/lib/money";
@@ -29,14 +29,14 @@ export function organizationJsonLd(origin: string | null): Json {
   return { "@context": "https://schema.org", "@type": "Organization", name: siteConfig.name, ...(origin ? { url: origin } : {}) };
 }
 
-export function websiteJsonLd(locale: Locale, origin: string | null): Json {
-  const home = absoluteUrl(locale, "/", origin);
-  const search = absoluteUrl(locale, "/search?q={search_term_string}", origin);
+export function websiteJsonLd(origin: string | null): Json {
+  const home = absoluteUrl("/", origin);
+  const search = absoluteUrl("/search?q={search_term_string}", origin);
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteConfig.name,
-    inLanguage: locale,
+    inLanguage: [...locales],
     ...(home ? { url: home } : {}),
     ...(search ? { potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: search }, "query-input": "required name=search_term_string" } } : {}),
   };
@@ -44,13 +44,13 @@ export function websiteJsonLd(locale: Locale, origin: string | null): Json {
 
 export interface Crumb { name: string; path?: string }
 
-/** `path` is locale-less; the last crumb (the page itself) may omit it. Without a site origin the items keep their names and positions but no URL. */
-export function breadcrumbJsonLd(locale: Locale, crumbs: Crumb[], origin: string | null): Json {
+/** The last crumb (the page itself) may omit it. Without a site origin the items keep their names and positions but no URL. */
+export function breadcrumbJsonLd(crumbs: Crumb[], origin: string | null): Json {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: crumbs.map((c, i) => {
-      const url = c.path !== undefined ? absoluteUrl(locale, c.path, origin) : null;
+      const url = c.path !== undefined ? absoluteUrl(c.path, origin) : null;
       return { "@type": "ListItem", position: i + 1, name: c.name, ...(url ? { item: url } : {}) };
     }),
   };
@@ -82,8 +82,8 @@ export function productOffers(product: Product, url: string | null): Json[] {
   });
 }
 
-export function productJsonLd(product: Product, locale: Locale, origin: string | null): Json {
-  const url = absoluteUrl(locale, `/products/${product.slug}`, origin);
+export function productJsonLd(product: Product, origin: string | null): Json {
+  const url = absoluteUrl(`/products/${product.slug}`, origin);
   const images = product.images.map((i) => i.src).filter((src) => src !== PLACEHOLDER_IMAGE);
   const description = plainSnippet(product.description.join(" "), 500);
   return {

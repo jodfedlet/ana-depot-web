@@ -9,7 +9,7 @@ import { MoneyRows, MoneyText, Price, useUnitLabel } from "@/components/ui/price
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Link } from "@/i18n/link";
+import { Link } from "@/components/navigation/link";
 import { useLocale, useT } from "@/i18n/provider";
 import { lineTotal, sharedRoom } from "@/lib/cart";
 import { unitPriceFor } from "@/lib/catalog/pricing";

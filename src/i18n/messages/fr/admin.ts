@@ -179,7 +179,7 @@ export const admin = {
       internalNote: "Note interne (jamais visible par le client)",
       internalNoteHint: "Réservé au personnel.",
       template: "Insérer un modèle",
-      languageName: { fr: "français", ht: "créole haïtien" },
+      languageName: { fr: "français", ht: "créole haïtien", en: "anglais" },
       accept: {
         title: "Confirmer cette commande ?",
         text: "Le statut passera à « Confirmée ». Les produits ne sont pas encore prêts : vous les marquerez prêts plus tard.",

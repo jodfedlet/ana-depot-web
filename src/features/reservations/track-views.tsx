@@ -10,8 +10,8 @@ import { OrderLines } from "@/components/ui/order-lines";
 import { MoneyRows } from "@/components/ui/price";
 import { Skeleton } from "@/components/ui/states";
 import { useFormat } from "@/i18n/format";
-import { Link } from "@/i18n/link";
-import { useLocaleRouter } from "@/i18n/navigation";
+import { Link } from "@/components/navigation/link";
+import { useAppRouter } from "@/components/navigation/use-app-router";
 import { useT } from "@/i18n/provider";
 import { apiErrorKey, isSessionProblem } from "@/lib/api/errors";
 import { toCustomerReservation } from "@/lib/api/map-reservation";
@@ -31,7 +31,7 @@ import { PaymentBalances, PaymentHistory, PaymentStatusBadge, PickupInfoFor, Res
 /** /reservations — guest lookup. The reference alone is never enough: the phone number is verified by the server too. */
 export function LookupForm() {
   const t = useT();
-  const router = useLocaleRouter();
+  const router = useAppRouter();
   const { session } = useSession();
   const online = useOnline();
   const formRef = useRef<HTMLFormElement>(null);

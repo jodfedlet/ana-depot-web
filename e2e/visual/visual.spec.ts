@@ -37,13 +37,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 const screens: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
-  { name: "home-fr", path: "/fr", ready: async (p) => { await expect(p.getByRole("link", { name: "Matelas" }).first()).toBeVisible(); } },
-  { name: "home-ht", path: "/ht", ready: async (p) => { await expect(p.getByRole("link", { name: "Matla" }).first()).toBeVisible(); } },
-  { name: "products-fr", path: "/fr/products", ready: async (p) => { await expect(p.getByRole("link", { name: new RegExp(mattress.name.fr!) }).first()).toBeVisible(); } },
-  { name: "product-detail-fr", path: `/fr/products/${mattress.slug}`, ready: async (p) => { await expect(p.getByRole("heading", { level: 1 })).toHaveText(mattress.name.fr!); } },
-  { name: "cart-empty-fr", path: "/fr/cart", ready: async (p) => { await expect(p.getByRole("heading", { level: 1 })).toBeVisible(); } },
-  { name: "login-fr", path: "/fr/auth/login", ready: async (p) => { await expect(p.locator('input[type="password"]')).toBeVisible(); } },
-  { name: "not-found-fr", path: "/fr/this-page-does-not-exist", ready: async (p) => { await expect(p.getByRole("heading").first()).toBeVisible(); } },
+  { name: "home-fr", path: "/", ready: async (p) => { await expect(p.getByRole("link", { name: "Matelas" }).first()).toBeVisible(); } },
+  { name: "home-ht", path: "/?lang=ht", ready: async (p) => { await expect(p.getByRole("link", { name: "Matla" }).first()).toBeVisible(); } },
+  { name: "products-fr", path: "/products", ready: async (p) => { await expect(p.getByRole("link", { name: new RegExp(mattress.name.fr!) }).first()).toBeVisible(); } },
+  { name: "product-detail-fr", path: `/products/${mattress.slug}`, ready: async (p) => { await expect(p.getByRole("heading", { level: 1 })).toHaveText(mattress.name.fr!); } },
+  { name: "cart-empty-fr", path: "/cart", ready: async (p) => { await expect(p.getByRole("heading", { level: 1 })).toBeVisible(); } },
+  { name: "login-fr", path: "/auth/login", ready: async (p) => { await expect(p.locator('input[type="password"]')).toBeVisible(); } },
+  { name: "not-found-fr", path: "/this-page-does-not-exist", ready: async (p) => { await expect(p.getByRole("heading").first()).toBeVisible(); } },
 ];
 
 for (const s of screens) {

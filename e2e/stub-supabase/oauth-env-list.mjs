@@ -25,9 +25,9 @@ const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbo
 const ctl = (p) => fetch(`${STUB}${p}`).then((r) => r.json());
 async function buttons(loc, page_, query) {
   await ctl(`/__settings${query}`);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ locale: loc === "ht" ? "ht-HT" : "fr-FR", viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  await page.goto(`${WEB}/${loc}/auth/${page_}`); await page.waitForLoadState("networkidle");
+  await page.goto(`${WEB}/auth/${page_}`); await page.waitForLoadState("networkidle");
   const ids = await page.locator("main [data-provider]").evaluateAll((els) => els.map((e) => e.getAttribute("data-provider")));
   await ctx.close();
   return ids;

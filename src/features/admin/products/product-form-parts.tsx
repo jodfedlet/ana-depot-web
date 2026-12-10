@@ -139,7 +139,7 @@ export function VariantsEditor({ form, setForm, axes, problems }: { form: Produc
                   {a.options.filter((o) => o.active || o.id === v.axisValues[a.id]).map((o) => <option key={o.id} value={o.id}>{lt({ fr: o.label.fr ?? "", ht: o.label.ht ?? "" }) || o.code}</option>)}
                 </SelectField>
               ))}
-              <TextField label={t("adminProd.variantSku")} value={v.sku} onChange={(e) => setVariant(i, { sku: e.target.value })} error={msg(t, problems, `variants[${i}].sku`)} />
+              <TextField label={t("adminProd.variantSku")} optional value={v.sku} onChange={(e) => setVariant(i, { sku: e.target.value })} error={msg(t, problems, `variants[${i}].sku`)} />
             </div>
             <div className="flex flex-wrap items-end gap-3">
               {enabled.map((c) => <TextField key={c} label={t("admin.products.form.variants.col.priceIn", { currency: c })} inputMode="decimal" className="w-44" value={v.overrides[c]} onChange={(e) => setVariant(i, { overrides: { ...v.overrides, [c]: e.target.value } })} error={msg(t, problems, `variants[${i}].retailOverrides`)} />)}

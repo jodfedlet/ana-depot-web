@@ -6,7 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ProductGrid } from "@/features/catalog/product-card";
 import { Seo } from "@/components/seo/seo";
-import { useLocale, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { productPageSeo } from "@/lib/seo/pages";
 import { siteOrigin } from "@/lib/seo/site";
 import { useProductPage } from "@/lib/api/catalog-hooks";
@@ -16,7 +16,6 @@ import { ProductExperience } from "./product-experience";
 /** Product page body. The product, its prices, its variants and its availability are what the API returns for this slug right now. */
 export function ProductPageView({ slug }: { slug: string }) {
   const t = useT();
-  const locale = useLocale();
   const { product, related, notFound, loading, error, reload } = useProductPage(slug);
 
   if (notFound || product === null) {
@@ -35,7 +34,7 @@ export function ProductPageView({ slug }: { slug: string }) {
   }
   return (
     <div className="container-page py-6 pb-24 sm:py-8 lg:pb-8">
-      <Seo level={2} {...productPageSeo(product, locale, t, siteOrigin())} />
+      <Seo level={2} {...productPageSeo(product, t, siteOrigin())} />
       <Breadcrumbs items={[{ label: t("catalog.home"), href: "/" }, { label: t("catalog.shop"), href: "/products" }, ...(product.categoryName ? [{ label: product.categoryName, href: `/categories/${product.categorySlug}` }] : []), { label: product.name }]} />
       <div className="mt-5 sm:mt-7">
         <ProductExperience key={product.id} product={product}>

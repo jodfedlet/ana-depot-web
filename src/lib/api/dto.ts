@@ -46,7 +46,7 @@ export interface PriceDto {
 export type AvailabilityDto = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "UNTRACKED_AVAILABLE";
 export interface VariantDto {
   id: string;
-  sku: string;
+  sku: string | null;
   axisValues: Record<string, string>;
   retailPrices: { currency: string; retailPrice: string }[];
   availability: AvailabilityDto;
@@ -55,7 +55,7 @@ export interface ProductImageDto { id: string; url: string; alt: LTextDto; posit
 export interface ProductAttributeValueDto { attributeId: string; optionId: string | null; text: string | null; number: number | string | null }
 export interface ProductDto {
   id: string;
-  sku: string;
+  sku: string | null;
   slug: string;
   categoryId: string;
   categorySlug: string;

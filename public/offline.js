@@ -1,6 +1,11 @@
 (function () {
-  var m = /^\/(fr|ht)(\/|$)/.exec(location.pathname);
-  var l = m ? m[1] : /^ht\b/i.test(navigator.language || "") ? "ht" : "fr";
+  // Same order as the app (src/i18n/preference.ts): the saved choice, then the browser's languages, then English.
+  var supported = /^(fr|ht|en)\b/i;
+  var saved = null;
+  try { saved = localStorage.getItem("ana.locale"); } catch (_) { /* storage blocked */ }
+  if (!saved) saved = (/(?:^|;\s*)ana_locale=([^;]*)/.exec(document.cookie) || [])[1];
+  var wanted = [saved].concat(navigator.languages || [navigator.language]).filter(function (x) { return x && supported.test(x); })[0];
+  var l = wanted ? supported.exec(wanted)[1].toLowerCase() : "en";
   document.body.setAttribute("data-l", l);
   document.documentElement.lang = l;
   var buttons = document.querySelectorAll("[data-retry]");
