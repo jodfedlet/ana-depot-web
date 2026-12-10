@@ -114,14 +114,15 @@ Or from a machine: `npm ci && <variables> npm run build && npm run cf:deploy:dev
 A new Worker answers on its `*.workers.dev` URL only, and deploying it changes nothing on `dev.anadepot.com`. The full procedure, with every command and the pass
 conditions, is the runbook [incidents/2026-12-09-preview-and-identity-runbook.md](incidents/2026-12-09-preview-and-identity-runbook.md). In short:
 
-1. Local gates: `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets`.
+1. Local gates: `npm run check:all && npm run build && npm run check:architecture && npm run check:bundle-secrets && npm run test:regression`.
 2. Deploy the development build to the preview: `npm run cf:deploy:dev`.
 3. Add the preview origin to the dev API's `ANA_CORS_ALLOWED_ORIGINS` and to the dev Supabase Redirect URLs (section 0). This is **required**: the SPA calls Spring Boot
    directly from the browser, there is no proxy, and the preview is a different origin. (Before 2026-12-09 this document said the preview must not be added. That rule
    is withdrawn: without the entry, nothing that needs the API or a sign-in can be accepted on the preview.)
-4. `npm run smoke:hosted -- <preview> --api=https://ana-depot-api-671ab563217a.herokuapp.com`: 65/65 checks. This covers every route returning 200 with the shell,
+4. `npm run smoke:hosted -- <preview> --api=https://ana-depot-api-671ab563217a.herokuapp.com`: every check passes (exit 0). This covers every route returning 200 with the shell, former `/fr|ht|en` addresses,
    unknown pages returning real 404s, `/api/*` returning 404, headers (CSP `connect-src` names the API), `no-store` on private sections, and immutable hashed assets.
-5. Real sign-ins (Google staff and customer, e-mail staff), staff identity, hosted API authorization, service worker: runbook sections 4–6.
+5. The browser gate on the preview: `STAFF_EMAIL=… STAFF_PASSWORD=… npm run test:regression -- --target url --url <preview> --api <API>`.
+6. Real sign-ins (Google staff and customer, e-mail staff), staff identity, hosted API authorization, service worker: runbook sections 4–6.
 
 ## 5. Cutover of `dev.anadepot.com` from Render to `ana-depot-web-spa-dev` (needs the owner's authorization)
 
@@ -132,7 +133,7 @@ Moving the custom domain changes DNS records: **do not do it without explicit au
 2. Cloudflare → DNS → delete that `dev` record. A Worker custom domain cannot be attached to a hostname that already has a DNS record. From here until step 3,
    `dev.anadepot.com` does not resolve, so do steps 2 and 3 back to back.
 3. Workers & Pages → `ana-depot-web-spa-dev` → Settings → Domains & Routes → Add → Custom domain → `dev.anadepot.com`. Cloudflare creates the record and the certificate.
-4. Immediately run `npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`. It must pass 65/65, and the response must
+4. Immediately run `npm run smoke:hosted -- https://dev.anadepot.com --api=https://ana-depot-api-671ab563217a.herokuapp.com`. It must exit 0, and the response must
    no longer carry `rndr-id`. Then run the Google staff and customer checks of the runbook against `https://dev.anadepot.com`.
 5. Open tabs of the old site keep the Render shell until the next navigation. The new `sw.js` then takes over (`docs/pwa.md`).
 6. After acceptance, remove the temporary preview entries:

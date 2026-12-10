@@ -1,5 +1,8 @@
 # Incident 2026-12-09 — authentication and administration access on dev.anadepot.com (P0)
 
+> **Superseded.** This first investigation changed no application code and its fix list assumes `/fr` and `/ht` addresses. The correction that followed, with the
+> current status, is [2026-12-09-admin-access.md](2026-12-09-admin-access.md). The hosting root cause below still stands.
+
 Reported: customer e-mail/password works; administrator e-mail/password fails; Google sign-in fails for everyone; `/ht/auth/callback?code=…&next=%2Fadmin` and
 `/fr/admin` show the localized 404 page; `/fr/account` works.
 

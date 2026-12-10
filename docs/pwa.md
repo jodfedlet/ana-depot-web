@@ -10,7 +10,7 @@ It is a **reservation-first** shop: offline never means "pretend". Nothing is qu
 | Icons | `public/icons/icon-{192,512,maskable-512}.png`, `public/apple-touch-icon.png`; generated from the existing "AD" monogram by `node scripts/generate-pwa-icons.mjs` (no new logo was invented) |
 | Service worker (`/sw.js`) | `src/pwa/sw.js` (hand-written, ~200 lines) + `src/pwa/policy.js` (pure cache rules, unit-tested), assembled at BUILD time into `dist/sw.js` by `vite/plugins.ts` (a configuration header: version, asset origins). Serwist/Workbox are not used: they hide the rules; here every rule is readable in one file |
 | Page side | `src/lib/pwa/{register,store,install}.ts`, `src/features/pwa/pwa-runtime.tsx` (mounted once in `app/layouts/locale-layout.tsx`) |
-| Offline notice | `public/offline.{html,css,js}` — static, bilingual fr/ht, `noindex` |
+| Offline notice | `public/offline.{html,css,js}` — static, in the visitor's saved or browser language, `noindex` |
 | Messages | `src/i18n/messages/{fr,ht}/pwa.ts` (Creole strings are unreviewed by a native speaker) |
 
 ## What the worker does, per class of request (`classify` in `policy.js`)
@@ -18,7 +18,7 @@ It is a **reservation-first** shop: offline never means "pretend". Nothing is qu
 |---|---|---|---|
 | static | `/assets/**` (Vite's content-hashed JS/CSS/fonts) | cache-first | yes (`static`) |
 | shell | `/offline` (= `public/offline.html`), `/offline.css`, `/offline.js` | cache-first, precached at install (install fails without them) | yes (`shell`) |
-| page | `/`, `/fr`, `/fr/products`, `/fr/products/<slug>`, `/fr/categories/<slug>`, `/fr/cart`, `/fr/search`, `/fr/info/<slug>` (an allow-list) | network-first, 4 s timeout when a copy exists; a copy is used when the network fails and the page says "Données enregistrées" | yes (`pages`, max 40) |
+| page | `/`, `/products`, `/products/<slug>`, `/categories/<slug>`, `/cart`, `/search`, `/info/<slug>` (an allow-list) | network-first, 4 s timeout when a copy exists; a copy is used when the network fails and the page says "Données enregistrées" | yes (`pages`, max 40) |
 | api (public catalog) | anonymous `GET` of the configured API origin (`VITE_API_BASE_URL`) on an allow-list of paths only: `/api/v1/products`, `/api/v1/products/search`, `/api/v1/products/<slug>`, `/api/v1/categories`, `/api/v1/categories/<slug>` (with their query: filters and pages) | network first (4 s timeout when a usable copy exists); a saved copy at most **24 h** old is used only when the network fails or is slow, marked as saved data, and revalidated in the background | yes (`api`, max 120, JSON 200 answers only) |
 | image | product images from the configured asset hosts (`VITE_ASSET_ORIGINS`), `/sample`, `/icons` | stale-while-revalidate | yes (`images`, max 80, least recently stored dropped first, no time limit: an image says nothing about price or stock) |
 | private-page | every other navigation: `/admin`, `/account`, `/auth`, `/reserve`, `/reservations` and any unknown page | network only; offline → the offline notice (HTTP 503), **never a saved copy** | never |

@@ -4,7 +4,7 @@ The site is a static single-page app. Business data (products, categories, price
 on the site's origin calls the API at request time. Discoverability therefore comes from two layers:
 
 1. **Build-time prerendered heads** (`vite/prerender-entry.ts`, written by `vite/plugins.ts`): every public page gets its own HTML file with the real `<title>`, description,
-   canonical, hreflang (`fr`, `ht`, `x-default`), Open Graph/Twitter tags and JSON-LD, so crawlers and link previews that do not run JavaScript see them. Product and
+   canonical, Open Graph/Twitter tags and JSON-LD (one address per page, so no `hreflang`; the prerendered text is English, the fallback language), so crawlers and link previews that do not run JavaScript see them. Product and
    category pages are included when the **public** API is readable at build time (`PRERENDER_CATALOG=auto|required|off`); `auto` skips them with a warning otherwise.
 2. **Run-time `<Seo>`** (`components/seo/seo.tsx`): after navigation the app replaces the same `data-seo` head tags. Levels avoid flicker: 0 = layout default, 1 = page,
    2 = data-driven (product/category from the API). Exactly one `<title>` and one canonical at any time (tested in `seo.test.tsx` and `e2e/spa/seo-pwa.spec.ts`).
@@ -13,7 +13,7 @@ on the site's origin calls the API at request time. Discoverability therefore co
 
 | Variable | Meaning |
 |---|---|
-| `VITE_SITE_URL` | Public storefront origin used for canonical, hreflang, Open Graph, JSON-LD URLs, sitemap and robots. Unset = no absolute URLs and no sitemap (never guessed) |
+| `VITE_SITE_URL` | Public storefront origin used for canonical, Open Graph, JSON-LD URLs, sitemap and robots. Unset = no absolute URLs and no sitemap (never guessed) |
 | `VITE_API_BASE_URL` | Build-time public Spring Boot API origin used by browser requests, CSP `connect-src` and build-time prerendering of the catalog |
 | `VITE_ASSET_ORIGINS` | Image origins allowed by CSP |
 | `PRERENDER_CATALOG` | build only: `auto` (default), `required` (fail the build if the catalog cannot be read), `off` |
@@ -23,10 +23,10 @@ on the site's origin calls the API at request time. Discoverability therefore co
 | Route | Static HTML (before JavaScript) | Browser behavior |
 |---|---|---|
 | `/{fr,ht}` | prerendered: title, description, Organization + WebSite JSON-LD | Fetches categories, latest products, category rails, wholesale products and pickup details |
-| `/{locale}/products` and search | prerendered catalog head | Fetches category filters and the requested product page |
-| `/{locale}/categories/<slug>` | prerendered category head when the catalog was readable at build time, otherwise the generic shell | Fetches the category and its products; `<Seo level=2>` sets name/description/image; an unknown category shows the localized not-found view with `noindex` |
-| `/{locale}/products/<slug>` | prerendered product head (title, description, shareable image, `og:type=product`, Product + BreadcrumbList JSON-LD) when readable at build time | `<Seo level=2>` from the API answer (`lib/seo/pages.ts#productPageSeo`, same function as the prerender); a 404 shows the not-found view with `noindex` |
-| `/{locale}/info/<slug>` | prerendered | No business API request |
+| `/products` and search | prerendered catalog head | Fetches category filters and the requested product page |
+| `/categories/<slug>` | prerendered category head when the catalog was readable at build time, otherwise the generic shell | Fetches the category and its products; `<Seo level=2>` sets name/description/image; an unknown category shows the localized not-found view with `noindex` |
+| `/products/<slug>` | prerendered product head (title, description, shareable image, `og:type=product`, Product + BreadcrumbList JSON-LD) when readable at build time | `<Seo level=2>` from the API answer (`lib/seo/pages.ts#productPageSeo`, same function as the prerender); a 404 shows the not-found view with `noindex` |
+| `/info/<slug>` | prerendered | No business API request |
 | account, auth, admin, reserve, reservations, payment, cart, search, embed (`PRIVATE_PATHS`, `lib/seo/head.ts`) | the shell with the HTTP header `X-Robots-Tag: noindex, nofollow` (generated in `_headers` by `lib/security/headers.ts`, so crawlers that do not run JavaScript see it too); admin/account/auth/reservations/payment also `Cache-Control: private, no-store` (`PRIVATE_PAGE_PREFIXES`); reserve/cart/search/embed keep normal revalidation (the shell holds no personal data) | `<Seo noindex>`; client gates protect personal display; Spring Boot authorizes every API operation |
 | unknown path under a language | `fr/404.html` / `ht/404.html` with **HTTP 404**, `noindex`, correct `lang` | the app's localized not-found view |
 

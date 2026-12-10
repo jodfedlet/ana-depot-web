@@ -23,7 +23,7 @@ Security is verified at several layers, all runnable locally. Nothing here scans
 
 | Mode | Command | What it does | When |
 |---|---|---|---|
-| **Passive (baseline)** | `npm run test:security` (suite `zap-baseline`, also in the full regression) | `zap-baseline.py` spiders the web app (`/fr`) and only reads responses; `zap-api-scan.py -S` (safe mode, no attack) imports the API's generated OpenAPI document and checks every answer | every full regression |
+| **Passive (baseline)** | `npm run test:security` (suite `zap-baseline`, also in the full regression) | `zap-baseline.py` spiders the web app and only reads responses; `zap-api-scan.py -S` (safe mode, no attack) imports the API's generated OpenAPI document and checks every answer | every full regression |
 | **Active** | `npm run test:security:active` (suite `zap-active`) | `zap-full-scan.py` on the web app and an active `zap-api-scan.py` on the API: sends attack payloads | on demand and weekly (`security-performance.yml`), **only against the disposable local stack** |
 
 Both run the official image `ghcr.io/zaproxy/zaproxy:stable` (`node testing/run.mjs setup` pulls it) with host networking and write to `artifacts/testing/<id>/security/zap-*/`
