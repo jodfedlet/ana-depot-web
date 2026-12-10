@@ -1,4 +1,3 @@
-
 import { cn } from "@/lib/cn";
 import { setDisplayCurrency, useDisplayCurrency } from "@/lib/currency/display-currency";
 import { useT } from "@/i18n/provider";
@@ -12,7 +11,7 @@ export function CurrencySelector({ className }: { className?: string }) {
     if (next !== currency) setDisplayCurrency(next);
   };
   return (
-    <div role="group" aria-label={t("currencySwitch.label")} className={cn("inline-flex rounded-full border border-line-strong bg-surface p-0.5", className)}>
+    <div role="group" aria-label={t("currencySwitch.label")} className={cn("inline-flex rounded-control border border-line-strong bg-surface p-0.5", className)}>
       {SUPPORTED_CURRENCIES.map((code) => (
         <button
           key={code}
@@ -20,8 +19,8 @@ export function CurrencySelector({ className }: { className?: string }) {
           aria-pressed={code === currency}
           onClick={() => choose(code)}
           className={cn(
-            "text-caption min-h-9 min-w-11 rounded-full px-2.5 font-semibold",
-            code === currency ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink",
+            "text-caption min-h-8 min-w-11 rounded-[0.1875rem] px-2 font-semibold",
+            code === currency ? "bg-ink text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink",
           )}
         >
           {code}

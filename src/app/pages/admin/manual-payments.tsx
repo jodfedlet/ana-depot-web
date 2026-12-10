@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/features/admin/page-header";
 import { ManualPaymentsQueue } from "@/features/admin/manual-payments";
 import { Seo } from "@/components/seo/seo";
 import { useT } from "@/i18n/provider";
@@ -7,9 +8,7 @@ export function Component() {
   return (
     <>
       <Seo area="admin" title={t("admin.manualPay.queueTitle")} />
-      <header className="mb-6">
-        <h1 className="text-h1">{t("admin.manualPay.queueTitle")}</h1>
-      </header>
+      <AdminPageHeader title={t("admin.manualPay.queueTitle")} />
       <ManualPaymentsQueue />
     </>
   );

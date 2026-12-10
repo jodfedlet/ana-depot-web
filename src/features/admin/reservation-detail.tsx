@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { ReservationMessages } from "./notifications";
-import { PaymentStatusBadge, PickupInfo, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
+import { PaymentStatusBadge, PickupInfo, ReservationProgress, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
@@ -47,23 +47,46 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
   const internalNotes = r.notes.filter((n) => n.visibility === "INTERNAL");
   const pickup = r.pickup as { location?: PickupLocationDto | null; instructions?: PickupInstructionsDto | null; capturedAt?: string; origin?: string } | null;
   const action = (kind: DialogKind, label: string, icon: React.ReactNode, variant: "primary" | "outline" | "danger" | "secondary" = "outline") => (
-    <Button key={kind} variant={variant} full onClick={() => setDialog(kind)} className="justify-start">{icon}{label}</Button>
+    <Button key={kind} variant={variant} onClick={() => setDialog(kind)} className="max-sm:w-full">{icon}{label}</Button>
   );
   const terminal = !allowed.has("ACCEPT") && !allowed.has("REJECT") && !allowed.has("START_PREPARING") && !allowed.has("MARK_READY") && !allowed.has("COLLECT") && !allowed.has("CANCEL");
 
   return (
     <div className="space-y-6" aria-busy={loading}>
-      <div>
-        <Link href="/admin/reservations" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">← {t("admin.detail.back")}</Link>
+      <div className="border-b border-ink pb-4">
+        <Link href="/admin/reservations" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-4">← {t("admin.detail.back")}</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-h1" translate="no">{t("admin.detail.title", { reference: r.reference })}</h1>
+          <h1 className="text-h2 break-words sm:text-[2rem]" translate="no">{t("admin.detail.title", { reference: r.reference })}</h1>
           <ReservationStatusBadge status={lower(r.status)} />
           <PaymentStatusBadge status={lower(r.paymentStatus)} />
         </div>
-        <p className="text-label mt-2 max-w-2xl font-normal text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p>
-        <p className="text-label mt-1 font-normal text-ink-soft">{t("admin.detail.labels.submitted")} {fmt.dateTime(r.createdAt)} · {r.contact.firstName} {r.contact.lastName}</p>
-        {permissions.includes("PAYMENTS_VERIFY") && <p className="text-label mt-2"><Link href={`/admin/manual-payments?q=${encodeURIComponent(r.reference)}`} className="font-semibold text-brand-700 underline">{t("admin.nav.manualPayments")}</Link></p>}
+        <p className="text-label mt-1.5 font-normal text-ink-soft">{t("admin.detail.labels.submitted")} {fmt.dateTime(r.createdAt)} · {r.contact.firstName} {r.contact.lastName}</p>
+        {permissions.includes("PAYMENTS_VERIFY") && <p className="text-label mt-1"><Link href={`/admin/manual-payments?q=${encodeURIComponent(r.reference)}`} className="inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-4">{t("admin.nav.manualPayments")}</Link></p>}
       </div>
+
+      {/* Where it stands and what to do next, above everything else. Only the actions the server allows are offered. */}
+      <section aria-labelledby="actions-title" className="rounded-card border border-line bg-surface">
+        <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-10">
+          <div className="min-w-0">
+            <h2 id="actions-title" className="text-h3">{t("admin.detail.sections.actions")}</h2>
+            <p className="text-body mt-1 max-w-2xl text-ink-soft">{t(`admin.staffStatus.${lower(r.status)}`)}</p>
+          </div>
+          <ReservationProgress status={lower(r.status)} />
+        </div>
+        <div className="border-t border-line bg-sand-50 p-4 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2">
+            {allowed.has("ACCEPT") && action("accept", t("admin.detail.actions.accept"), <CheckCircle2 aria-hidden className="size-4" />, "primary")}
+            {allowed.has("START_PREPARING") && action("prepare", t("admin.detail.actions.prepare"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
+            {allowed.has("MARK_READY") && action("ready", t("admin.detail.actions.ready"), <PackageCheck aria-hidden className="size-4" />, "primary")}
+            {allowed.has("COLLECT") && action("collect", t("admin.detail.actions.collect"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
+            {allowed.has("REJECT") && action("reject", t("admin.detail.actions.reject"), <XCircle aria-hidden className="size-4" />, "danger")}
+            {allowed.has("CANCEL") && action("cancel", t("admin.detail.actions.cancel"), <Ban aria-hidden className="size-4" />, "danger")}
+            {terminal && <p className="text-label font-normal text-ink-soft">{t("admin.detail.actions.none")}</p>}
+          </div>
+          {r.status === "READY_FOR_PICKUP" && !allowed.has("COLLECT") && <p className="text-caption mt-2 text-warning-fg">{t("admin.detail.actions.collectBlocked")}</p>}
+          <p className="text-caption mt-2 text-ink-muted">{t("adminRes.actionsNote")}</p>
+        </div>
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
@@ -87,62 +110,6 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
             <dl className="mt-3 space-y-1 border-t border-line pt-3">{r.balances.map((b) => <div key={b.currency} className="flex justify-between"><dt className="text-label font-normal text-ink-soft">{t("admin.detail.labels.total")} · {b.currency}</dt><dd className="text-h3">{money(b.total, b.currency)}</dd></div>)}</dl>
           </SectionCard>
 
-          <SectionCard title={t("admin.detail.sections.history")}>
-            <ol className="space-y-3">
-              {[...r.history].reverse().map((h, i) => (
-                <li key={`${h.at}-${i}`} className="border-l-2 border-line pl-3">
-                  <p className="text-label font-semibold">{h.from ? `${t(`status.${lower(h.from)}`)} → ` : ""}{t(`status.${lower(h.to)}`)}</p>
-                  <p className="text-caption text-ink-muted">{fmt.dateTime(h.at)} · {t(`adminRes.actor.${h.actor.kind as "STAFF"}`)}{h.actor.userId ? ` · ${h.actor.userId.slice(0, 8)}` : ""}</p>
-                  {(h.reasonCode || h.reasonNote) && <p className="text-caption mt-1 text-ink-soft">{h.reasonCode ? t(`rejectReasons.${lower(h.reasonCode) as "other"}`) : ""}{h.reasonNote ? ` — ${h.reasonNote}` : ""}</p>}
-                </li>
-              ))}
-            </ol>
-          </SectionCard>
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <SectionCard title={t("admin.detail.sections.actions")}>
-            <div className="space-y-2.5">
-              {allowed.has("ACCEPT") && action("accept", t("admin.detail.actions.accept"), <CheckCircle2 aria-hidden className="size-4" />, "primary")}
-              {allowed.has("REJECT") && action("reject", t("admin.detail.actions.reject"), <XCircle aria-hidden className="size-4" />, "danger")}
-              {allowed.has("START_PREPARING") && action("prepare", t("admin.detail.actions.prepare"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
-              {allowed.has("MARK_READY") && action("ready", t("admin.detail.actions.ready"), <PackageCheck aria-hidden className="size-4" />, "primary")}
-              {allowed.has("COLLECT") && action("collect", t("admin.detail.actions.collect"), <ClipboardCheck aria-hidden className="size-4" />, "primary")}
-              {r.status === "READY_FOR_PICKUP" && !allowed.has("COLLECT") && <p className="text-caption text-ink-muted">{t("admin.detail.actions.collectBlocked")}</p>}
-              {allowed.has("CANCEL") && action("cancel", t("admin.detail.actions.cancel"), <Ban aria-hidden className="size-4" />, "danger")}
-              {terminal && <p className="text-label font-normal text-ink-soft">{t("admin.detail.actions.none")}</p>}
-            </div>
-            <p className="text-caption mt-3 text-ink-muted">{t("adminRes.actionsNote")}</p>
-          </SectionCard>
-
-          <SectionCard title={t("admin.detail.sections.customer")}>
-            <dl className="text-label font-normal">
-              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.name")}</dt><dd>{r.contact.firstName} {r.contact.lastName}</dd></div>
-              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.phone")}</dt><dd><a href={`tel:${r.contact.dialCode}${r.contact.phone.replace(/\s/g, "")}`} className="hover:underline">{r.contact.dialCode} {r.contact.phone}</a></dd></div>
-              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.email")}</dt><dd>{r.contact.email ?? "—"}</dd></div>
-              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.account")}</dt><dd>{r.customerId ? <Link href={`/admin/customers/${r.customerId}`} className="font-semibold text-brand-700 underline">{t("adminRes.customerRecord")}</Link> : "—"}</dd></div>
-              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.language")}</dt><dd lang={r.locale}>{t(`admin.detail.dialogs.languageName.${r.locale === "ht" ? "ht" : "fr"}`)}</dd></div>
-              {r.status === "READY_FOR_PICKUP" && <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.expires")}</dt><dd>{r.expiresAt ? fmt.date(r.expiresAt) : <span className="text-ink-muted">{t("admin.detail.labels.noExpiry")}</span>}</dd></div>}
-            </dl>
-            <p className="text-caption mt-3 text-ink-muted">{r.terms ? t("adminRes.terms", { version: r.terms.version ?? t("adminCommon.none"), date: fmt.dateTime(r.terms.acceptedAt) }) : t("adminRes.termsNone")}</p>
-          </SectionCard>
-
-          <SectionCard title={t("admin.detail.sections.payment")}>
-            <PaymentPanel reservation={r} onChanged={reload} />
-          </SectionCard>
-
-          <SectionCard title={t("adminNotif.onReservation")}>
-            <ReservationMessages reservationId={r.id} />
-          </SectionCard>
-
-          <SectionCard title={t("admin.detail.snapshot.title")}>
-            <p className="text-caption mb-3 text-ink-soft">{t("adminRes.pickupSnapshotNote")}</p>
-            {pickup?.location?.storeName ? (
-              <PickupInfo location={toPickupLocation(pickup.location)} instructions={toPickupInstructions(pickup.instructions)} status={lower(r.status)} localeOverride={(r.locale === "ht" ? "ht" : "fr") as Locale} />
-            ) : <p className="text-label font-normal text-ink-soft">{t("pickup.snapshotMissing")}</p>}
-            {pickup?.capturedAt && <p className="text-caption mt-3 text-ink-muted">{t("admin.detail.snapshot.capturedAt", { date: fmt.dateTime(pickup.capturedAt) })}</p>}
-          </SectionCard>
-
           <SectionCard title={t("admin.detail.sections.notes")}>
             <div className="space-y-4">
               <div>
@@ -157,6 +124,50 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
               </div>
             </div>
           </SectionCard>
+
+          <SectionCard title={t("admin.detail.sections.history")}>
+            <ol className="space-y-3">
+              {[...r.history].reverse().map((h, i) => (
+                <li key={`${h.at}-${i}`} className="border-l-2 border-line pl-3">
+                  <p className="text-label font-semibold">{h.from ? `${t(`status.${lower(h.from)}`)} → ` : ""}{t(`status.${lower(h.to)}`)}</p>
+                  <p className="text-caption text-ink-muted">{fmt.dateTime(h.at)} · {t(`adminRes.actor.${h.actor.kind as "STAFF"}`)}{h.actor.userId ? ` · ${h.actor.userId.slice(0, 8)}` : ""}</p>
+                  {(h.reasonCode || h.reasonNote) && <p className="text-caption mt-1 text-ink-soft">{h.reasonCode ? t(`rejectReasons.${lower(h.reasonCode) as "other"}`) : ""}{h.reasonNote ? ` — ${h.reasonNote}` : ""}</p>}
+                </li>
+              ))}
+            </ol>
+          </SectionCard>
+        </div>
+
+        <div className="min-w-0 space-y-6">
+          <SectionCard title={t("admin.detail.sections.payment")}>
+            <PaymentPanel reservation={r} onChanged={reload} />
+          </SectionCard>
+
+          <SectionCard title={t("admin.detail.sections.customer")}>
+            <dl className="text-label font-normal">
+              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.name")}</dt><dd>{r.contact.firstName} {r.contact.lastName}</dd></div>
+              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.phone")}</dt><dd><a href={`tel:${r.contact.dialCode}${r.contact.phone.replace(/\s/g, "")}`} className="hover:underline">{r.contact.dialCode} {r.contact.phone}</a></dd></div>
+              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.email")}</dt><dd>{r.contact.email ?? "—"}</dd></div>
+              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.account")}</dt><dd>{r.customerId ? <Link href={`/admin/customers/${r.customerId}`} className="font-semibold text-brand-700 underline">{t("adminRes.customerRecord")}</Link> : "—"}</dd></div>
+              <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.language")}</dt><dd lang={r.locale}>{t(`admin.detail.dialogs.languageName.${r.locale === "ht" ? "ht" : "fr"}`)}</dd></div>
+              {r.status === "READY_FOR_PICKUP" && <div className={row}><dt className="text-ink-soft">{t("admin.detail.labels.expires")}</dt><dd>{r.expiresAt ? fmt.date(r.expiresAt) : <span className="text-ink-muted">{t("admin.detail.labels.noExpiry")}</span>}</dd></div>}
+            </dl>
+            <p className="text-caption mt-3 text-ink-muted">{r.terms ? t("adminRes.terms", { version: r.terms.version ?? t("adminCommon.none"), date: fmt.dateTime(r.terms.acceptedAt) }) : t("adminRes.termsNone")}</p>
+          </SectionCard>
+
+
+          <SectionCard title={t("adminNotif.onReservation")}>
+            <ReservationMessages reservationId={r.id} />
+          </SectionCard>
+
+          <SectionCard title={t("admin.detail.snapshot.title")}>
+            <p className="text-caption mb-3 text-ink-soft">{t("adminRes.pickupSnapshotNote")}</p>
+            {pickup?.location?.storeName ? (
+              <PickupInfo location={toPickupLocation(pickup.location)} instructions={toPickupInstructions(pickup.instructions)} status={lower(r.status)} localeOverride={(r.locale === "ht" ? "ht" : "fr") as Locale} />
+            ) : <p className="text-label font-normal text-ink-soft">{t("pickup.snapshotMissing")}</p>}
+            {pickup?.capturedAt && <p className="text-caption mt-3 text-ink-muted">{t("admin.detail.snapshot.capturedAt", { date: fmt.dateTime(pickup.capturedAt) })}</p>}
+          </SectionCard>
+
         </div>
       </div>
 

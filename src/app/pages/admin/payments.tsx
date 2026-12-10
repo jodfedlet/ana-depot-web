@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/features/admin/page-header";
 import { PaymentsView } from "@/features/admin/payments";
 import { Seo } from "@/components/seo/seo";
 import { useT } from "@/i18n/provider";
@@ -7,10 +8,7 @@ export function Component() {
   return (
     <>
       <Seo area="admin" title={t("admin.payments.title")} />
-      <header className="mb-6">
-        <h1 className="text-h1">{t("admin.payments.title")}</h1>
-        <p className="text-body mt-1 text-ink-soft">{t("admin.payments.subtitle")}</p>
-      </header>
+      <AdminPageHeader title={t("admin.payments.title")} description={t("admin.payments.subtitle")} />
       <PaymentsView />
     </>
   );

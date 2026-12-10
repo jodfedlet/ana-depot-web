@@ -17,8 +17,10 @@ export function Component() {
     <>
       <Seo path={`/info/${slug}`} title={t(page.key)} description={descriptionKey ? t(descriptionKey) : undefined} />
       <PageHeader crumbs={[{ label: t("catalog.home"), href: "/" }, { label: t(page.key) }]} eyebrow={t("footer.help")} title={t(page.key)} />
-      <div className="container-page max-w-3xl py-2 sm:py-6">
-        <InfoBody slug={slug} />
+      <div className="container-page py-2 sm:py-6">
+        <div className="max-w-3xl">
+          <InfoBody slug={slug} />
+        </div>
       </div>
     </>
   );

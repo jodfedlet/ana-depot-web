@@ -68,7 +68,7 @@ export function InventoryView() {
         <p className="mt-1">{t("admin.inventory.explain")} {t("adminInv.shared")}</p>
       </details>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2 lg:col-span-1">
+        <div className="relative self-end sm:col-span-2 lg:col-span-1">
           <label htmlFor="iq" className="sr-only">{t("admin.inventory.search")}</label>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
           <input id="iq" type="search" defaultValue={q} key={q} placeholder={t("admin.inventory.search")} onKeyDown={(e) => { if (e.key === "Enter") url.set({ q: (e.target as HTMLInputElement).value || undefined }); }} onBlur={(e) => { if (e.target.value !== q) url.set({ q: e.target.value || undefined }); }} className={`${field} w-full pl-9`} />
@@ -81,7 +81,7 @@ export function InventoryView() {
       </div>
 
       {(missing.data?.items.length ?? 0) > 0 || productId ? (
-        <section aria-labelledby="miss-t" className="rounded-card border border-warning-fg/30 bg-warning-bg p-4">
+        <section aria-labelledby="miss-t" className="border-l-3 border-warning-fg bg-warning-bg p-4">
           <h2 id="miss-t" className="text-label font-semibold text-warning-fg">{t("adminInv.missingTitle")}</h2>
           <p className="text-caption mt-1 text-ink-soft">{t("adminInv.missingText")}</p>
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -99,12 +99,12 @@ export function InventoryView() {
           <div tabIndex={0} className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
             <table className="w-full min-w-[52rem] text-left">
               <caption className="sr-only">{t("admin.inventory.title")}</caption>
-              <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr>
-                <th scope="col" className="px-3 py-3 font-medium">{t("admin.inventory.columns.product")}</th>
-                <th scope="col" className="px-3 py-3 font-medium">{t("admin.inventory.columns.state")}</th>
-                {(["onHand", "reserved", "available"] as const).map((c) => <th key={c} scope="col" className="px-3 py-3 text-right font-medium">{t(`admin.inventory.columns.${c}`)}</th>)}
-                <th scope="col" className="px-3 py-3 text-right font-medium">{t("adminInv.threshold")}</th>
-                <th scope="col" className="px-3 py-3 text-right font-medium">{t("admin.inventory.columns.actions")}</th>
+              <thead className="text-caption border-b border-ink text-ink-soft"><tr>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.inventory.columns.product")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.inventory.columns.state")}</th>
+                {(["onHand", "reserved", "available"] as const).map((c) => <th key={c} scope="col" className="px-3 py-2.5 text-right font-semibold">{t(`admin.inventory.columns.${c}`)}</th>)}
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("adminInv.threshold")}</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("admin.inventory.columns.actions")}</th>
               </tr></thead>
               <tbody className="divide-y divide-line">
                 {res.data.items.map((p) => (

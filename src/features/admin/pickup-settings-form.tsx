@@ -185,7 +185,7 @@ function PickupSettingsForm({ settings, version, hoursAreDefault, onReload }: { 
 
       {/* Unsaved changes bar */}
       {dirty && (
-        <div role="region" aria-label={t("admin.pickupSettings.unsaved.bar")} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 shadow-float backdrop-blur lg:left-64">
+        <div role="region" aria-label={t("admin.pickupSettings.unsaved.bar")} className="fixed inset-x-0 bottom-0 z-30 border-t border-ink bg-surface px-4 py-3 shadow-float lg:left-[15.5rem]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
             <p className="text-label font-semibold text-warning-fg">{t("admin.pickupSettings.unsaved.bar")}</p>
             <div className="flex gap-2">

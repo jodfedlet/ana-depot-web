@@ -30,11 +30,11 @@ export function ManualPaymentsQueue() {
   return (
     <div className="space-y-4">
       <p className="text-label font-normal text-ink-soft">{t("admin.manualPay.queueIntro", { count: count.data?.awaitingDecision ?? 0 })}</p>
-      <form onSubmit={(e) => { e.preventDefault(); url.set({ q: (new FormData(e.currentTarget).get("q") as string) || undefined, page: undefined }); }} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <form onSubmit={(e) => { e.preventDefault(); url.set({ q: (new FormData(e.currentTarget).get("q") as string) || undefined, page: undefined }); }} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-2 xl:grid-cols-4">
         <div><label htmlFor="mq" className="text-caption mb-1 block text-ink-muted">{t("admin.manualPay.filterReference")}</label><input id="mq" name="q" defaultValue={q} className={`${field} w-full`} /></div>
         <div><label htmlFor="mm" className="text-caption mb-1 block text-ink-muted">{t("admin.manualPay.filterMethod")}</label><select id="mm" value={method} onChange={(e) => url.set({ method: e.target.value || undefined, page: undefined })} className={`${field} w-full`}><option value="">{t("admin.manualPay.allMethods")}</option><option value="MONCASH">{t("admin.manualPay.method.MONCASH")}</option><option value="NATCASH">{t("admin.manualPay.method.NATCASH")}</option></select></div>
         <div><label htmlFor="ms" className="text-caption mb-1 block text-ink-muted">{t("admin.manualPay.filterStatus")}</label><select id="ms" value={status} onChange={(e) => url.set({ status: e.target.value || undefined, page: undefined })} className={`${field} w-full`}><option value="">{t("admin.list.allStatuses")}</option><option value="RECEIPT_SUBMITTED,UNDER_REVIEW">{t("admin.manualPay.needsReview")}</option>{STATUSES.map((s) => <option key={s} value={s}>{t(`admin.manualPay.status.${s}`)}</option>)}</select></div>
-        <div className="flex items-end gap-2"><Button type="submit" variant="outline">{t("admin.manualPay.search")}</Button><RefreshButton onClick={res.reload} loading={res.loading} /></div>
+        <div className="flex min-w-0 flex-wrap items-end gap-2"><Button type="submit" variant="outline">{t("admin.manualPay.search")}</Button><RefreshButton onClick={res.reload} loading={res.loading} /></div>
       </form>
       {res.error != null && !res.data ? <AdminErrorState error={res.error} onRetry={res.reload} /> : !res.data ? <Skeleton className="h-64 w-full" /> : (
         <>
@@ -45,13 +45,13 @@ export function ManualPaymentsQueue() {
             <div tabIndex={0} className="overflow-x-auto rounded-card border border-line bg-surface">
               <table className="w-full min-w-[46rem] text-left">
                 <caption className="sr-only">{t("admin.manualPay.queueTitle")}</caption>
-                <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("admin.manualPay.colReference")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("admin.manualPay.colCustomer")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("admin.manualPay.colMethod")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("admin.manualPay.colStatus")}</th>
-                  <th scope="col" className="px-3 py-3 text-right font-medium">{t("admin.manualPay.colAmount")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("admin.manualPay.colUpdated")}</th>
+                <thead className="text-caption border-b border-ink text-ink-soft"><tr>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.manualPay.colReference")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.manualPay.colCustomer")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.manualPay.colMethod")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.manualPay.colStatus")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("admin.manualPay.colAmount")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.manualPay.colUpdated")}</th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {res.data.items.map((item) => (

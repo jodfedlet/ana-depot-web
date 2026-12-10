@@ -39,7 +39,7 @@ export function PaymentAttemptsView() {
   return (
     <div className="space-y-4">
       <p className="text-caption text-ink-soft">{t("adminPay.attemptsNote")}</p>
-      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
+      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-3">
         <div><label htmlFor="astatus" className="text-caption mb-1 block text-ink-muted">{t("admin.products.status")}</label><select id="astatus" value={status} onChange={(e) => url.set({ astatus: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("adminPay.allStatuses")}</option>{STATUSES.map((s) => <option key={s} value={s}>{t(`adminPay.attemptStatus.${s}`)}</option>)}</select></div>
         <div className="flex items-end"><label className="text-label inline-flex min-h-11 items-center gap-2 font-normal"><input type="checkbox" checked={attention === "true"} onChange={(e) => url.set({ attention: e.target.checked ? "true" : undefined })} className="size-4" />{t("adminPay.onlyAttention")}</label></div>
         <div className="flex items-end"><RefreshButton onClick={res.reload} loading={res.loading} /></div>
@@ -66,10 +66,10 @@ export function PaymentAttemptsView() {
             <div tabIndex={0} className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block" aria-busy={res.loading}>
               <table className="w-full min-w-[52rem] text-left">
                 <caption className="sr-only">{t("adminPay.attemptsTitle")}</caption>
-                <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("adminPay.columns.created")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminPay.columns.reservation")}</th>
-                  <th scope="col" className="px-3 py-3 text-right font-medium">{t("adminPay.columns.amount")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminPay.columns.status")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("adminPay.columns.session")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminPay.columns.intent")}</th>
+                <thead className="text-caption border-b border-ink text-ink-soft"><tr>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.columns.created")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.columns.reservation")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("adminPay.columns.amount")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.columns.status")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.columns.session")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.columns.intent")}</th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {res.data.items.map((a) => (

@@ -1,3 +1,4 @@
+import { ImageOff } from "lucide-react";
 import Image from "@/components/ui/smart-image";
 import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { cn } from "@/lib/cn";
@@ -16,9 +17,11 @@ export function ProductImage({
   className?: string;
 }) {
   if (!image.src || image.src === PLACEHOLDER_IMAGE) {
+    // No photograph yet: the depot door stands empty. Never a picture of something else; the article's name stays its accessible name.
     return (
-      <div className={cn("relative grid aspect-square place-items-center overflow-hidden bg-sand-100 px-4 text-center", className)}>
-        <p className="font-display text-lg leading-snug text-brand-800 sm:text-xl">{image.alt}</p>
+      <div role="img" aria-label={image.alt} className={cn("relative aspect-square overflow-hidden bg-sand-100", className)}>
+        <span aria-hidden className="absolute bottom-0 left-1/2 h-[68%] w-[56%] -translate-x-1/2 rounded-t-full bg-sand-200/70" />
+        <ImageOff aria-hidden strokeWidth={1.25} className="absolute bottom-[22%] left-1/2 size-[18%] -translate-x-1/2 text-ink-muted/60" />
       </div>
     );
   }

@@ -94,7 +94,26 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
   ] },
 ];
 
-function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: AdminSignals }) {
+const isActive = (pathname: string, { href, exact, alsoActive }: NavItem) => (exact ? pathname === href : pathname.startsWith(href) || (alsoActive ?? []).some((p) => pathname.startsWith(p)));
+
+/** Where the person is, as "group / section", said in the top bar. */
+function Context() {
+  const t = useT();
+  const pathname = usePathname();
+  for (const group of navGroups) {
+    const item = group.items.find((i) => isActive(pathname, i));
+    if (item) return (
+      <p className="text-label hidden min-w-0 truncate font-normal text-ink-muted sm:block">
+        <span>{t(group.key)}<span aria-hidden className="mx-2 text-line-strong">/</span></span>
+        <span className="font-semibold text-ink">{t(item.key)}</span>
+      </p>
+    );
+  }
+  return <p className="text-label hidden min-w-0 truncate font-semibold sm:block">{t("admin.brand")}</p>;
+}
+
+/** `deep` is the sidebar on the brand surface; the phone drawer uses the light one. */
+function NavList({ onNavigate, signals, deep = false }: { onNavigate?: () => void; signals: AdminSignals; deep?: boolean }) {
   const t = useT();
   const pathname = usePathname();
   const { go } = useContext(GuardContext);
@@ -107,21 +126,27 @@ function NavList({ onNavigate, signals }: { onNavigate?: () => void; signals: Ad
         if (!items.length) return null;
         return (
           <div key={group.key}>
-            <p className="text-eyebrow px-3 text-ink-muted">{t(group.key)}</p>
-            <ul className="mt-1 space-y-1">
-              {items.map(({ href, key, icon: Icon, exact, badge, alsoActive }) => {
-                const active = exact ? pathname === href : pathname.startsWith(href) || (alsoActive ?? []).some((p) => pathname.startsWith(p));
+            <p className={cn("text-eyebrow px-3", deep ? "text-brand-200" : "text-ink-muted")}>{t(group.key)}</p>
+            <ul className="mt-1 space-y-px">
+              {items.map((item) => {
+                const { href, key, icon: Icon, badge } = item;
+                const active = isActive(pathname, item);
                 return (
                   <li key={href}>
                     <Link
                       href={href}
                       aria-current={active ? "page" : undefined}
                       onClick={(e) => { e.preventDefault(); onNavigate?.(); go(href); }}
-                      className={cn("text-label flex min-h-11 items-center gap-3 rounded-control px-3", active ? "bg-brand-50 font-semibold text-brand-800" : "font-normal text-ink-soft hover:bg-sand-100 hover:text-ink")}
+                      className={cn(
+                        "text-label flex min-h-11 items-center gap-3 rounded-control px-3 transition-colors lg:min-h-10",
+                        deep
+                          ? active ? "bg-canvas font-semibold text-brand-900" : "font-normal text-brand-50 hover:bg-white/10 hover:text-white"
+                          : active ? "bg-brand-900 font-semibold text-white" : "font-normal text-ink-soft hover:bg-sand-100 hover:text-ink",
+                      )}
                     >
-                      <Icon aria-hidden className="size-[1.125rem]" />
+                      <Icon aria-hidden className="size-[1.125rem] shrink-0" />
                       <span className="flex-1">{t(key)}</span>
-                      {badge && badges[badge] > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white"><span aria-hidden>{badges[badge]}</span></span>}
+                      {badge && badges[badge] > 0 && <span className="grid min-w-5 place-items-center rounded-[0.1875rem] bg-accent-600 px-1.5 text-xs font-bold text-white"><span aria-hidden>{badges[badge]}</span></span>}
                     </Link>
                   </li>
                 );
@@ -178,23 +203,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <GuardContext.Provider value={guard}>
-      <div className="min-h-dvh bg-sand-50 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-4 lg:flex">
-          <div className="px-1 pt-1"><Wordmark href="/admin/dashboard" /><p className="text-eyebrow mt-2 pl-[2.625rem] text-ink-muted">{t("admin.brand")}</p></div>
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}><NavList signals={signals} /></Suspense>
-          <div className="mt-auto"><Link href="/" className="text-label inline-flex min-h-11 items-center px-3 font-semibold text-brand-700 hover:underline">{t("admin.nav.viewStore")} →</Link></div>
+      <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+        {/* the column keeps its colour for the whole page; its content stays in view */}
+        <aside className="on-deep hidden bg-brand-900 text-white lg:block">
+          <div className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto p-3">
+          <div className="px-2 pt-3"><Wordmark href="/admin/dashboard" tone="light" /><p className="text-caption mt-2 pl-[2.625rem] text-brand-200">{t("admin.brand")}</p></div>
+          <Suspense fallback={<Skeleton className="h-40 w-full bg-white/10" />}><NavList signals={signals} deep /></Suspense>
+          <div className="mt-auto border-t border-white/15 pt-2"><Link href="/" className="text-label inline-flex min-h-11 items-center px-3 font-semibold text-white underline-offset-4 hover:underline">{t("admin.nav.viewStore")} →</Link></div>
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-6">
-            <button type="button" onClick={() => setMenuOpen(true)} aria-label={t("admin.nav.openMenu")} aria-haspopup="dialog" className="-ml-1 grid size-11 place-items-center rounded-full hover:bg-sand-100 lg:hidden"><Menu aria-hidden className="size-6" /></button>
-            <span className="text-label min-w-0 truncate font-semibold lg:hidden">{t("admin.brand")}</span>
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 sm:px-6 lg:px-8">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label={t("admin.nav.openMenu")} aria-haspopup="dialog" className="-ml-1 grid size-11 shrink-0 place-items-center rounded-control hover:bg-sand-100 lg:hidden"><Menu aria-hidden className="size-6" /></button>
+            <Context />
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-2">
               <LanguageSelector />
-              <Popover label={alertCount > 0 ? `${t("adminAlerts.label")} (${alertCount})` : t("adminAlerts.label")} trigger={<><BellRing aria-hidden className="size-5" />{alertCount > 0 && <span aria-hidden data-count={alertCount} className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
+              <Popover label={alertCount > 0 ? `${t("adminAlerts.label")} (${alertCount})` : t("adminAlerts.label")} trigger={<><BellRing aria-hidden className="size-5" />{alertCount > 0 && <span aria-hidden data-count={alertCount} className="grid min-w-5 place-items-center rounded-[0.1875rem] bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
                 <StaffAlertsPanel alerts={staffAlerts} />
               </Popover>
-              <Popover label={pendingCount > 0 ? `${t("admin.topbar.notifications")} (${pendingCount})` : t("admin.topbar.notifications")} trigger={<><Bell aria-hidden className="size-5" />{pendingCount > 0 && <span aria-hidden data-count={pendingCount} className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
+              <Popover label={pendingCount > 0 ? `${t("admin.topbar.notifications")} (${pendingCount})` : t("admin.topbar.notifications")} trigger={<><Bell aria-hidden className="size-5" />{pendingCount > 0 && <span aria-hidden data-count={pendingCount} className="grid min-w-5 place-items-center rounded-[0.1875rem] bg-accent-600 px-1.5 text-xs font-bold text-white after:content-[attr(data-count)]" />}</>}>
                 <p className="text-label px-2 py-1.5 font-semibold">{t("admin.topbar.notifications")}</p>
                 {pendingCount === 0 ? <p className="text-label px-2 py-2 font-normal text-ink-soft">{t("admin.topbar.none")}</p> : (
                   <ul>
@@ -206,14 +234,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   </ul>
                 )}
               </Popover>
-              <Popover label={t("admin.topbar.account")} trigger={<><span className="grid size-8 place-items-center rounded-full bg-brand-700 text-sm font-semibold text-white">{session?.name.charAt(0)}</span><ChevronDown aria-hidden className="size-4" /></>}>
+              <Popover label={t("admin.topbar.account")} trigger={<><span className="grid size-8 place-items-center rounded-control bg-brand-900 text-sm font-semibold text-white">{session?.name.charAt(0)}</span><ChevronDown aria-hidden className="size-4" /></>}>
                 <p className="text-label px-2 py-1.5 font-normal text-ink-soft">{t("admin.topbar.signedInAs", { name: session?.name ?? "" })}</p>
                 <Link href="/admin/security" className="text-label flex min-h-11 w-full items-center rounded-control px-2 hover:bg-sand-50">{t("adminSecurity.nav")}</Link>
                 <button type="button" className="text-label flex min-h-11 w-full items-center rounded-control px-2 text-left hover:bg-sand-50" onClick={() => { signingOut.current = true; void signOut(); }}>{t("admin.topbar.signOut")}</button>
               </Popover>
             </div>
           </header>
-          <main id="main" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{mfaRecovered && <Alert tone="warning" className="mb-4"><span>{t("adminSecurity.recoveredBanner")} </span><Link href="/admin/security" className="font-semibold underline">{t("adminSecurity.recoveredLink")}</Link></Alert>}<Suspense fallback={<AdminLoading />}><PageAccess>{children}</PageAccess></Suspense></main>
+          <main id="main" className="mx-auto w-full min-w-0 max-w-[90rem] flex-1 p-4 sm:p-6 lg:p-8">{mfaRecovered && <Alert tone="warning" className="mb-4"><span>{t("adminSecurity.recoveredBanner")} </span><Link href="/admin/security" className="font-semibold underline">{t("adminSecurity.recoveredLink")}</Link></Alert>}<Suspense fallback={<AdminLoading />}><PageAccess>{children}</PageAccess></Suspense></main>
         </div>
       </div>
 

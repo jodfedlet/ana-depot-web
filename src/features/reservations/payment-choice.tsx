@@ -20,7 +20,7 @@ export function PaymentChoice({ methods, value, onChange }: { methods: readonly 
         {options.map((option) => {
           const selected = value === option.id;
           return (
-            <label key={option.id} className={cn("flex min-h-11 cursor-pointer gap-3 rounded-card border p-4", selected ? "border-brand-700 bg-brand-50" : "border-line bg-surface hover:border-line-strong")}>
+            <label key={option.id} className={cn("flex min-h-11 cursor-pointer gap-3 rounded-card border p-4", selected ? "border-ink bg-surface ring-1 ring-ink" : "border-line-strong bg-surface hover:border-ink")}>
               <input type="radio" name="payment-choice" className="mt-1 size-4 shrink-0 accent-brand-700" checked={selected} onChange={() => onChange(option.id)} />
               <span>
                 <span className="text-label block font-semibold">{option.title}</span>

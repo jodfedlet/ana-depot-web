@@ -1,5 +1,5 @@
 
-import { Check, MapPin, Phone, Mail, Clock } from "lucide-react";
+import { Ban, Check, CheckCheck, CircleDot, Clock, Hourglass, Mail, MapPin, PackageCheck, PackageOpen, Phone, ThumbsUp, TimerOff, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { useFormat } from "@/i18n/format";
@@ -26,15 +26,62 @@ const statusTone: Record<ReservationStatus, Tone> = {
 };
 export const reservationStatusTone = statusTone;
 
+/** Every status has its own shape as well as its colour: the difference never rests on colour alone. */
+const statusIcon: Record<ReservationStatus, LucideIcon> = {
+  pending_review: Hourglass,
+  confirmed: ThumbsUp,
+  preparing: PackageOpen,
+  ready_for_pickup: PackageCheck,
+  collected: CheckCheck,
+  rejected: X,
+  cancelled: Ban,
+  expired: TimerOff,
+};
+
 export function ReservationStatusBadge({ status, className }: { status: ReservationStatus; className?: string }) {
   const t = useT();
-  return <Badge tone={statusTone[status]} className={className}>{t(`status.${status}`)}</Badge>;
+  const Icon = statusIcon[status] ?? CircleDot;
+  return <Badge tone={statusTone[status]} className={className}><Icon aria-hidden className="size-3.5 shrink-0" />{t(`status.${status}`)}</Badge>;
 }
 
 const payTone: Record<PaymentStatus, Tone> = { unpaid: "neutral", partial: "warning", paid: "success" };
+const payIcon: Record<PaymentStatus, LucideIcon> = { unpaid: CircleDot, partial: Hourglass, paid: Check };
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   const t = useT();
-  return <Badge tone={payTone[status]}>{t(`paymentStatus.${status}`)}</Badge>;
+  const Icon = payIcon[status] ?? CircleDot;
+  return <Badge tone={payTone[status]}><Icon aria-hidden className="size-3.5 shrink-0" />{t(`paymentStatus.${status}`)}</Badge>;
+}
+
+/**
+ * The four stages a reservation passes through, with where this one stands. Presentation of the status the SERVER gave — "preparing" belongs to the accepted
+ * stage — and nothing else: a rejected, cancelled or expired reservation has left the path and shows no stages (its status says so on its own).
+ */
+const STAGES = ["pending_review", "confirmed", "ready_for_pickup", "collected"] as const;
+const stageOf: Partial<Record<ReservationStatus, number>> = { pending_review: 0, confirmed: 1, preparing: 1, ready_for_pickup: 2, collected: 3 };
+
+export function ReservationProgress({ status, className }: { status: ReservationStatus; className?: string }) {
+  const t = useT();
+  const at = stageOf[status];
+  if (at === undefined) return null;
+  return (
+    // the status badge and the "what happens next" sentence say the same thing in words: the track is a picture of it
+    <ol aria-hidden className={cn("grid grid-cols-4", className)}>
+      {STAGES.map((stage, i) => {
+        const done = i < at || status === "collected";
+        const current = i === at && !done;
+        const Icon = statusIcon[i === 1 && status === "preparing" ? "preparing" : stage];
+        return (
+          <li key={stage} className="relative flex min-w-0 flex-col items-center gap-2 px-0.5 text-center">
+            {i > 0 && <span className={cn("absolute right-1/2 top-5 h-0.5 w-full -translate-y-1/2", i <= at ? "bg-brand-700" : "bg-line")} />}
+            <span className={cn("relative z-[1] grid size-10 place-items-center rounded-full border-2", done ? "border-brand-700 bg-brand-700 text-white" : current ? "border-brand-700 bg-surface text-brand-700 ring-4 ring-brand-100" : "border-line bg-surface text-ink-muted")}>
+              {done ? <Check className="size-5" strokeWidth={3} /> : <Icon className="size-5" />}
+            </span>
+            <span className={cn("text-caption hyphens-auto break-words leading-tight", current || (done && i === at) ? "font-semibold text-ink" : "text-ink-muted")}>{t(`status.${i === 1 && status === "preparing" ? "preparing" : stage}`)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** Where and when to collect, plus the instructions that apply at the reservation's current stage. */
@@ -177,10 +224,11 @@ export function Timeline({ entries, label, internalLabel, storeMessageLabel }: {
   );
 }
 
+/** A titled block of a reservation page: a white sheet whose heading sits on a rule. */
 export function SectionCard({ title, children, className, action }: { title: string; children: ReactNode; className?: string; action?: ReactNode }) {
   return (
-    <section className={cn("rounded-card border border-line bg-surface p-5 shadow-card", className)}>
-      <div className="-mx-5 -mt-1 mb-4 flex items-center justify-between gap-3 border-b border-line px-5 pb-3">
+    <section className={cn("rounded-card border border-line bg-surface p-4 sm:p-5", className)}>
+      <div className="-mx-4 -mt-1 mb-4 flex items-center justify-between gap-3 border-b border-line px-4 pb-3 sm:-mx-5 sm:px-5">
         <h2 className="text-h3">{title}</h2>
         {action}
       </div>

@@ -1,10 +1,10 @@
-/* Self-contained on purpose (it is shown when nothing else can load). Values mirror the design tokens in src/app/globals.css. */
-:root{--canvas:#fbf9f6;--surface:#fff;--ink:#1c1b19;--soft:#55524b;--line:#e5dfd4;--brand:#0f4640;--brand-hover:#0b3732}
+/* Self-contained on purpose (it is shown when nothing else can load). Values mirror the design tokens in src/styles/globals.css. */
+:root{--canvas:#f8f5ee;--surface:#fff;--ink:#16201e;--soft:#46504d;--line:#e2dbcc;--brand:#0f4640;--brand-hover:#0b3732}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--canvas);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{width:100%;max-width:30rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px}
-.mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:6px;background:var(--brand);color:#fff;font:600 .8rem Georgia,serif}
-h1{font:600 1.375rem/1.25 Georgia,serif;margin:16px 0 8px}
+main{width:100%;max-width:30rem;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--ink);border-radius:6px;padding:24px}
+.mark{display:block;width:40px;height:40px}
+h1{font:700 1.5rem/1.2 system-ui,sans-serif;letter-spacing:-.02em;margin:16px 0 8px}
 p{margin:0 0 12px;color:var(--soft)}
 section+section{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}

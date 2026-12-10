@@ -82,100 +82,33 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   const launch = launchReadiness({ pickup, canReadSettings: canSettings, activeProducts: overview.activeProducts });
 
   return (
-    <div className="space-y-6" aria-busy={res.loading}>
+    <div className="space-y-8" aria-busy={res.loading}>
       {res.error != null && <AdminErrorState error={res.error} onRetry={res.reload} />}
       <NotificationsAlert />
-      <PeriodFilter from={from} to={to} onChange={(p) => url.set({ from: p.from || undefined, to: p.to || undefined })}>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {([
-            ["presetToday", today, today],
-            ["preset7", shift(6), today],
-            ["preset30", shift(29), today],
-            ["presetMonth", `${today.slice(0, 8)}01`, today],
-          ] as const).map(([key, start, end]) => (
-            <button key={key} type="button" onClick={() => url.set({ from: start, to: end })} className="text-label min-h-9 rounded-control border border-line-strong bg-surface px-3 font-semibold text-ink hover:border-brand-700">{t(`adminDash.${key}`)}</button>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <RefreshButton onClick={res.reload} loading={res.loading} />
-          <p role="status" className="text-caption text-ink-soft">{t("adminDash.periodShown", { from: overview.period.from, to: overview.period.to })} · {t("adminCommon.updatedAt", { time: fmt.dateTime(loadedAt.toISOString()) })}</p>
-        </div>
-      </PeriodFilter>
 
-      <section aria-labelledby="launch-title" className="rounded-card border border-line bg-surface p-5">
-        <h2 id="launch-title" className="text-h3">{t("adminDash.launchTitle")}</h2>
-        <p className="text-caption mt-1 text-ink-soft">{t("adminDash.launchNote")}</p>
-        <ul className="mt-4 divide-y divide-line">
-          {launch.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-              <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>
-              <span className={`text-caption font-semibold ${item.status === "ready" ? "text-brand-700" : item.status === "missing" ? "text-warning-fg" : "text-ink-muted"}`}>{t(item.status === "ready" ? "adminDash.launchReady" : item.status === "missing" ? "adminDash.launchMissing" : "adminDash.launchUnknown")}</span>
-              {item.id === "policies" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchPoliciesReady")}</p>}
-            </li>
-          ))}
-        </ul>
-      </section>
-
+      {/* What is happening now: the open orders as the path they travel, oldest stage first. */}
       <section aria-labelledby="open-title">
-        <h2 id="open-title" className="text-h3">{t("adminDash.openNow")}</h2>
-        <p className="text-caption mt-1 text-ink-soft">{t("adminDash.openNowNote")}</p>
-        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 id="open-title" className="text-h3">{t("adminDash.openNow")}</h2>
+          <p className="text-caption text-ink-soft">{t("adminDash.openNowNote")}</p>
+        </div>
+        <ol className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line lg:grid-cols-4">
           {OPEN.map((s) => (
-            <li key={s}>
-              <Link href={`/admin/reservations?status=${s}`} className="group relative block h-full overflow-hidden rounded-card border border-line bg-surface p-4 hover:border-line-strong">
+            <li key={s} className="bg-surface">
+              <Link href={`/admin/reservations?status=${s}`} className="group relative flex h-full flex-col justify-between gap-2 p-4 hover:bg-sand-50 sm:p-5">
                 <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", toneBar[reservationStatusTone[lower(s)]])} />
-                <p className="text-caption text-ink-soft group-hover:text-ink">{t(`status.${lower(s)}`)}</p>
-                <p className="mt-1 font-display text-3xl tabular-nums">{overview.openNow[s] ?? 0}</p>
+                <p className="text-label font-normal text-ink-soft underline-offset-4 group-hover:text-ink group-hover:underline">{t(`status.${lower(s)}`)}</p>
+                <p className="text-figure text-[2.5rem]">{overview.openNow[s] ?? 0}</p>
               </Link>
             </li>
           ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="created-title">
-        <h2 id="created-title" className="text-h3">{t("adminDash.createdTitle")}</h2>
-        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-          {reservationStatuses.map((s) => (
-            <li key={s} className="rounded-card border border-line bg-surface p-4">
-              <p className="text-caption text-ink-soft">{t(`status.${s}`)}</p>
-              <p className="mt-1 font-display text-2xl tabular-nums">{overview.reservationsCreated[s.toUpperCase()] ?? 0}</p>
-            </li>
-          ))}
-        </ul>
+        </ol>
       </section>
 
       {sectionError != null && <AdminErrorState error={sectionError} onRetry={res.reload} />}
 
-      <section aria-labelledby="charts-title" className="rounded-card border border-line bg-surface">
-        <h2 id="charts-title" className="text-h3 border-b border-line px-5 py-4">{t("adminDash.chartReservations")}</h2>
-        <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <ReservationTrend sales={sales} />
-          <RevenueTrend sales={sales} />
-        </div>
-        <div className="border-t border-line">
-          <h3 className="text-label px-5 pt-4 font-semibold">{t("adminDash.chartStatus")}</h3>
-          <StatusDonut report={reservationReport} />
-        </div>
-      </section>
-
-      <section aria-labelledby="money-title">
-        <h2 id="money-title" className="text-h3">{t("adminDash.money")}</h2>
-        <p className="text-caption mt-1 text-ink-soft">{t("adminDash.moneyNote")}</p>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          <li className="rounded-card border border-line bg-surface p-4">
-            <p className="text-caption font-medium text-ink-soft">{t("adminDash.received")}</p>
-            <div className="mt-2 text-lg"><CurrencyFigures values={overview.paymentsNet} /></div>
-            <p className="text-caption mt-2 text-ink-muted">{t("adminDash.receivedNote")}</p>
-          </li>
-          <li className="rounded-card border border-line bg-surface p-4">
-            <p className="text-caption font-medium text-ink-soft">{t("adminDash.collected")}</p>
-            <div className="mt-2 text-lg"><CurrencyFigures values={overview.collected} /></div>
-            <p className="text-caption mt-2 text-ink-muted">{t("adminDash.collectedNote")}</p>
-          </li>
-        </ul>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-2">
+      {/* What needs a person next. */}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <section aria-labelledby="attn-title" className="rounded-card border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 id="attn-title" className="text-h3">{t("adminDash.needsAttention")} <Badge tone="warning" className="ml-1">{overview.openNow.PENDING_REVIEW ?? 0}</Badge></h2>
@@ -217,23 +150,9 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
         </section>
       </div>
 
-      <section aria-labelledby="top-title" className="rounded-card border border-line bg-surface">
-        <div className="border-b border-line px-5 py-4"><h2 id="top-title" className="text-h3">{t("adminDash.topProducts")}</h2><p className="text-caption mt-1 text-ink-muted">{t("adminDash.topProductsNote")}</p></div>
-        {top.rows.length === 0 ? <p className="text-label px-5 py-8 text-center font-normal text-ink-soft">{t("adminDash.topEmpty")}</p> : (
-          <div tabIndex={0} className="overflow-x-auto">
-            <table className="text-label w-full min-w-[32rem] text-left font-normal">
-              <thead className="text-caption text-ink-muted"><tr><th scope="col" className="px-5 py-2 font-medium">{t("adminDash.productName")}</th><th scope="col" className="px-3 py-2 font-medium">{t("adminDash.productsCurrency")}</th><th scope="col" className="px-3 py-2 text-right font-medium">{t("adminDash.productQty")}</th><th scope="col" className="px-5 py-2 text-right font-medium">{t("adminDash.productRevenue")}</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {top.rows.map((r) => (
-                  <tr key={`${r.productId}-${r.currency}`}><th scope="row" className="px-5 py-2.5 font-normal"><Link href={`/admin/products/${r.productId}`} className="hover:underline">{r.name}</Link> <span className="text-caption text-ink-muted">{r.sku}</span></th><td className="px-3 py-2.5">{r.currency}</td><td className="px-3 py-2.5 text-right tabular-nums">{r.quantity}</td><td className="text-price px-5 py-2.5 text-right">{money(r.revenue, r.currency)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      {/* Operational issues: stock, pickup, what is still missing before opening. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
         <section aria-labelledby="stk-t" className="rounded-card border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-5 py-4"><h2 id="stk-t" className="text-h3">{t("adminDash.stock")}</h2><Link href="/admin/inventory" className="text-label font-semibold text-brand-700 hover:underline">{t("admin.dashboard.viewInventory")}</Link></div>
           <dl className="grid grid-cols-2 gap-px bg-line text-center sm:grid-cols-5">
@@ -254,17 +173,6 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
           <p className="text-caption border-t border-line px-5 py-3 text-ink-muted">{t("adminDash.activeProducts")} : {overview.activeProducts} · {t("adminDash.newCustomers")} : {overview.newCustomers}</p>
         </section>
 
-        <div className="space-y-6">
-          {pickup && (
-          <section aria-labelledby="pk-title" className="rounded-card border border-line bg-surface p-5">
-            <h2 id="pk-title" className="text-h3 flex items-center gap-2"><MapPin aria-hidden className="size-4" />{t("adminDash.pickup")}</h2>
-            <div className="mt-3"><Alert tone={pickupState === "on" ? "success" : "warning"} live="polite">{t(pickupState === "on" ? "adminDash.pickupOn" : pickupState === "off" ? "adminDash.pickupOff" : "adminDash.pickupNone")}</Alert></div>
-            {pickupState === "on" && <p className="text-label mt-3 font-normal text-ink-soft">{pickup.location?.storeName} — {pickup.location?.addressLine}, {pickup.location?.city}</p>}
-            <p className="text-caption mt-2 text-ink-muted">{t("adminDash.holdDays", { count: pickup.effectiveHoldPeriodDays ?? pickup.holdPeriodDays ?? 0 })}</p>
-            <ButtonLink href="/admin/settings" variant="outline" size="sm" className="mt-4">{t("adminDash.managePickup")}</ButtonLink>
-          </section>
-          )}
-
           <section aria-labelledby="rc-title" className="rounded-card border border-line bg-surface">
             <h2 id="rc-title" className="text-h3 border-b border-line px-5 py-4">{t("adminDash.recent")}</h2>
             <ul className="divide-y divide-line">
@@ -279,6 +187,109 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
             </ul>
           </section>
         </div>
+        <div className="space-y-6">
+          {pickup && (
+          <section aria-labelledby="pk-title" className="rounded-card border border-line bg-surface p-5">
+            <h2 id="pk-title" className="text-h3 flex items-center gap-2"><MapPin aria-hidden className="size-4" />{t("adminDash.pickup")}</h2>
+            <div className="mt-3"><Alert tone={pickupState === "on" ? "success" : "warning"} live="polite">{t(pickupState === "on" ? "adminDash.pickupOn" : pickupState === "off" ? "adminDash.pickupOff" : "adminDash.pickupNone")}</Alert></div>
+            {pickupState === "on" && <p className="text-label mt-3 font-normal text-ink-soft">{pickup.location?.storeName} — {pickup.location?.addressLine}, {pickup.location?.city}</p>}
+            <p className="text-caption mt-2 text-ink-muted">{t("adminDash.holdDays", { count: pickup.effectiveHoldPeriodDays ?? pickup.holdPeriodDays ?? 0 })}</p>
+            <ButtonLink href="/admin/settings" variant="outline" size="sm" className="mt-4">{t("adminDash.managePickup")}</ButtonLink>
+          </section>
+          )}
+
+      <section aria-labelledby="launch-title" className="rounded-card border border-line bg-surface p-5">
+        <h2 id="launch-title" className="text-h3">{t("adminDash.launchTitle")}</h2>
+        <p className="text-caption mt-1 text-ink-soft">{t("adminDash.launchNote")}</p>
+        <ul className="mt-3 divide-y divide-line">
+          {launch.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+              <span className="text-label">{t(`adminDash.launchItem.${item.id}`)}</span>
+              <span className={`text-caption font-semibold ${item.status === "ready" ? "text-brand-700" : item.status === "missing" ? "text-warning-fg" : "text-ink-muted"}`}>{t(item.status === "ready" ? "adminDash.launchReady" : item.status === "missing" ? "adminDash.launchMissing" : "adminDash.launchUnknown")}</span>
+              {item.id === "policies" && <p className="text-caption basis-full text-ink-soft">{t("adminDash.launchPoliciesReady")}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+        </div>
+      </div>
+
+      {/* The period: everything below follows the dates chosen here. */}
+      <div className="space-y-6 border-t border-ink pt-6">
+      <PeriodFilter from={from} to={to} onChange={(p) => url.set({ from: p.from || undefined, to: p.to || undefined })}>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ["presetToday", today, today],
+            ["preset7", shift(6), today],
+            ["preset30", shift(29), today],
+            ["presetMonth", `${today.slice(0, 8)}01`, today],
+          ] as const).map(([key, start, end]) => (
+            <button key={key} type="button" onClick={() => url.set({ from: start, to: end })} className="text-label min-h-9 rounded-control border border-line-strong bg-surface px-3 font-semibold text-ink hover:border-brand-700">{t(`adminDash.${key}`)}</button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <RefreshButton onClick={res.reload} loading={res.loading} />
+          <p role="status" className="text-caption text-ink-soft">{t("adminDash.periodShown", { from: overview.period.from, to: overview.period.to })} · {t("adminCommon.updatedAt", { time: fmt.dateTime(loadedAt.toISOString()) })}</p>
+        </div>
+      </PeriodFilter>
+
+        <section aria-labelledby="money-title">
+          <h3 id="money-title" className="text-h3">{t("adminDash.money")}</h3>
+          <p className="text-caption mt-1 text-ink-soft">{t("adminDash.moneyNote")}</p>
+          <ul className="mt-3 grid divide-y divide-line rounded-card border border-line bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <li className="p-5">
+              <p className="text-label font-semibold">{t("adminDash.received")}</p>
+              <div className="mt-3 text-xl"><CurrencyFigures values={overview.paymentsNet} /></div>
+              <p className="text-caption mt-3 text-ink-muted">{t("adminDash.receivedNote")}</p>
+            </li>
+            <li className="p-5">
+              <p className="text-label font-semibold">{t("adminDash.collected")}</p>
+              <div className="mt-3 text-xl"><CurrencyFigures values={overview.collected} /></div>
+              <p className="text-caption mt-3 text-ink-muted">{t("adminDash.collectedNote")}</p>
+            </li>
+          </ul>
+        </section>
+        <section aria-labelledby="created-title">
+          <h3 id="created-title" className="text-h3">{t("adminDash.createdTitle")}</h3>
+          <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4 xl:grid-cols-8">
+            {reservationStatuses.map((s) => (
+              <div key={s} className="flex flex-col justify-between gap-1 bg-surface p-3">
+                <dt className="text-caption text-ink-soft">{t(`status.${s}`)}</dt>
+                <dd className="text-figure text-2xl">{overview.reservationsCreated[s.toUpperCase()] ?? 0}</dd>
+              </div>
+            ))}
+            {reservationStatuses.length % 8 !== 0 && <div aria-hidden className="bg-surface" />}
+          </dl>
+        </section>
+      <section aria-labelledby="charts-title" className="rounded-card border border-line bg-surface">
+        <h2 id="charts-title" className="text-h3 border-b border-line px-5 py-4">{t("adminDash.chartReservations")}</h2>
+        <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <ReservationTrend sales={sales} />
+          <RevenueTrend sales={sales} />
+        </div>
+        <div className="border-t border-line">
+          <h3 className="text-label px-5 pt-4 font-semibold">{t("adminDash.chartStatus")}</h3>
+          <StatusDonut report={reservationReport} />
+        </div>
+      </section>
+
+      <section aria-labelledby="top-title" className="rounded-card border border-line bg-surface">
+        <div className="border-b border-line px-5 py-4"><h2 id="top-title" className="text-h3">{t("adminDash.topProducts")}</h2><p className="text-caption mt-1 text-ink-muted">{t("adminDash.topProductsNote")}</p></div>
+        {top.rows.length === 0 ? <p className="text-label px-5 py-8 text-center font-normal text-ink-soft">{t("adminDash.topEmpty")}</p> : (
+          <div tabIndex={0} className="overflow-x-auto">
+            <table className="text-label w-full min-w-[32rem] text-left font-normal">
+              <thead className="text-caption text-ink-muted"><tr><th scope="col" className="px-5 py-2 font-medium">{t("adminDash.productName")}</th><th scope="col" className="px-3 py-2 font-medium">{t("adminDash.productsCurrency")}</th><th scope="col" className="px-3 py-2 text-right font-medium">{t("adminDash.productQty")}</th><th scope="col" className="px-5 py-2 text-right font-medium">{t("adminDash.productRevenue")}</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {top.rows.map((r) => (
+                  <tr key={`${r.productId}-${r.currency}`}><th scope="row" className="px-5 py-2.5 font-normal"><Link href={`/admin/products/${r.productId}`} className="hover:underline">{r.name}</Link> <span className="text-caption text-ink-muted">{r.sku}</span></th><td className="px-3 py-2.5">{r.currency}</td><td className="px-3 py-2.5 text-right tabular-nums">{r.quantity}</td><td className="text-price px-5 py-2.5 text-right">{money(r.revenue, r.currency)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       </div>
     </div>
   );

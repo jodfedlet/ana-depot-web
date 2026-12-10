@@ -1,5 +1,5 @@
 
-import { Lock, PackageSearch } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -64,7 +64,6 @@ export function LookupForm() {
 
   return (
     <div className="mx-auto max-w-lg">
-      <span aria-hidden className="mb-4 grid size-14 place-items-center rounded-full bg-brand-50 text-brand-700"><PackageSearch className="size-7" /></span>
       <h1 className="text-h1">{t("track.lookup.title")}</h1>
       <p className="text-body mt-2 text-ink-soft">{t("track.lookup.intro")}</p>
       {session && (
@@ -72,7 +71,7 @@ export function LookupForm() {
           <Link href="/account/reservations" className="font-semibold underline underline-offset-2">{t("track.lookup.account")}</Link>
         </Alert>
       )}
-      <form method="post" ref={formRef} onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-7">
+      <form method="post" ref={formRef} onSubmit={submit} noValidate className="ticket mt-6 space-y-5 p-5 sm:p-7">
         {failure && <Alert tone="danger" live="assertive" title={t("track.lookup.errorTitle")}>{failure}</Alert>}
         <TextField label={t("track.lookup.reference")} hint={t("track.lookup.referenceHint")} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={reference} onChange={(e) => { setReference(e.target.value); setErrors((x) => ({ ...x, reference: undefined })); }} error={errors.reference} />
         <TextField label={t("track.lookup.phone")} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErrors((x) => ({ ...x, phone: undefined })); }} error={errors.phone} />
@@ -102,7 +101,7 @@ function Gate({ reference, verify }: { reference: string; verify: (phone: string
     <div className="mx-auto max-w-md">
       <h1 className="text-h1">{t("track.gate.title")}</h1>
       <p className="text-body mt-2 text-ink-soft">{t("track.gate.text")}</p>
-      <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-7">
+      <form method="post" onSubmit={submit} noValidate className="ticket mt-6 space-y-5 p-5 sm:p-7">
         <TextField label={t("track.lookup.reference")} value={reference} readOnly />
         <TextField label={t("track.lookup.phone")} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(undefined); }} error={error} />
         <Button type="submit" size="lg" full loading={loading}>{t("track.gate.submit")}</Button>
@@ -138,10 +137,10 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
   const latestMessage = [...view.events].reverse().find((e) => e.note);
   return (
     <div className="space-y-6">
-      <div>
-        <Link href={session ? "/account/reservations" : "/reservations"} className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">← {session ? t("track.detail.allReservations") : t("track.detail.back")}</Link>
+      <div className="border-b border-ink pb-5">
+        <Link href={session ? "/account/reservations" : "/reservations"} className="text-label inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4">← {session ? t("track.detail.allReservations") : t("track.detail.back")}</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-h1" translate="no">{t("track.detail.title", { reference: view.reference })}</h1>
+          <h1 className="text-h1 break-words" translate="no">{t("track.detail.title", { reference: view.reference })}</h1>
           <ReservationStatusBadge status={view.status} />
         </div>
         <p className="text-body mt-1 text-ink-soft">{t("track.detail.submittedOn", { date: fmt.date(view.createdAt) })}</p>
@@ -151,14 +150,14 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
       {view.expiresAt && view.status === "ready_for_pickup" && <Alert tone="info">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</Alert>}
 
       {view.canCancel && (
-        <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+        <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
           <div className="min-w-0"><h2 id="cancel-title" className="text-label font-semibold">{t("track.cancel.title")}</h2><p className="text-caption text-ink-soft">{t("track.cancel.note")}</p></div>
           <CancelReservation reference={view.reference} phone={view.customer.phone} onDone={reload} />
         </section>
       )}
 
       {latestMessage?.note && (
-        <section aria-labelledby="msg-title" className="rounded-card border-l-4 border-brand-600 bg-brand-50 p-4">
+        <section aria-labelledby="msg-title" className="border-l-3 border-brand-700 bg-brand-50 p-4">
           <h2 id="msg-title" className="text-label font-semibold text-brand-700">{t("track.detail.messages")}</h2>
           <p className="text-body mt-1 text-ink">{latestMessage.note}</p>
         </section>

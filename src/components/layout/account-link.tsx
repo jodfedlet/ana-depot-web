@@ -1,4 +1,3 @@
-
 import { User } from "lucide-react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Link } from "@/components/navigation/link";
@@ -16,9 +15,9 @@ export function AccountLink() {
   const me = context.status === "ready" || context.status === "suspended" ? context.me : null;
   const name = me?.profile.displayName ?? null;
   return (
-    <Link href={signedIn ? "/account" : "/auth/login"} aria-busy={(status === "loading" || (signedIn && context.status === "loading")) || undefined} className="text-label hidden min-h-11 items-center gap-2 rounded-full px-2.5 text-ink transition-colors hover:bg-sand-100 sm:inline-flex lg:rounded-control lg:px-3">
-      {signedIn && me ? <UserAvatar name={name ?? me.email} src={me.profile.avatarUrl} /> : <User aria-hidden className="size-[1.4rem] lg:size-5" />}
-      <span className="sr-only lg:not-sr-only max-w-40 truncate">{status === "loading" ? t("nav.account") : signedIn ? (name ? t("nav.accountOf", { name }) : t("nav.account")) : t("nav.signIn")}</span>
+    <Link href={signedIn ? "/account" : "/auth/login"} aria-busy={(status === "loading" || (signedIn && context.status === "loading")) || undefined} className="text-label inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-ink transition-colors hover:bg-sand-100 lg:px-3">
+      {signedIn && me ? <UserAvatar name={name ?? me.email} src={me.profile.avatarUrl} /> : <User aria-hidden className="size-6 lg:size-5" />}
+      <span className="sr-only max-w-40 lg:not-sr-only lg:max-w-48 lg:truncate">{status === "loading" ? t("nav.account") : signedIn ? (name ? t("nav.accountOf", { name }) : t("nav.account")) : t("nav.signIn")}</span>
     </Link>
   );
 }

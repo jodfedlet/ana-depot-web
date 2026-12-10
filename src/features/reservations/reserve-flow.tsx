@@ -153,12 +153,12 @@ export function ReserveFlow() {
   const termsUnknown = policy.loading || policy.error != null; // never guess that terms exist, or that they do not
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-16">
       <div className="min-w-0">
-        <div className="rounded-card border border-line bg-surface px-3 shadow-card sm:px-5"><Stepper steps={stepIds.map((s) => t(`reserve.steps.${s}`))} current={stepIndex} onJump={(i) => setStep(stepIds[i])} /></div>
+        <Stepper steps={stepIds.map((s) => t(`reserve.steps.${s}`))} current={stepIndex} onJump={(i) => setStep(stepIds[i])} />
 
         {/* Compact summary on small screens */}
-        <details className="group mt-4 rounded-card border border-line bg-surface shadow-card lg:hidden">
+        <details className="group mt-4 rounded-card bg-sand-50 lg:hidden">
           <summary className="text-label flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold">
             <span className="inline-flex items-center gap-2">{t("cart.summary")} <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /></span>
             <MoneyTotals totals={totals} />
@@ -166,7 +166,7 @@ export function ReserveFlow() {
           <div className="border-t border-line p-4"><OrderLines lines={cart.lines} /></div>
         </details>
 
-        <div className="mt-4 rounded-panel border border-line bg-surface p-5 shadow-card sm:mt-6 sm:p-7">
+        <div className="mt-6 max-w-2xl sm:mt-8">
           {step === "contact" && (
             <form method="post" ref={formRef} onSubmit={continueContact} noValidate className="space-y-6">
               <h2 ref={headingRef} tabIndex={-1} className={heading}>{t("reserve.contact.title")}</h2>
@@ -201,7 +201,7 @@ export function ReserveFlow() {
                 {pickup.error != null && <ApiErrorState className="py-6" error={pickup.error} onRetry={pickup.reload} />}
                 {pickup.error == null && !view && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-40 w-full" /></div>}
                 {view?.status === "available" && view.location.addressLine && (
-                  <div className="rounded-card border border-line bg-sand-50/70 p-4"><PickupInfo location={view.location} instructions={view.instructions} /></div>
+                  <div className="border-l-3 border-brand-700 bg-surface p-4 sm:p-5"><PickupInfo location={view.location} instructions={view.instructions} /></div>
                 )}
                 {view?.status === "disabled" && (
                   <Alert tone="warning" live="polite" title={t("reserve.pickup.disabledTitle")}>{lt(view.message) || t("pickup.unavailableDefault")}</Alert>
@@ -248,7 +248,7 @@ export function ReserveFlow() {
                 <p className="text-caption mt-2 text-ink-muted">{t("cart.note")}</p>
               </SectionCard>
 
-              <section aria-labelledby="terms-title" className="rounded-card border border-warning-fg/30 bg-warning-bg p-5">
+              <section aria-labelledby="terms-title" className="border-l-3 border-warning-fg bg-warning-bg p-5">
                 <h3 id="terms-title" className="text-h3 text-warning-fg">{t("reserve.review.termsTitle")}</h3>
                 <ul className="text-label mt-3 list-disc space-y-1.5 pl-5 font-normal text-ink">
                   <li>{t("reserve.review.t1")}</li><li>{t("reserve.review.t2")}</li><li>{t("reserve.review.t3")}</li><li>{t(cardOffered ? "reserve.review.t4Both" : "reserve.review.t4")}</li><li>{t("reserve.review.t5")}</li>
@@ -279,11 +279,16 @@ export function ReserveFlow() {
         </div>
       </div>
 
-      <aside aria-label={t("cart.summary")} className="hidden h-fit rounded-panel border border-line bg-surface p-6 shadow-card lg:sticky lg:top-36 lg:block">
-        <h2 className="text-h2 mb-5">{t("cart.summary")}</h2>
-        <OrderLines lines={cart.lines} />
-        <MoneyRows label={t("reserve.review.total")} totals={totals} className="text-label mt-5 border-t border-line pt-4" valueClassName="text-h3" />
-        <div className="text-caption mt-2 text-ink-muted"><PaymentNotice /></div>
+      <aside aria-label={t("cart.summary")} className="ticket hidden h-fit lg:sticky lg:top-32 lg:block">
+        <div className="p-6">
+          <h2 className="text-h2 mb-5">{t("cart.summary")}</h2>
+          <OrderLines lines={cart.lines} />
+        </div>
+        <div aria-hidden className="ticket-tear" />
+        <div className="p-6">
+          <MoneyRows label={t("reserve.review.total")} totals={totals} className="text-label gap-3" valueClassName="text-figure text-2xl" />
+          <div className="text-caption mt-3 text-ink-muted"><PaymentNotice /></div>
+        </div>
       </aside>
     </div>
   );

@@ -45,7 +45,7 @@ export function CartView() {
   const shortage = Object.values(issues).some((i) => i.kind === "unavailable" || i.kind === "insufficient");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-12">
       <div>
         {cart.mixedCurrency && (
           <Alert tone="warning" title={t("cart.mixedTitle")} className="mb-4">
@@ -67,24 +67,24 @@ export function CartView() {
             <Button size="sm" variant="outline" className="mt-3" onClick={() => cart.replace(check.refreshed)}>{t("cart.updatePrices")}</Button>
           </Alert>
         )}
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface px-4 shadow-card sm:px-5" aria-label={t("cart.items")}>
+        <ul className="divide-y divide-line border-b border-line" aria-label={t("cart.items")}>
           {cart.lines.map((line) => {
             const issue = issues[line.key];
             const next = unitPriceFor(line.pricing, line.quantity).next;
             const room = sharedRoom(cart.lines, { ...line, maxQuantity: issue?.kind === "insufficient" ? issue.available : line.maxQuantity });
             const max = room === undefined ? undefined : Math.max(line.pricing.minQty, room);
             return (
-              <li key={line.key} className="grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-3 py-5 sm:grid-cols-[7rem_1fr_auto]">
-                <Link href={`/products/${line.slug}`} className="relative block aspect-square overflow-hidden rounded-card border border-line bg-sand-100">
-                  <Image src={line.image.src} alt={line.image.alt} fill sizes="112px" className="object-cover" />
+              <li key={line.key} className="grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-3 py-5 first:pt-0 sm:grid-cols-[8rem_1fr_auto] sm:gap-x-6">
+                <Link href={`/products/${line.slug}`} className="relative block aspect-square self-start overflow-hidden rounded-card bg-sand-100">
+                  <Image src={line.image.src} alt={line.image.alt} fill sizes="128px" className="object-cover" />
                 </Link>
                 <div className="min-w-0">
                   <h2 className="text-h3"><Link href={`/products/${line.slug}`} className="hover:underline underline-offset-2">{line.name}</Link></h2>
                   {line.variantLabel && <p className="text-caption mt-0.5 text-ink-soft">{line.variantLabel}</p>}
                   <Price price={line.unitPrice} compareAt={line.priceKind !== "retail" && line.pricing.retail > line.unitPrice.amount ? { amount: line.pricing.retail, currency: line.unitPrice.currency } : undefined} unit={line.unit} size="sm" className="mt-1.5" />
-                  {line.priceKind === "wholesale" && <Badge tone="accent" className="mt-2">{t("pricing.wholesaleApplied")}</Badge>}
+                  {line.priceKind === "wholesale" && <Badge className="mt-2 bg-ochre-100 text-ochre-800">{t("pricing.wholesaleApplied")}</Badge>}
                   {next && next.saving > 0 && (
-                    <p className="text-caption mt-2 text-accent-700">{t("pricing.addMore", { more: next.moreNeeded, unit: unitLabel(line.unit, next.moreNeeded), price: formatMoney({ amount: next.unitPrice, currency: line.pricing.currency }, locale) })}</p>
+                    <p className="text-caption mt-2 font-medium text-ochre-800">{t("pricing.addMore", { more: next.moreNeeded, unit: unitLabel(line.unit, next.moreNeeded), price: formatMoney({ amount: next.unitPrice, currency: line.pricing.currency }, locale) })}</p>
                   )}
                   {line.pricing.minQty > 1 && <p className="text-caption mt-1 text-ink-muted">{t("pricing.minOrder", { qty: line.pricing.minQty, unit: unitLabel(line.unit, line.pricing.minQty) })}</p>}
                   {issue?.kind === "unavailable" && <p role="alert" className="text-caption mt-2 font-medium text-danger-fg">{t("cart.lineUnavailable")}</p>}
@@ -94,7 +94,7 @@ export function CartView() {
                 <div className="col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-between">
                   <QuantityStepper size="sm" label={t("cart.qtyOf", { name: line.name })} value={line.quantity} min={line.pricing.minQty} max={max} onChange={(q) => cart.setQuantity(line.key, q)} />
                   <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1">
-                    <p className="text-price text-[1.0625rem]"><span className="sr-only">{t("cart.lineTotal")}</span><MoneyText value={lineTotal(line)} /></p>
+                    <p className="text-price text-[1.125rem]"><span className="sr-only">{t("cart.lineTotal")}</span><MoneyText value={lineTotal(line)} /></p>
                     <button type="button" onClick={() => { cart.remove(line.key); toast.show({ tone: "info", message: t("cart.removedToast", { name: line.name }) }); }} className="text-caption inline-flex min-h-9 items-center gap-1.5 font-medium text-ink-soft hover:text-danger-fg" aria-label={t("cart.removeNamed", { name: line.name })}>
                       <Trash2 aria-hidden className="size-4" /> {t("cart.remove")}
                     </button>
@@ -107,15 +107,17 @@ export function CartView() {
         <ButtonLink href="/products" variant="ghost" className="mt-4 -ml-2"><ArrowLeft aria-hidden className="size-4" />{t("cart.continueBrowsing")}</ButtonLink>
       </div>
 
-      <aside aria-labelledby="summary-title" className="h-fit overflow-hidden rounded-panel border border-line bg-surface shadow-card lg:sticky lg:top-36">
+      {/* The slip: what will be asked at the counter, per currency, never summed across them. */}
+      <aside aria-labelledby="summary-title" className="ticket h-fit lg:sticky lg:top-32">
         <div className="p-5 sm:p-6">
           <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
-          {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-2.5 font-normal text-ink-soft" valueClassName="text-h3 text-ink" />}
-          <p className="text-caption mt-4 border-t border-line pt-4 text-ink-muted">{t("cart.note")}</p>
+          {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-3 font-normal text-ink-soft" valueClassName="text-figure text-2xl text-ink" />}
+          <p className="text-caption mt-4 text-ink-muted">{t("cart.note")}</p>
           {blocked || !online ? <Button size="lg" full className="mt-5" disabled>{t("cart.reserve")}</Button> : <ButtonLink href="/reserve" size="lg" full className="mt-5">{t("cart.reserve")}</ButtonLink>}
           {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
         </div>
-        <ul className="text-caption space-y-2.5 border-t border-line bg-brand-50/60 px-5 py-4 text-ink-soft sm:px-6">
+        <div aria-hidden className="ticket-tear" />
+        <ul className="text-caption space-y-3 p-5 text-ink-soft sm:p-6">
           <li className="flex gap-2.5"><Store aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
           <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-brand-700" />{t("cart.guest")}</li>
         </ul>

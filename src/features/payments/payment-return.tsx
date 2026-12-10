@@ -54,7 +54,7 @@ function Content({ reference, attemptId }: { reference: string; attemptId?: stri
         <h1 className="text-h1 mt-1" translate="no">{reference}</h1>
       </header>
 
-      <section aria-live="polite" className="rounded-card border border-line bg-surface p-5">
+      <section aria-live="polite" className="ticket p-5 sm:p-6">
         <div className="flex gap-3">
           <Icon aria-hidden className={`mt-0.5 size-6 shrink-0 ${status === "SUCCEEDED" ? "text-success-fg" : status === "FAILED" || status === "EXPIRED" ? "text-danger-fg" : "text-brand-700"} ${!status || status === "PENDING" ? "animate-spin" : ""}`} />
           <div>
@@ -70,7 +70,7 @@ function Content({ reference, attemptId }: { reference: string; attemptId?: stri
         )}
       </section>
 
-      <section aria-labelledby="remaining-title" className="rounded-card border border-line bg-surface p-5">
+      <section aria-labelledby="remaining-title" className="border-t border-ink pt-4">
         <h2 id="remaining-title" className="text-h3">{t("onlinePay.return.remaining")}</h2>
         {remaining.length === 0 ? <p className="text-label mt-2 font-normal text-ink-soft">{t("onlinePay.return.allPaid")}</p> : (
           <>
@@ -94,7 +94,7 @@ function AttemptsList({ view }: { view: PaymentStatusView }) {
   const locale = useLocale();
   if (view.attempts.length < 2) return null;
   return (
-    <section aria-labelledby="attempts-title" className="rounded-card border border-line bg-surface p-5">
+    <section aria-labelledby="attempts-title" className="border-t border-ink pt-4">
       <h2 id="attempts-title" className="text-h3">{t("onlinePay.return.attemptsTitle")}</h2>
       <ul className="text-label mt-3 divide-y divide-line font-normal">
         {view.attempts.map((a) => <li key={a.id} className="flex justify-between gap-3 py-2"><span className="tabular-nums">{formatMoney(a.amount, locale)}</span><span className="text-ink-soft">{t(`onlinePay.attemptStatus.${a.status}`)}</span></li>)}
@@ -129,7 +129,7 @@ function PhoneGate({ reference, attemptId }: { reference: string; attemptId?: st
     <div className="mx-auto max-w-md">
       <h1 className="text-h1">{t("onlinePay.return.phoneTitle")}</h1>
       <p className="text-body mt-2 text-ink-soft">{t("onlinePay.return.phoneText")}</p>
-      <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-5 rounded-card border border-line bg-surface p-5">
+      <form method="post" onSubmit={submit} noValidate className="ticket mt-6 space-y-5 p-5 sm:p-6">
         <TextField label={t("track.lookup.reference")} value={reference} readOnly />
         <TextField label={t("track.lookup.phone")} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(undefined); }} error={error} />
         <Button type="submit" size="lg" full loading={loading}>{t("onlinePay.return.phoneSubmit")}</Button>

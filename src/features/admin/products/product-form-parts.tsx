@@ -24,8 +24,8 @@ const msg = (t: ReturnType<typeof useT>, problems: Problems, path: string) => (p
 
 export function Section({ id, title, hint, children, badge }: { id: string; title: string; hint?: string; children: ReactNode; badge?: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-t`} className="scroll-mt-24 rounded-card border border-line bg-surface p-5 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-start gap-3">
+    <section id={id} aria-labelledby={`${id}-t`} className="scroll-mt-24 border-t border-line-strong pt-6 first:border-t-0 first:pt-0 xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-10">
+      <div className="mb-4 flex flex-wrap items-start gap-3 xl:flex-col">
         <div className="min-w-0 flex-1"><h2 id={`${id}-t`} className="text-h3">{title}</h2>{hint && <p className="text-caption mt-0.5 text-ink-soft">{hint}</p>}</div>
         {badge}
       </div>

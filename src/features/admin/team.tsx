@@ -79,11 +79,11 @@ export function TeamView() {
                   <p className="text-caption text-ink-soft">{[m.email, t("adminTeam.joinedOn", { date: fmt.date(m.joinedAt, "short") })].filter(Boolean).join(" · ")}</p>
                   {m.active && <p className={`text-caption ${m.recoveryCodesRemaining > 0 ? "text-ink-soft" : "text-warning-fg"}`} data-testid="recovery-count">{m.recoveryCodesRemaining > 0 ? t("adminSecurity.teamCodes", { count: m.recoveryCodesRemaining }) : t("adminSecurity.teamNoCodes")}</p>}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Badge tone="info" data-testid="member-role">{t(`adminRole.role.${m.role}`)}</Badge>
                   <Badge tone={m.active ? "success" : "neutral"}>{t(m.active ? "adminTeam.active" : "adminTeam.inactive")}</Badge>
                   {m.identityManaged && <Badge tone="neutral" data-testid="member-identity-managed">{t("adminTeam.identityManaged")}</Badge>}
-                  {m.identityManaged && !m.you && <span className="text-caption max-w-56 text-ink-soft">{t("adminTeam.identityManagedHint")}</span>}
+                  {m.identityManaged && !m.you && <span className="text-caption basis-full text-ink-soft sm:max-w-56 sm:basis-auto">{t("adminTeam.identityManagedHint")}</span>}
                   {canEdit(m) && <Button variant="ghost" size="sm" onClick={() => setEditingRole(m)}>{t("adminTeam.changeRole")}</Button>}
                   {canEdit(m) && (m.active
                     ? <Button variant="outline" size="sm" onClick={() => setRemoving(m)}>{t("adminTeam.deactivate")}</Button>

@@ -1,5 +1,5 @@
 
-import { CalendarClock, Check, Copy, PackageOpen } from "lucide-react";
+import { Check, Copy, PackageOpen } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -55,29 +55,24 @@ export function ConfirmationView({ reference }: { reference: string }) {
 
   return (
     <div className="space-y-8">
-      <header className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-warning-bg text-warning-fg"><CalendarClock aria-hidden className="size-6" /></span>
-        <div>
-          <ReservationStatusBadge status={view.status} />
-          <h1 className="text-h1 mt-2">{t("reserve.confirmation.title")}</h1>
-          <p className="text-body mt-2 text-ink-soft">{t("reserve.confirmation.lead")}</p>
-        </div>
+      <header className="border-b border-ink pb-5">
+        <ReservationStatusBadge status={view.status} />
+        <h1 className="text-h1 mt-3 text-balance">{t("reserve.confirmation.title")}</h1>
+        <p className="text-body mt-2 max-w-xl text-ink-soft">{t("reserve.confirmation.lead")}</p>
       </header>
 
       {view.status === "pending_review" && <Alert tone="warning" title={t("reserve.confirmation.notConfirmedTitle")}>{t("reserve.confirmation.notConfirmedText")}</Alert>}
 
-      <ReservationStatusPanel view={view} />
-
-      <section aria-labelledby="ref-title" className="rounded-panel bg-brand-800 p-6 text-center text-white shadow-raised sm:p-8">
-        <h2 id="ref-title" className="text-eyebrow text-brand-200">{t("reserve.confirmation.reference")}</h2>
-        <p className="mt-3 select-all break-all font-display text-4xl tracking-wide text-white sm:text-5xl" translate="no">{view.reference}</p>
-        <p className="text-caption mx-auto mt-3 max-w-sm text-brand-100">{t("reserve.confirmation.keepReference")}</p>
-        <Button variant="inverse" size="sm" className="mt-4" onClick={copy}>
-          {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-          {copied ? t("common.copied") : t("common.copy")}
-        </Button>
+      <div>
+        <ReservationStatusPanel view={view} track={false} action={
+          <Button variant="outline" size="sm" onClick={copy}>
+            {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+            {copied ? t("common.copied") : t("common.copy")}
+          </Button>
+        } />
+        <p className="text-caption mt-2 text-ink-soft">{t("reserve.confirmation.keepReference")}</p>
         <span role="status" className="sr-only">{copied ? t("common.copied") : ""}</span>
-      </section>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <SectionCard title={t("reserve.review.items")}>

@@ -22,10 +22,10 @@ export function PaymentsView() {
   const attempts = tab.get("view") === "attempts";
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label={t("admin.payments.title")} className="flex gap-2">
+      <div role="tablist" aria-label={t("admin.payments.title")} className="flex gap-6 border-b border-line">
         {([["", t("adminPay.tabPayments")], ["attempts", t("adminPay.tabAttempts")]] as const).map(([v, label]) => (
           <button key={v} type="button" role="tab" aria-selected={(tab.get("view") === v)} onClick={() => tab.set({ view: v || undefined, page: undefined })}
-            className={`text-label min-h-11 rounded-control border px-4 font-semibold ${tab.get("view") === v ? "border-brand-700 bg-brand-700 text-white" : "border-line-strong bg-surface text-ink hover:bg-sand-50"}`}>{label}</button>
+            className={`text-label min-h-11 border-b-3 ${tab.get("view") === v ? "border-brand-700 font-semibold text-ink" : "border-transparent font-normal text-ink-soft hover:text-ink"}`}>{label}</button>
         ))}
       </div>
       {attempts ? <PaymentAttemptsView /> : <CashAndCardPayments />}
@@ -45,7 +45,7 @@ function CashAndCardPayments() {
   return (
     <div className="space-y-4">
       <p className="text-caption text-ink-soft">{t("admin.payments.note")}</p>
-      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-2 lg:grid-cols-6">
         <div><label htmlFor="pmethod" className="text-caption mb-1 block text-ink-muted">{t("adminPay.filterMethod")}</label><select id="pmethod" value={method} onChange={(e) => url.set({ method: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("adminPay.allMethods")}</option><option value="CASH_AT_PICKUP">{t("adminPay.methodCash")}</option><option value="STRIPE_CHECKOUT">{t("adminPay.methodStripe")}</option><option value="MONCASH">{t("admin.manualPay.method.MONCASH")}</option><option value="NATCASH">{t("admin.manualPay.method.NATCASH")}</option></select></div>
         <div><label htmlFor="pcur" className="text-caption mb-1 block text-ink-muted">{t("admin.payments.filterCurrency")}</label><select id="pcur" value={currency} onChange={(e) => url.set({ currency: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("admin.payments.allCurrencies")}</option>{SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
         <div><label htmlFor="pfrom" className="text-caption mb-1 block text-ink-muted">{t("admin.list.from")}</label><input id="pfrom" type="date" value={from} onChange={(e) => url.set({ from: e.target.value || undefined })} className={`${field} w-full`} /></div>
@@ -62,7 +62,7 @@ function CashAndCardPayments() {
             <div tabIndex={0} className="overflow-x-auto rounded-card border border-line bg-surface" aria-busy={res.loading}>
               <table className="w-full min-w-[50rem] text-left">
                 <caption className="sr-only">{t("admin.payments.title")}</caption>
-                <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr><th scope="col" className="px-3 py-3 font-medium">{t("admin.payments.columns.date")}</th><th scope="col" className="px-3 py-3 font-medium">{t("admin.payments.columns.reservation")}</th><th scope="col" className="px-3 py-3 text-right font-medium">{t("admin.payments.columns.amount")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminPay.filterMethod")}</th><th scope="col" className="px-3 py-3 font-medium">{t("admin.payments.columns.reference")}</th><th scope="col" className="px-3 py-3 font-medium">{t("admin.products.status")}</th></tr></thead>
+                <thead className="text-caption border-b border-ink text-ink-soft"><tr><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.payments.columns.date")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.payments.columns.reservation")}</th><th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("admin.payments.columns.amount")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminPay.filterMethod")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.payments.columns.reference")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.products.status")}</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {res.data.items.map((p) => (
                     <tr key={p.id} className="text-label align-top font-normal hover:bg-sand-50">

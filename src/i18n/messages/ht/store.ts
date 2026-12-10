@@ -174,6 +174,11 @@ export const store: typeof frStore = {
     emptyText: "Pwodwi yo ap disponib talè konsa. Tounen vin wè nou byento.",
     viewAll: "Wè tout",
     allProducts: "Tout pwodwi yo",
+    offers: {
+      eyebrow: "Pri ki bese",
+      title: "Pwodui ak pri bese kounye a",
+      text: "Pami dènye pwodui ki antre nan katalòg la.",
+    },
     promo: {
       eyebrow: "Moun òdinè ak pwofesyonèl",
       title: "Achte pa inite oswa an kantite",

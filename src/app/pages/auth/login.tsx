@@ -17,7 +17,7 @@ export function Component() {
   return (
     <>
       <Seo title={t("auth.login.title")} noindex nofollow />
-      <AuthPage>
+      <AuthPage footer={getSupabaseConfig() && <GuestLink />}>
         {/* ONE card: e-mail form, divider, one button per OAuth provider (none when there are none). Nothing to offer at all = the localized "unavailable" state. */}
         {!methods ? (
           <Skeleton className="h-96 w-full" />
@@ -27,7 +27,6 @@ export function Component() {
           <AuthUnavailable />
         )}
       </AuthPage>
-      {getSupabaseConfig() && <GuestLink />}
     </>
   );
 }

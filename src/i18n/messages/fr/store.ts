@@ -171,6 +171,11 @@ export const store = {
     emptyText: "Les produits seront bientôt disponibles. Revenez nous voir très vite.",
     viewAll: "Tout voir",
     allProducts: "Tous les produits",
+    offers: {
+      eyebrow: "Prix réduits",
+      title: "En ce moment à prix réduit",
+      text: "Parmi les derniers produits ajoutés au catalogue.",
+    },
     promo: {
       eyebrow: "Particuliers et professionnels",
       title: "Achetez à l'unité ou en quantité",

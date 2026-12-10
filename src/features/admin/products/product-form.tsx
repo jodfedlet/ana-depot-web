@@ -134,7 +134,7 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
       <header className="mb-6">
         <Link href="/admin/products" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">← {t("admin.products.backToList")}</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-h1">{product ? name || t("admin.products.untitled") : t("admin.products.form.titleNew")}</h1>
+          <h1 className="text-h2 break-words sm:text-[2rem]">{product ? name || t("admin.products.untitled") : t("admin.products.form.titleNew")}</h1>
           {status && <Badge tone={status === "ACTIVE" ? "success" : status === "DRAFT" ? "warning" : "neutral"}>{t(`admin.products.statuses.${status.toLowerCase() as "draft"}`)}</Badge>}
         </div>
         {product && status === "ACTIVE" && <Link href={`/products/${product.slug}`} className="text-caption mt-2 inline-flex items-center gap-1 font-semibold text-brand-700 underline"><ExternalLink aria-hidden className="size-3.5" />{t("adminProd.viewInStore")}</Link>}
@@ -213,14 +213,14 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
         )}
       </div>
 
-      <div role="region" aria-label={t("admin.products.form.actions")} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 shadow-float backdrop-blur lg:left-64">
+      <div role="region" aria-label={t("admin.products.form.actions")} className="fixed inset-x-0 bottom-0 z-30 border-t border-ink bg-surface px-4 py-3 shadow-float lg:left-[15.5rem]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <p className={cn("text-label", dirty ? "font-semibold text-warning-fg" : "font-normal text-ink-soft")} role="status">{dirty ? t("admin.products.form.notSaved") : product ? t("admin.products.form.upToDate") : t("admin.products.form.intro")}</p>
-          <div className="flex flex-wrap gap-2">
+          <p className={cn("text-label", dirty ? "font-semibold text-warning-fg" : "font-normal text-ink-soft", !dirty && !product && "max-sm:sr-only")} role="status">{dirty ? t("admin.products.form.notSaved") : product ? t("admin.products.form.upToDate") : t("admin.products.form.intro")}</p>
+          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:justify-end max-sm:[&>*]:px-3">
             <ButtonLink href="/admin/products" variant="ghost">{t("common.cancel")}</ButtonLink>
             {product ? <Button loading={save.pending} onClick={() => submit()}>{t("admin.products.form.review.save")}</Button> : <>
               <Button variant="outline" loading={save.pending} onClick={() => submit("DRAFT")}>{t("admin.products.form.review.saveDraft")}</Button>
-              <Button variant="accent" size="lg" loading={save.pending} onClick={() => { if (gaps.length > 0) { setShowGaps(true); window.setTimeout(() => document.getElementById("publish-gaps")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); return; } setShowGaps(false); submit("ACTIVE"); }}>{t("admin.products.form.review.publish")}</Button>
+              <Button variant="accent" loading={save.pending} onClick={() => { if (gaps.length > 0) { setShowGaps(true); window.setTimeout(() => document.getElementById("publish-gaps")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); return; } setShowGaps(false); submit("ACTIVE"); }}>{t("admin.products.form.review.publish")}</Button>
             </>}
           </div>
         </div>

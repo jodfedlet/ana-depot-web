@@ -63,7 +63,7 @@ export function OnlinePayPanel({ view, access }: { view: CustomerReservation; ac
   };
 
   return (
-    <div className="space-y-3 rounded-control border border-line bg-sand-50 p-4" data-testid="online-pay">
+    <div className="space-y-3 border-t border-line pt-4" data-testid="online-pay">
       <div className="flex gap-3">
         <Store aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-700" />
         <div>

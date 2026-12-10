@@ -29,7 +29,7 @@ export function OptionPicker({ product, selection, onSelect }: { product: Produc
                   onClick={() => onSelect(option.name, v.value)}
                   className={cn(
                     "text-label relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control border px-3.5",
-                    selected ? "border-brand-700 bg-brand-50 ring-1 ring-brand-700" : "border-line-strong bg-surface hover:border-ink-muted",
+                    selected ? "border-ink bg-surface font-semibold ring-1 ring-ink" : "border-line-strong bg-surface hover:border-ink",
                     !available && "text-ink-muted line-through decoration-ink-muted/60",
                   )}
                 >
