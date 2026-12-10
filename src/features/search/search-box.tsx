@@ -25,7 +25,7 @@ interface Suggestion {
 const SUGGEST_DELAY_MS = 300;
 const SUGGEST_MIN_CHARS = 2;
 
-type BoxProps = { autoFocus?: boolean; inline?: boolean; onNavigate?: () => void; className?: string };
+type BoxProps = { autoFocus?: boolean; onNavigate?: () => void; className?: string };
 
 /**
  * Search combobox (ARIA 1.2 list autocomplete). Product suggestions come from the API's full-text search (`GET /products/search`, size 5): the
@@ -42,7 +42,7 @@ function UrlAwareSearchBox(props: BoxProps) {
   return <SearchBoxInner key={q} {...props} initialQuery={q} />;
 }
 
-function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, className, initialQuery }: BoxProps & { initialQuery: string }) {
+function SearchBoxInner({ autoFocus = false, onNavigate, className, initialQuery }: BoxProps & { initialQuery: string }) {
   const router = useAppRouter();
   const t = useT();
   const locale = useLocale();
@@ -53,6 +53,7 @@ function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, classNa
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const trimmed = query.trim();
   const canSuggest = trimmed.length >= SUGGEST_MIN_CHARS;
@@ -100,9 +101,8 @@ function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, classNa
 
   return (
     <div ref={wrapRef} className={cn("relative", className)}>
-      <form role="search" onSubmit={onSubmit} className="relative">
+      <form ref={formRef} role="search" onSubmit={onSubmit} className="relative">
         <label htmlFor={`${listId}-input`} className="sr-only">{t("search.placeholder")}</label>
-        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-[1.125rem] -translate-y-1/2 text-ink-muted" />
         <input
           id={`${listId}-input`}
           type="search"
@@ -119,12 +119,16 @@ function SearchBoxInner({ autoFocus = false, inline = false, onNavigate, classNa
           onChange={(e) => { setQuery(e.target.value); setActive(-1); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="min-h-11 w-full rounded-control border border-line-strong bg-sand-50 pl-10 pr-4 text-body text-ink transition-[border-color,background-color,box-shadow] placeholder:text-ink-muted hover:border-ink-muted focus-visible:border-brand-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 [&::-webkit-search-cancel-button]:appearance-none"
+          className="min-h-11 w-full rounded-control border border-ink/25 bg-surface pl-3.5 pr-12 text-body text-ink transition-[border-color,box-shadow] placeholder:text-ink-muted hover:border-ink focus-visible:border-brand-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 lg:min-h-12 lg:pl-4 lg:pr-14 [&::-webkit-search-cancel-button]:appearance-none"
         />
+        {/* type="button" on purpose: this form sits above the page, and it must never be the document's first submit button */}
+        <button type="button" onClick={() => formRef.current?.requestSubmit()} aria-label={t("nav.searchTitle")} className="absolute right-0 top-0 grid h-full w-11 place-items-center rounded-r-control text-ink hover:bg-sand-100 lg:w-13 lg:bg-brand-700 lg:text-white lg:hover:bg-brand-900">
+          <Search aria-hidden className="size-5" />
+        </button>
       </form>
 
       {showPanel && (
-        <div className={cn("overflow-hidden bg-surface", inline ? "mt-3" : "absolute inset-x-0 top-full z-50 mt-2 rounded-panel border border-line shadow-float")}>
+        <div className="absolute inset-x-0 top-full z-50 overflow-hidden border-y border-line bg-surface shadow-float lg:mt-2 lg:rounded-card lg:border">
           <ul id={listId} role="listbox" aria-label={t("search.suggestions")}>
             {results.map((s, i) => (
               <li key={`${s.type}-${s.href}`} id={optionId(i)} role="option" aria-selected={active === i} onMouseEnter={() => setActive(i)} onClick={() => go(s.href)} className={cn("flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2", active === i && "bg-sand-50")}>

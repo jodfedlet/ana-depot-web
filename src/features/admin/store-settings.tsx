@@ -20,13 +20,13 @@ function Card({ title, state, status, children, action }: { title: string; state
   const tone = state === "configured" || state === "fixed" ? "success" : "neutral";
   const Icon = state === "configured" || state === "fixed" ? CheckCircle2 : CircleDashed;
   return (
-    <li className="rounded-card border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li className="grid gap-3 border-b border-line py-5 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] md:items-start md:gap-8">
+      <div className="space-y-2">
         <h2 className="text-h3">{title}</h2>
-        <Badge tone={tone}><Icon aria-hidden className="mr-1 size-3.5" />{status ?? t(`admin.settings.${state}`)}</Badge>
+        <Badge tone={tone}><Icon aria-hidden className="size-3.5 shrink-0" />{status ?? t(`admin.settings.${state}`)}</Badge>
       </div>
-      <p className="text-label mt-2 font-normal text-ink-soft">{children}</p>
-      {action && <div className="mt-4">{action}</div>}
+      <p className="text-label max-w-2xl font-normal text-ink-soft">{children}</p>
+      {action && <div className="md:justify-self-end">{action}</div>}
     </li>
   );
 }
@@ -42,12 +42,12 @@ export function StoreSettings() {
   const pickupOk = pickup != null && isConfigured(pickup);
   return (
     <div className="space-y-8">
-      <ul className="grid gap-4 lg:grid-cols-2">
+      <ul className="[&>li:first-child]:pt-0">
         <Card title={t("admin.settings.identityTitle")} state="fixed">{t("admin.settings.identityText", { name: siteConfig.name })}</Card>
         {res.error != null && !pickup ? (
-          <li className="rounded-card border border-line bg-surface p-5 lg:col-span-2"><AdminErrorState error={res.error} onRetry={res.reload} /></li>
+          <li className="border-b border-line py-5"><AdminErrorState error={res.error} onRetry={res.reload} /></li>
         ) : !pickup ? (
-          <li className="lg:col-span-2"><Skeleton className="h-32 w-full" /></li>
+          <li className="border-b border-line py-5"><Skeleton className="h-32 w-full" /></li>
         ) : (
           <>
             <Card title={t("admin.settings.pickupTitle")} state={pickupOk ? "configured" : "notConfigured"} action={<ButtonLink href="/admin/pickup-settings" variant="outline">{t("admin.settings.manage")}</ButtonLink>}>

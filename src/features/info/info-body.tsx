@@ -76,11 +76,11 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
     return (
       <div className="mt-6">
         <h2 className="text-h2">{t("info.howSteps.title")}</h2>
-        <ol className="mt-5 space-y-3">
+        <ol className="mt-5 border-t border-ink">
           {[t("info.howSteps.s1"), t("info.howSteps.s2"), t("info.howSteps.s3"), t("info.howSteps.s4"), t(cardOffered ? "info.howSteps.s5Both" : "info.howSteps.s5")].map((step, i) => (
-            <li key={i} className="flex gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
-              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 font-display text-base text-white">{i + 1}</span>
-              <p className="text-body pt-1 text-ink-soft">{step}</p>
+            <li key={i} className="flex gap-5 border-b border-line py-4 sm:py-5">
+              <span aria-hidden className="text-figure w-8 shrink-0 text-3xl text-brand-700">{i + 1}</span>
+              <p className="text-body pt-1">{step}</p>
             </li>
           ))}
         </ol>
@@ -103,7 +103,7 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
       {view.status === "disabled" && <Alert tone="warning">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
       {view.status === "not_configured" && !loc?.addressLine && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
       {loc?.addressLine && instructions && (
-        <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+        <div className="border-t border-ink pt-4">
           <h2 className="text-h3 mb-3">{t("info.pickupLive")}</h2>
           <PickupInfo location={loc} instructions={instructions} />
         </div>

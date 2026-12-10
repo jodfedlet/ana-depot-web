@@ -86,7 +86,7 @@
     "test:clean": "node testing/run.mjs clean"
   },
   "dependencies": {
-    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/geist": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",

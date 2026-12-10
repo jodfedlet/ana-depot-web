@@ -80,7 +80,7 @@ for (const lang of ["fr", "ht"]) {
       });
       // ---- cart, product, info (desktop)
       await withState(state, lang, 1280, async (page) => {
-        await page.goto(`${env.WEB}/products/${plain.slug}`); await settle(page, 1000);
+        await page.goto(`${env.WEB}/products/${plain.slug}?lang=${lang}`); await settle(page, 1000);
         const prod = norm(await bodyText(page));
         check("product page payment note matches the state", t.product[m === "both" ? "both" : "pickup"].test(prod) || m === "closed", prod.slice(-200));
         if (m !== "both") check("product page advertises no card", !card[lang].test(prod));

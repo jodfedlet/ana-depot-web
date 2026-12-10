@@ -12,6 +12,7 @@
 @source inline("text-brand-200");
 @source inline("decoration-brand-200");
 @source inline("border-brand-200");
+@source inline("bg-ochre-100");
 
 /*
  * Ana Dépôt — design tokens.
@@ -22,60 +23,67 @@
  * ONE `@theme` block only (Turbopack kept only the last of several; see docs/design-system.md).
  */
 @theme {
-  /* Surfaces */
-  --color-canvas: #fbf9f6; /* main page background */
-  --color-surface: #ffffff; /* cards, inputs, drawers */
-  --color-sand-50: #f6f2eb; /* subtle section background */
-  --color-sand-100: #eee7db; /* secondary brand surface */
-  --color-sand-200: #e1d7c6;
+  /* Surfaces: warm paper, white sheets, three warm neutrals */
+  --color-canvas: #f8f5ee; /* main page background */
+  --color-surface: #ffffff; /* sheets, inputs, drawers, tickets */
+  --color-sand-50: #f2ede3; /* quiet bands, image wells */
+  --color-sand-100: #eae3d5;
+  --color-sand-200: #dcd2bf;
+  --color-studio: #eed3ad; /* the backdrop of the campaign still lifes: their edges dissolve into it */
 
-  /* Text */
-  --color-ink: #1c1b19; /* primary text */
-  --color-ink-soft: #55524b; /* secondary text */
-  --color-ink-muted: #6b675f; /* captions, placeholders (>= 4.5:1 on canvas) */
+  /* Text: near-black with a teal undertone */
+  --color-ink: #16201e;
+  --color-ink-soft: #46504d;
+  --color-ink-muted: #5c6460; /* captions, placeholders (>= 4.5:1 on canvas and sand-100) */
 
   /* Borders */
-  --color-line: #e5dfd4;
-  --color-line-strong: #c9c0af;
+  --color-line: #e2dbcc;
+  --color-line-strong: #c3b9a4;
 
-  /* Primary brand — deep teal */
-  --color-brand-50: #eaf3f1;
-  --color-brand-100: #d2e6e2;
-  --color-brand-200: #a9cdc6;
+  /* Primary brand — deep teal: ACTIONS and the one deep surface. Not decoration. */
+  --color-brand-50: #e8f1ef;
+  --color-brand-100: #d0e4df;
+  --color-brand-200: #a5c9c1;
   --color-brand-600: #14574f;
   --color-brand-700: #0f4640;
   --color-brand-800: #0b3732;
-  --color-brand-900: #072622; /* footer, auth brand panel */
+  --color-brand-900: #072622; /* footer, administration navigation */
 
-  /* Accent — terracotta (sale, promotion, highlights) */
-  --color-accent-50: #fcf1eb;
-  --color-accent-100: #f9e3d8;
+  /* Accent — terracotta: a reduced price, and nothing that is not about price */
+  --color-accent-50: #fbeee7;
+  --color-accent-100: #f7ded0;
   --color-accent-600: #b5441b;
-  --color-accent-700: #983816;
+  --color-accent-700: #96370f;
+
+  /* Ochre — the shelf label: buying in quantity */
+  --color-ochre-50: #fbf2d9;
+  --color-ochre-100: #f5e1a8;
+  --color-ochre-300: #dfb84f;
+  --color-ochre-800: #5f4300;
 
   /* Feedback */
-  --color-success-bg: #e3f3e8;
-  --color-success-fg: #1e6b3a;
-  --color-warning-bg: #fbf0d4;
-  --color-warning-fg: #8a5a00;
-  --color-danger-bg: #fce8e6;
-  --color-danger-fg: #b3261e;
-  --color-info-bg: #e6eff8;
-  --color-info-fg: #1f4f82;
+  --color-success-bg: #e2f1e6;
+  --color-success-fg: #1b6336;
+  --color-warning-bg: #fbeecb;
+  --color-warning-fg: #7f5200;
+  --color-danger-bg: #fbe5e2;
+  --color-danger-fg: #a9231c;
+  --color-info-bg: #e4edf7;
+  --color-info-fg: #1d4a7a;
 
-  /* Typography: Fraunces for display headings, Geist Sans for everything else */
+  /* Typography: Bricolage Grotesque (signage-like display) and Geist (interface) — both self-hosted */
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif; /* self-hosted (@fontsource-variable/geist), no third-party request */
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif; /* self-hosted (@fontsource-variable/fraunces, opsz axis) */
+  --font-display: "Bricolage Grotesque Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif; /* self-hosted (@fontsource-variable/bricolage-grotesque) */
 
-  /* Radius: restrained. controls 6px, cards 10px, large panels/sections 14px */
-  --radius-control: 0.375rem;
-  --radius-card: 0.625rem;
-  --radius-panel: 0.875rem;
+  /* Radius: nearly square, like price cards and tickets. controls 4px, cards 6px, large sheets 10px */
+  --radius-control: 0.25rem;
+  --radius-card: 0.375rem;
+  --radius-panel: 0.625rem;
 
-  /* Shadows: hairline for resting cards, `raised` for hover/focus of interactive cards, `float` for layers above the page */
-  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.05);
-  --shadow-raised: 0 1px 2px rgb(28 27 25 / 0.04), 0 10px 24px -12px rgb(28 27 25 / 0.18);
-  --shadow-float: 0 8px 30px -8px rgb(28 27 25 / 0.18);
+  /* Depth is the exception: structure comes from rules and space. `raised`/`float` are for layers above the page. */
+  --shadow-card: 0 1px 0 rgb(22 32 30 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(22 32 30 / 0.05), 0 12px 28px -16px rgb(22 32 30 / 0.28);
+  --shadow-float: 0 18px 48px -18px rgb(22 32 30 / 0.34), 0 2px 6px rgb(22 32 30 / 0.08);
 
   /* Breakpoints (Tailwind defaults): sm 640 · md 768 · lg 1024 · xl 1280 · 2xl 1536 */
   --breakpoint-xs: 26rem; /* large phones */
@@ -133,33 +141,44 @@ body {
   outline-offset: 2px;
   border-radius: 2px;
 }
+/* On the deep brand surface the ring is light, or it could not be seen */
+.on-deep :focus-visible {
+  outline-color: var(--color-brand-100);
+}
+
+::selection {
+  background: var(--color-ochre-100);
+  color: var(--color-ink);
+}
 
 /* Typography scale (utilities) */
 @utility text-display {
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
-  line-height: 1.04;
-  letter-spacing: -0.02em;
-  font-weight: 500;
+  font-size: clamp(2.5rem, 1.35rem + 4.9vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-weight: 700;
 }
 @utility text-h1 {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
-  font-weight: 500;
+  font-size: clamp(1.875rem, 1.45rem + 1.8vw, 3rem);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  font-weight: 650;
 }
 @utility text-h2 {
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.9rem);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-weight: 500;
+  font-size: clamp(1.4rem, 1.2rem + 0.85vw, 1.875rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  font-weight: 640;
 }
 @utility text-h3 {
-  font-size: 1.0625rem;
-  line-height: 1.35;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-weight: 620;
 }
 @utility text-body {
   font-size: 1rem;
@@ -174,52 +193,133 @@ body {
   font-size: 0.8125rem;
   line-height: 1.2rem;
 }
+/* Column heads and the labels above a figure. Used sparingly: never as decoration over a heading. */
 @utility text-eyebrow {
   font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 @utility text-price {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
+}
+/* Large amounts and counts: the display face with figures that line up */
+@utility text-figure {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
-/* Layout container: 1280px max, 16/24/32px gutters */
+/* Layout container: 1360px max, 16/24/40px gutters */
 @utility container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 80rem;
+  max-width: 85rem;
   padding-inline: 1rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;
   }
   @media (width >= 64rem) {
-    padding-inline: 2rem;
+    padding-inline: 2.5rem;
+  }
+}
+
+/* Horizontal rails scroll without a scrollbar drawn over the content */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * THE TICKET — Ana Dépôt's signature: what a customer takes to the counter. A white slip torn along a dashed line, with a notch on each side.
+ * `.ticket` is the slip, `.ticket-tear` the perforation. `--ticket-bg` must be the colour behind the slip so the notches read as cut out.
+ */
+/* In the components layer so that utilities (sticky, hidden…) placed beside `.ticket` still win. */
+@layer components {
+  .ticket {
+    --ticket-bg: var(--color-canvas);
+    position: relative;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+  }
+  .ticket-tear {
+    position: relative;
+    height: 0;
+    border-top: 2px dashed var(--color-line-strong);
+    margin-inline: 1rem;
+  }
+  .ticket-tear::before,
+  .ticket-tear::after {
+    content: "";
+    position: absolute;
+    top: -0.75rem;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+    background: var(--ticket-bg);
+    border: 1px solid var(--color-line);
+  }
+  .ticket-tear::before {
+    left: -1.75rem;
+    clip-path: inset(0 0 0 50%);
+  }
+  .ticket-tear::after {
+    right: -1.75rem;
+    clip-path: inset(0 50% 0 0);
   }
 }
 
 /* Native <dialog> used for drawers & dialogs */
 dialog::backdrop {
-  background: rgb(28 27 25 / 0.5);
+  background: rgb(7 38 34 / 0.55);
 }
 dialog[open] {
-  animation: dialog-in 160ms ease-out;
+  animation: dialog-in 180ms ease-out;
 }
 dialog[open]::backdrop {
-  animation: fade-in 160ms ease-out;
+  animation: fade-in 180ms ease-out;
 }
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 }
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+/* Entrances: only for people who accept motion; content already on screen is never hidden (features/home/reveal.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .enter {
+    animation: enter 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .enter-settle {
+    animation: fade-in 800ms ease-out both;
+  }
+  [data-reveal] {
+    transition:
+      opacity 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
 }
 
@@ -230,12 +330,7 @@ dialog[open]::backdrop {
   }
 }
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-sand-100) 25%,
-    var(--color-sand-50) 50%,
-    var(--color-sand-100) 75%
-  );
+  background: linear-gradient(90deg, var(--color-sand-100) 25%, var(--color-sand-50) 50%, var(--color-sand-100) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
   border-radius: var(--radius-control);
@@ -249,5 +344,14 @@ dialog[open]::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  .no-print {
+    display: none !important;
   }
 }

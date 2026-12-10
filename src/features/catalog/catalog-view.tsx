@@ -66,30 +66,29 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
   const clear = catalogHref(basePath, query, { currency: undefined, minPrice: undefined, maxPrice: undefined, inStockOnly: false, wholesaleOnly: false, brands: [], attributes: {} }, digits);
   const stale = page.loading;
 
-  const chip = (active: boolean) => cn("text-label inline-flex min-h-10 shrink-0 items-center rounded-control border px-3.5 transition-colors", active ? "border-brand-700 bg-brand-700 font-semibold text-white" : "border-line-strong bg-surface text-ink-soft hover:border-brand-600 hover:text-ink");
+  const tab = (active: boolean) => cn("text-label inline-flex min-h-11 shrink-0 items-center border-b-3 transition-colors", active ? "border-brand-700 font-semibold text-ink" : "border-transparent text-ink-soft hover:text-ink");
 
   return (
     <>
       <PageHeader
         crumbs={crumbs}
-        eyebrow={searching ? t("catalog.search") : t("catalog.shop")}
         title={title}
         description={category && !searching ? category.description : undefined}
       >
-        <p className="text-label font-semibold text-ink-soft">{t("catalog.count", { count: result.total })}</p>
+        <p className="text-label font-semibold text-ink-soft sm:hidden">{t("catalog.count", { count: result.total })}</p>
       </PageHeader>
       {!searching && categories.length > 0 && (
-        <nav aria-label={t("nav.categories")} className="border-b border-line bg-surface lg:hidden">
-          <ul className="container-page flex gap-2 overflow-x-auto py-3 [scrollbar-width:none]">
-            <li className="shrink-0"><Link href={catalogHref(basePath, query, { category: undefined, page: undefined }, digits)} aria-current={!query.category ? "true" : undefined} className={chip(!query.category)}>{t("catalog.allCategories")}</Link></li>
+        <nav aria-label={t("nav.categories")} className="border-b border-line lg:hidden">
+          <ul className="container-page no-scrollbar flex gap-5 overflow-x-auto">
+            <li className="shrink-0"><Link href={catalogHref(basePath, query, { category: undefined, page: undefined }, digits)} aria-current={!query.category ? "true" : undefined} className={tab(!query.category)}>{t("catalog.allCategories")}</Link></li>
             {categories.map((c) => (
-              <li key={c.slug} className="shrink-0"><Link href={catalogHref(basePath, query, { category: c.slug, page: undefined }, digits)} aria-current={query.category === c.slug ? "true" : undefined} className={chip(query.category === c.slug)}>{c.name}</Link></li>
+              <li key={c.slug} className="shrink-0"><Link href={catalogHref(basePath, query, { category: c.slug, page: undefined }, digits)} aria-current={query.category === c.slug ? "true" : undefined} className={tab(query.category === c.slug)}>{c.name}</Link></li>
             ))}
           </ul>
         </nav>
       )}
-    <div className="container-page py-6 sm:py-8">
-      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="container-page py-4 sm:py-6">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-x-10">
         <FilterSidebar data={data} />
         <div>
           <CatalogToolbar data={data} />

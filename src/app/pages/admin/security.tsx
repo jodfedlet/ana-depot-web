@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/features/admin/page-header";
 import { SecurityView } from "@/features/admin/security";
 import { Seo } from "@/components/seo/seo";
 import { useT } from "@/i18n/provider";
@@ -7,10 +8,7 @@ export function Component() {
   return (
     <>
       <Seo area="admin" title={t("adminSecurity.title")} />
-      <header className="mb-6">
-        <h1 className="text-h1">{t("adminSecurity.title")}</h1>
-        <p className="text-body mt-1 text-ink-soft">{t("adminSecurity.subtitle")}</p>
-      </header>
+      <AdminPageHeader title={t("adminSecurity.title")} description={t("adminSecurity.subtitle")} />
       <SecurityView />
     </>
   );

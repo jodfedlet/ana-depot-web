@@ -7,7 +7,7 @@ import { useT } from "@/i18n/provider";
 import type { Product } from "@/lib/catalog-types";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 
-const section = "rounded-card border border-line bg-surface p-5 shadow-card";
+const section = "border-t border-ink pt-4";
 
 /** Description, specifications (built from the category's attributes) and a short pickup/payment note. */
 export function ProductDetails({ product }: { product: Product }) {
@@ -21,7 +21,7 @@ export function ProductDetails({ product }: { product: Product }) {
     ...product.specifications,
   ].filter((r) => r.value);
   return (
-    <div className="space-y-4">
+    <div className="grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
       {product.description.length > 0 && (
         <section className={section} aria-labelledby="desc-title">
           <h2 id="desc-title" className="text-h3">{t("product.description")}</h2>

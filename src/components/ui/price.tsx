@@ -67,22 +67,23 @@ export function Price({
   const locale = useLocale();
   const unitLabel = useUnitLabel();
   const pct = discountPercent(price, compareAt);
-  const sizes = { sm: "text-[0.9375rem]", md: "text-[1.0625rem]", lg: "text-2xl" };
+  const reduced = pct > 0 && compareAt;
+  const sizes = { sm: "text-price text-[0.9375rem]", md: "text-price text-[1.125rem]", lg: "text-figure text-[2.25rem] sm:text-[2.625rem]" };
   return (
     <p className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5", className)}>
       {from && <span className="text-caption text-ink-soft">{t("product.from")}</span>}
-      <span className={cn("text-price text-ink", sizes[size])}>
+      <span className={cn(sizes[size], reduced ? "text-accent-700" : "text-ink")}>
         <span className="sr-only">{t("product.currentPrice")}</span>
         {formatMoney(price, locale)}
       </span>
       {unit && <span className="text-caption text-ink-soft">{t("units.per", { unit: unitLabel(unit) })}</span>}
-      {pct > 0 && compareAt && (
+      {reduced && (
         <>
-          <span className="text-price text-caption text-ink-muted line-through">
+          <span className="text-price text-caption font-normal text-ink-muted line-through">
             <span className="sr-only">{t("product.previousPrice")}</span>
             {formatMoney(compareAt, locale)}
           </span>
-          <span className="text-caption font-semibold text-accent-700">
+          <span className="text-caption rounded-[0.1875rem] bg-accent-600 px-1.5 font-semibold text-white">
             <span className="sr-only">{t("product.discount", { pct })}</span>
             <span aria-hidden>{t("product.off", { pct })}</span>
           </span>

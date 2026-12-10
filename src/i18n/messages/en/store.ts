@@ -172,6 +172,11 @@ export const store: typeof fr = {
     emptyText: "Products will be available soon. Please come back shortly.",
     viewAll: "See all",
     allProducts: "All products",
+    offers: {
+      eyebrow: "Reduced prices",
+      title: "Reduced right now",
+      text: "Among the latest products added to the catalog.",
+    },
     promo: {
       eyebrow: "Households and businesses",
       title: "Buy one or buy many",

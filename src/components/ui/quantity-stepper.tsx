@@ -31,7 +31,7 @@ export function QuantityStepper({
   };
   const btn = cn("grid place-items-center text-ink-soft hover:bg-sand-100 hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent", size === "md" ? "size-11" : "size-9");
   return (
-    <div role="group" aria-label={name} className="inline-flex items-center rounded-control border border-line-strong bg-surface">
+    <div role="group" aria-label={name} className="inline-flex items-center overflow-hidden rounded-control border border-ink/25 bg-surface focus-within:border-brand-700">
       <button type="button" className={btn} onClick={() => onChange(clamp(value - 1))} disabled={value <= min} aria-label={t("product.decrease")}>
         <Minus aria-hidden className="size-4" />
       </button>

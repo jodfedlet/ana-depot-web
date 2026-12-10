@@ -76,20 +76,21 @@ export function NotificationsView() {
   return (
     <div className="space-y-4">
       {summary.data && summary.data.mode !== "SMTP" && <Alert tone="warning" live="polite">{t(`adminNotif.mode.${summary.data.mode}`)}</Alert>}
+      {/* The counts are also the quickest filters: one joined strip, the chosen one marked, failures standing out. */}
       {summary.data ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t("adminNotif.title")}>
+        <ul className="flex flex-wrap gap-px overflow-hidden rounded-card border border-line bg-line" aria-label={t("adminNotif.title")}>
           {tiles.map((x) => (
-            <li key={x.key}>
-              <button type="button" onClick={() => url.set({ status: x.filter })} className={`w-full rounded-card border p-4 text-left hover:bg-sand-50 ${x.key === "failed" && x.value > 0 ? "border-danger-fg bg-danger-bg/40" : "border-line bg-surface"}`}>
-                <span className="text-caption block text-ink-muted">{t(`adminNotif.summary.${x.key}`)}</span>
-                <span className="text-h2 tabular-nums">{x.value}</span>
+            <li key={x.key} className="min-w-36 flex-1">
+              <button type="button" onClick={() => url.set({ status: x.filter })} aria-pressed={status === x.filter} className={`h-full w-full border-b-3 px-4 py-3 text-left ${status === x.filter ? "border-b-brand-700" : "border-b-transparent"} ${x.key === "failed" && x.value > 0 ? "bg-danger-bg text-danger-fg" : "bg-surface hover:bg-sand-50"}`}>
+                <span className="text-label block font-normal">{t(`adminNotif.summary.${x.key}`)}</span>
+                <span className="text-figure mt-1 block text-3xl">{x.value}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : summary.error != null ? <AdminErrorState error={summary.error} onRetry={summary.reload} /> : <Skeleton className="h-20 w-full" />}
 
-      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
+      <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-3">
         <div><label htmlFor="nstatus" className="text-caption mb-1 block text-ink-muted">{t("adminNotif.filterStatus")}</label>
           <select id="nstatus" value={status} onChange={(e) => url.set({ status: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("adminNotif.all")}</option>{STATUSES.map((s) => <option key={s} value={s}>{t(`adminNotif.status.${s}`)}</option>)}</select></div>
         <div><label htmlFor="ntype" className="text-caption mb-1 block text-ink-muted">{t("adminNotif.filterType")}</label>

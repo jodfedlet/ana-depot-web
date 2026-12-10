@@ -34,7 +34,7 @@ function Review({ payment, reload }: { payment: ManualPaymentDetail; reload: () 
       <div>
         <Link href="/admin/manual-payments" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline">← {t("admin.manualPay.back")}</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-h1" translate="no">{payment.reference}</h1>
+          <h1 className="text-h2 break-words sm:text-[2rem]" translate="no">{payment.reference}</h1>
           <Badge tone={payment.status === "CONFIRMED" ? "success" : payment.status === "REJECTED" ? "danger" : "warning"}>{t(`admin.manualPay.status.${payment.status as "RECEIPT_SUBMITTED"}`)}</Badge>
         </div>
         <p className="text-label mt-2 font-normal text-ink-soft"><Link href={`/admin/reservations/${payment.reference}`} className="font-semibold text-brand-700 underline">{t("admin.manualPay.openReservation")}</Link></p>

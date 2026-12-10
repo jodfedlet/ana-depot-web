@@ -7,7 +7,7 @@ It is a **reservation-first** shop: offline never means "pretend". Nothing is qu
 | Piece | File |
 |---|---|
 | Web app manifest (`/manifest.webmanifest`) | `public/manifest.webmanifest` (static file) — name Ana Dépôt, `standalone`, scope/start_url `/`, theme `#0f4640` = `--color-brand-700`, background `#fbf9f6` = `--color-canvas` (a manifest cannot use CSS variables) |
-| Icons | `public/icons/icon-{192,512,maskable-512}.png`, `public/apple-touch-icon.png`; generated from the existing "AD" monogram by `node scripts/generate-pwa-icons.mjs` (no new logo was invented) |
+| Icons | `public/icons/icon-{192,512,maskable-512}.png`, `public/apple-touch-icon.png`; and `public/favicon.ico`, generated from the brand mark (the depot door, `BrandMark`) by `node scripts/generate-pwa-icons.mjs` |
 | Service worker (`/sw.js`) | `src/pwa/sw.js` (hand-written, ~200 lines) + `src/pwa/policy.js` (pure cache rules, unit-tested), assembled at BUILD time into `dist/sw.js` by `vite/plugins.ts` (a configuration header: version, asset origins). Serwist/Workbox are not used: they hide the rules; here every rule is readable in one file |
 | Page side | `src/lib/pwa/{register,store,install}.ts`, `src/features/pwa/pwa-runtime.tsx` (mounted once in `app/layouts/locale-layout.tsx`) |
 | Offline notice | `public/offline.{html,css,js}` — static, in the visitor's saved or browser language, `noindex` |

@@ -51,8 +51,8 @@ export function useUrlState(path: string) {
 export function PeriodFilter({ from, to, onChange, children }: { from: string; to: string; onChange: (p: { from: string; to: string }) => void; children?: ReactNode }) {
   const t = useT();
   return (
-    <fieldset className="min-w-0 rounded-card border border-line bg-surface p-4">
-      <legend className="text-label px-1 font-semibold">{t("adminDash.period")}</legend>
+    <fieldset className="min-w-0">
+      <legend className="text-h3 mb-3">{t("adminDash.period")}</legend>
       <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
         <TextField label={t("adminDash.from")} type="date" value={from} onChange={(e) => onChange({ from: e.target.value, to })} />
         <TextField label={t("adminDash.to")} type="date" value={to} onChange={(e) => onChange({ from, to: e.target.value })} />

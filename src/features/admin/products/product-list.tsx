@@ -43,7 +43,7 @@ export function ProductList() {
     <p key={x.currency} className="text-caption">
       <span className="font-semibold text-ink">{money(x.sale ?? x.retail, x.currency)}</span>
       {x.sale && <span className="ml-1 text-ink-muted line-through">{money(x.retail, x.currency)}</span>}
-      {x.wholesaleEnabled && x.tiers.length > 0 && <span className="ml-1 text-accent-700">· {t("admin.products.wholesaleFrom", { qty: x.tiers[0].minQuantity })}</span>}
+      {x.wholesaleEnabled && x.tiers.length > 0 && <span className="ml-1 font-semibold text-ochre-800">· {t("admin.products.wholesaleFrom", { qty: x.tiers[0].minQuantity })}</span>}
     </p>
   ));
   const stockKey = (state: string): "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "NO_STOCK_RECORD" =>
@@ -51,7 +51,7 @@ export function ProductList() {
   const stockCell = (p: AdminProductSummary) => p.stock.positions.length === 0
     ? <Badge tone="warning">{t("adminProd.noStockRecord")}</Badge>
     : p.stock.hasUntrackedPosition && p.stock.positions.every((x) => !x.tracked) ? <Badge>{t("adminProd.untracked")}</Badge>
-      : <div><Badge tone={stockKey(p.stock.state) === "IN_STOCK" ? "success" : stockKey(p.stock.state) === "LOW_STOCK" ? "warning" : "danger"}>{t(`adminProd.stockStates.${stockKey(p.stock.state)}`)}</Badge><p className="text-caption mt-1 text-ink-soft">{t("admin.products.stockLine", { available: p.stock.available, reserved: p.stock.reserved })}</p></div>;
+      : <div><Badge tone={stockKey(p.stock.state) === "IN_STOCK" ? "success" : stockKey(p.stock.state) === "LOW_STOCK" ? "warning" : "danger"}>{t(`adminProd.stockStates.${stockKey(p.stock.state)}`)}</Badge><p className="text-caption mt-1 text-ink-soft md:whitespace-nowrap">{t("admin.products.stockLine", { available: p.stock.available, reserved: p.stock.reserved })}</p></div>;
   const image = (p: AdminProductSummary) => <div className="relative size-12 shrink-0 overflow-hidden rounded-control bg-sand-100"><Image src={safeImageUrl(p.primaryImageUrl) ?? PLACEHOLDER_IMAGE} alt="" fill sizes="48px" className="object-cover" /></div>;
   const statusBadge = (p: AdminProductSummary) => <Badge tone={p.status === "ACTIVE" ? "success" : p.status === "DRAFT" ? "warning" : "neutral"}>{t(`admin.products.statuses.${p.status.toLowerCase() as "draft"}`)}</Badge>;
 
@@ -83,7 +83,7 @@ export function ProductList() {
               <div tabIndex={0} className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
                 <table className="w-full min-w-[56rem] text-left">
                   <caption className="sr-only">{t("admin.products.title")}</caption>
-                  <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr>{(["product", "category", "status", "price", "stock", "actions"] as const).map((c) => <th key={c} scope="col" className={`px-3 py-3 font-medium ${c === "actions" ? "text-right" : ""}`}>{t(`admin.products.columns.${c}`)}</th>)}</tr></thead>
+                  <thead className="text-caption border-b border-ink text-ink-soft"><tr>{(["product", "category", "status", "price", "stock", "actions"] as const).map((c) => <th key={c} scope="col" className={`px-3 py-2.5 font-semibold ${c === "actions" ? "text-right" : ""}`}>{t(`admin.products.columns.${c}`)}</th>)}</tr></thead>
                   <tbody className="divide-y divide-line">
                     {res.data.items.map((p) => (
                       <tr key={p.id} className="text-label align-top font-normal hover:bg-sand-50">

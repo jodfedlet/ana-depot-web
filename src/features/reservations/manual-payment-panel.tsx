@@ -59,7 +59,7 @@ function Panel({ view, reference, access, reload }: { view: ManualPaymentView; r
   const method = t(`manualPay.method.${view.method}`);
   const showReason = (view.status === "REJECTED" || view.status === "RESUBMISSION_REQUIRED") && view.reason;
   return (
-    <section aria-labelledby="manual-pay-title" className="space-y-4 rounded-card border border-line bg-sand-50/60 p-4">
+    <section aria-labelledby="manual-pay-title" className="space-y-4 border-l-3 border-ochre-800 bg-ochre-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="manual-pay-title" className="text-h3">{t("manualPay.instructions.title")}</h3>
         <Badge tone={TONE[view.status]}>{t(`manualPay.status.${view.status}`)}</Badge>

@@ -9,9 +9,9 @@ type Side = "left" | "right" | "bottom" | "top" | "center";
 const sideClasses: Record<Side, string> = {
   left: "inset-y-0 left-0 h-dvh max-h-none w-[min(22rem,92vw)]",
   right: "inset-y-0 right-0 h-dvh max-h-none w-[min(26rem,92vw)]",
-  bottom: "inset-x-0 bottom-0 top-auto max-h-[88dvh] w-full rounded-t-2xl",
+  bottom: "inset-x-0 bottom-0 top-auto max-h-[88dvh] w-full rounded-t-panel",
   top: "inset-x-0 top-0 bottom-auto max-h-dvh w-full",
-  center: "inset-0 m-auto h-fit max-h-[92dvh] w-[min(34rem,94vw)] rounded-card",
+  center: "inset-0 m-auto h-fit max-h-[92dvh] w-[min(34rem,94vw)] rounded-panel",
 };
 
 /**
@@ -65,8 +65,8 @@ export function Drawer({
     >
       {open && (
         <>
-          <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
-            <h2 className="text-h3">{title}</h2>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ink px-4 py-3 sm:px-5">
+            <h2 className="text-h3 min-w-0">{title}</h2>
             <button
               type="button"
               onClick={onClose}
@@ -76,8 +76,8 @@ export function Drawer({
               <X aria-hidden className="size-5" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
-          {footer && <div className="shrink-0 border-t border-line bg-surface px-4 py-3">{footer}</div>}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
+          {footer && <div className="shrink-0 border-t border-line bg-sand-50 px-4 py-3 sm:px-5">{footer}</div>}
         </>
       )}
     </dialog>

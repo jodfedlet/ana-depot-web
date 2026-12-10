@@ -134,7 +134,7 @@ function CategoryFormView({ initial, saved, categories, onReload }: { initial: C
     <div className="pb-28">
       <header className="mb-6">
         <Link href="/admin/categories" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">← {t("admin.categories.backToList")}</Link>
-        <h1 className="text-h1 mt-2">{f.id ? t("admin.categories.form.titleEdit") : t("admin.categories.form.titleNew")}</h1>
+        <h1 className="text-h2 mt-2 break-words sm:text-[2rem]">{f.id ? t("admin.categories.form.titleEdit") : t("admin.categories.form.titleNew")}</h1>
         {saved && <p className="text-caption mt-1 text-ink-soft">{t("adminCat.counts", { products: saved.productCount, active: saved.activeProductCount, attributes: saved.attributes.length })}</p>}
       </header>
       <div className="max-w-4xl space-y-6">
@@ -162,7 +162,7 @@ function CategoryFormView({ initial, saved, categories, onReload }: { initial: C
         {saved && <CategoryProducts category={saved} categories={categories} />}
       </div>
 
-      <div role="region" aria-label={t("admin.products.form.actions")} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 shadow-float backdrop-blur lg:left-64">
+      <div role="region" aria-label={t("admin.products.form.actions")} className="fixed inset-x-0 bottom-0 z-30 border-t border-ink bg-surface px-4 py-3 shadow-float lg:left-[15.5rem]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <p className={cn("text-label", dirty ? "font-semibold text-warning-fg" : "font-normal text-ink-soft")} role="status">{dirty ? t("admin.pickupSettings.unsaved.bar") : t("admin.products.form.upToDate")}</p>
           <div className="flex gap-2"><ButtonLink href="/admin/categories" variant="ghost">{t("common.cancel")}</ButtonLink><Button loading={action.pending} onClick={save}>{t("common.save")}</Button></div>

@@ -19,11 +19,11 @@ export function LanguageSelector({ className }: { className?: string }) {
         value={locale}
         onChange={(e) => { if (isLocale(e.target.value)) choose(e.target.value); }}
         aria-label={t("common.language")}
-        className={cn("text-caption min-h-9 rounded-full border border-line-strong bg-surface px-2 font-semibold text-ink-soft sm:hidden", className)}
+        className={cn("text-caption min-h-11 rounded-control border border-line-strong bg-surface px-2 font-semibold text-ink sm:hidden", className)}
       >
         {locales.map((l) => <option key={l} value={l} lang={l}>{localeNames[l].code}</option>)}
       </select>
-      <div role="group" aria-label={t("common.language")} className={cn("hidden rounded-full border border-line-strong bg-surface p-0.5 sm:inline-flex", className)}>
+      <div role="group" aria-label={t("common.language")} className={cn("hidden rounded-control border border-line-strong bg-surface p-0.5 sm:inline-flex", className)}>
         {locales.map((l) => (
           <button
             key={l}
@@ -34,8 +34,8 @@ export function LanguageSelector({ className }: { className?: string }) {
             aria-label={`${localeNames[l].short} — ${localeNames[l].native}`}   /* starts with the visible text (WCAG 2.5.3) */
             title={localeNames[l].native}
             className={cn(
-              "text-caption min-h-9 rounded-full px-2.5 font-semibold",
-              l === locale ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink",
+              "text-caption min-h-8 rounded-[0.1875rem] px-2 font-semibold",
+              l === locale ? "bg-ink text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink",
             )}
           >
             {localeNames[l].short}

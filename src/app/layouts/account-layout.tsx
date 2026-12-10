@@ -6,10 +6,10 @@ import { AccountNav } from "@/features/account/account-views";
 /** The account area belongs to one signed-in person: never indexed. The gate is display state only; the API authorizes every request. */
 export function AccountLayout() {
   return (
-    <div className="container-page grid gap-6 py-8 sm:py-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+    <div className="container-page max-w-5xl pb-10 pt-3 sm:pt-5">
       <Seo level={0} noindex nofollow />
       <AccountNav />
-      <div className="min-w-0">
+      <div className="min-w-0 pt-6 sm:pt-10">
         <AccountGate>
           <Outlet />
         </AccountGate>

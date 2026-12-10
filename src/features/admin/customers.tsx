@@ -37,7 +37,7 @@ export function CustomerList() {
   return (
     <div className="space-y-4">
       <p className="text-caption text-ink-soft">{t("adminCust.note")}</p>
-      <form role="search" onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,1fr)]">
+      <form role="search" onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,1fr)]">
         <div className="relative sm:col-span-2 lg:col-span-1">
           <label htmlFor="cq" className="sr-only">{t("admin.customers.search")}</label>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
@@ -57,7 +57,7 @@ export function CustomerList() {
             <div tabIndex={0} className="overflow-x-auto rounded-card border border-line bg-surface" aria-busy={res.loading}>
               <table className="w-full min-w-[44rem] text-left">
                 <caption className="sr-only">{t("admin.customers.title")}</caption>
-                <thead className="text-caption border-b border-line bg-sand-50 text-ink-muted"><tr><th scope="col" className="px-3 py-3 font-medium">{t("admin.detail.labels.name")}</th><th scope="col" className="px-3 py-3 font-medium">{t("admin.detail.sections.customer")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminCust.kind")}</th><th scope="col" className="px-3 py-3 text-right font-medium">{t("admin.list.columns.items")}</th><th scope="col" className="px-3 py-3 font-medium">{t("adminCust.last")}</th></tr></thead>
+                <thead className="text-caption border-b border-ink text-ink-soft"><tr><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.detail.labels.name")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("admin.detail.sections.customer")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminCust.kind")}</th><th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("admin.list.columns.items")}</th><th scope="col" className="px-3 py-2.5 font-semibold">{t("adminCust.last")}</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {res.data.items.map((c) => (
                     <tr key={c.id} className="text-label align-top font-normal hover:bg-sand-50">
@@ -129,7 +129,7 @@ function CustomerView({ c, reload }: { c: AdminCustomer; reload: () => void }) {
     <div className="space-y-6">
       <div>
         <Link href="/admin/customers" className="text-label inline-flex min-h-9 items-center font-semibold text-brand-700 underline underline-offset-2">← {t("admin.customers.back")}</Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-h1">{c.firstName} {c.lastName}</h1><Badge tone={c.kind === "REGISTERED" ? "brand" : "neutral"}>{t(`adminCust.kinds.${c.kind}`)}</Badge></div>
+        <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-h2 break-words sm:text-[2rem]">{c.firstName} {c.lastName}</h1><Badge tone={c.kind === "REGISTERED" ? "brand" : "neutral"}>{t(`adminCust.kinds.${c.kind}`)}</Badge></div>
         <p className="text-caption mt-1 text-ink-soft">{t("adminCust.since", { date: fmt.date(c.createdAt) })}</p>
       </div>
 

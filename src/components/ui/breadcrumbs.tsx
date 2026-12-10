@@ -1,5 +1,4 @@
 
-import { ChevronRight } from "lucide-react";
 import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { Fragment } from "react";
@@ -13,7 +12,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   const t = useT();
   return (
     <nav aria-label={t("common.breadcrumb")} className="text-caption">
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-soft">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
         {items.map((item, i) => {
           const last = i === items.length - 1;
           return (
@@ -30,8 +29,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
                 )}
               </li>
               {!last && (
-                <li aria-hidden className="text-ink-muted">
-                  <ChevronRight className="size-3.5" />
+                <li aria-hidden className="text-line-strong">
+                  /
                 </li>
               )}
             </Fragment>

@@ -1,8 +1,8 @@
 /**
  * shadcn/ui `card`, copied from the shadcn registry (https://ui.shadcn.com/r/styles/new-york-v4/card.json), which is the registry dependency
  * `card` of the Supabase UI block `password-based-auth-nextjs` (https://supabase.com/ui/r/password-based-auth-nextjs.json).
- * Branding edits (everything else is the registry file): `rounded-panel` / `shadow-raised` tokens and roomier padding instead of rounded-xl / shadow-sm; CardTitle is the
- * page heading (an <h1>, Fraunces display type `text-h1`) because every auth route is a single-card page.
+ * Branding edits (everything else is the registry file): no box (no border, background or shadow) because the card sits on its own half of the page; CardTitle is the
+ * page heading (an <h1>, display type `text-h1`) because every auth route is a single-card page.
  */
 import * as React from "react"
 import { cn } from "@/lib/utils"
@@ -12,7 +12,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-6 rounded-panel border bg-card py-7 text-card-foreground shadow-raised sm:py-9",
+        "flex flex-col gap-6 py-4 text-card-foreground",
         className
       )}
       {...props}
