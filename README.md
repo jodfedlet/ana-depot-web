@@ -32,7 +32,7 @@ give the store owner access to the administration and deploy it without searchin
 - **Who it serves:** customers who browse and reserve online, and the store's team who run the shop from the administration. Launch market: Haiti.
 - **How a sale works:** the customer reserves online (no account needed) → the store reviews it (accept or reject) → the store marks it *ready for pickup* → the customer comes to the
   store, pays **cash at pickup** (or online with hosted Stripe Checkout once the store has configured it; **off by default**) → the store marks it collected. MonCash and NatCash are shown as "coming soon" and cannot be chosen.
-- **Languages:** French (`/fr`, the default) and Haitian Creole (`/ht`). Haitian Creole text has not yet been reviewed by a native speaker.
+- **Languages:** French, Haitian Creole and English. Every page has **one address**, the same in every language (`/products`, `/admin`; never `/fr/...`). The language is the one the person chose, else the one saved from an earlier visit, else the browser's, else English; a signed-in person's choice is kept in their account. Store content is written in French and Haitian Creole. Haitian Creole text has not yet been reviewed by a native speaker.
 - **Currencies:** **HTG and USD**. A product can have a price in each. There is **no exchange rate and no conversion anywhere**: amounts in different currencies are never added or compared; totals are kept per currency.
 
 | Customers can | The administration (team members) can |
@@ -62,14 +62,14 @@ Only technologies that are actually used:
 | Product images | **Cloudflare R2** (S3 API, presigned uploads); **MinIO** stands in locally. Supabase Storage is deliberately not used |
 | Online payment (optional, off by default) | **Stripe Checkout** (hosted page), webhooks to the API |
 | E-mail to customers | SMTP from the API (`ANA_MAIL_*`); `log` mode writes files instead in development |
-| Web hosting | **Cloudflare Workers static assets** (no Worker script): `dist/` with generated `_redirects` (SPA routes, real 404s) and `_headers` (CSP, security and cache headers). Any static host that supports those rules works |
+| Web hosting | A static host, no server code. `dist/` holds a file for every address without a parameter; addresses with a parameter, and the security headers, are generated as `_redirects`/`_headers` (**Cloudflare Workers static assets**, the approved target) and as `.hosting/manifest.json` (**Render**, applied with `scripts/render-configure.mjs`). Unknown addresses are real 404s |
 | API hosting | A container image (`ana-depot-api/Dockerfile`); the documented target is an **Azure Container App** deployed by a GitHub Actions workflow (dev). Any container host works |
 | Installable app | A hand-written service worker and web manifest (PWA) |
 | Tests | Vitest + React Testing Library (unit/component), Playwright Test (`e2e/spa`: routing, API-origin, SEO, PWA, axe) and Playwright-driven Chromium scripts (`e2e/`), JUnit + Testcontainers (API) |
 
 ```
                          ┌────────────────────────── visitor's browser ───────────────────────────┐
-                         │  Storefront (/fr, /ht)        Administration (/fr/admin, /ht/admin)     │
+                         │  Storefront (/, /products)    Administration (/admin)                   │
                          │  one static SPA (Vite) · service worker (PWA) · cart in localStorage    │
                          └───────┬───────────────────────────┬──────────────────────┬──────────────┘
                                  │ sign-in, sign-up,         │ Bearer JWT           │ image PUT
@@ -105,7 +105,7 @@ The project is **two separate Git repositories**, to be cloned side by side (the
 ```
 ana-depot/                       (a plain folder of your choice)
 ├── ana-depot-web/               this repository
-│   ├── src/app/                 the SPA shell: router/ (route table under /fr and /ht, redirects), layouts/, pages/ (one module per route)
+│   ├── src/app/                 the SPA shell: router/ (route table: one address per page, redirects of former addresses), layouts/, pages/ (one module per route)
 │   ├── src/core/                config/env.ts (the ONE reader of VITE_* values, validated), query/ (TanStack Query client)
 │   ├── src/features/            screens per area (catalog, cart, reservations, account, admin, ...)
 │   ├── src/components/          ui primitives, layout, auth-block/ (the Supabase UI blocks)
@@ -193,7 +193,7 @@ VITE_SUPABASE_URL=http://127.0.0.1:54321
 VITE_SUPABASE_PUBLISHABLE_KEY=<the publishable key printed by `supabase status`>
 ```
 ```bash
-npm run dev          # Vite dev server on http://127.0.0.1:3000 (redirects to /fr)
+npm run dev          # Vite dev server on http://127.0.0.1:3000
 ```
 **Open the site as `http://127.0.0.1:3000`, not `localhost:3000`:** the local Supabase redirect allow-list (`dev/supabase/config.toml`) names `127.0.0.1:3000` and `localhost:3100`/`127.0.0.1:3100`, and the local API's CORS allow-list must name the same origin.
 The browser calls the API **directly** at `VITE_API_BASE_URL` (no proxy), so the API must allow the dev origin in `ANA_CORS_ALLOWED_ORIGINS`. A hosted API that does not allow `http://127.0.0.1:3000` answers CORS errors: use the local API, not a proxy.
@@ -206,10 +206,10 @@ npm run serve:static   # wrangler dev on http://127.0.0.1:4173 (static assets on
 
 ### 4.5 Verify the storefront
 
-1. `http://127.0.0.1:3000` redirects to `/fr`; `/ht` shows the Creole version.
-2. The home page and `/fr/products` load (an empty catalog says so; products appear once the store creates them, §7).
-3. `/fr/auth/sign-up` shows the account form. Create an account, open Mailpit (<http://127.0.0.1:54324>), click the verification link, sign in.
-4. `/fr/admin` shows **"Accès refusé"** for that account. That is correct: the account is a customer until it is provisioned as the administrator (§6).
+1. `http://127.0.0.1:3000` shows the home page in your browser's language; the language selector switches it without changing the address.
+2. The home page and `/products` load (an empty catalog says so; products appear once the store creates them, §7).
+3. `/auth/sign-up` shows the account form. Create an account, open Mailpit (<http://127.0.0.1:54324>), click the verification link, sign in.
+4. `/admin` shows **"Accès refusé"** for that account. That is correct: the account is a customer until it is provisioned as the administrator (§6).
 
 ### 4.6 Environment variable reference
 
@@ -273,8 +273,8 @@ The database is **not** part of the Supabase project. Use any standard PostgreSQ
 | Authentication → Sign In / Providers → **Email** | provider **enabled**, **Confirm email ON**, minimum password length 8 or more | manual |
 | Authentication → Sign In / Providers → **each OAuth provider** you want to offer (Google, Apple, Facebook, GitHub…) | enabled with that provider's client id/secret (§6.3) | manual |
 | Authentication → Sign In / Providers → multi-factor section | **TOTP** enabled (enrol + verify). Needed because production staff sign-in requires a second factor | manual |
-| **Authentication → URL Configuration** | **Site URL** = your site origin; **Redirect URLs** = `https://<origin>/fr/auth/callback` and `https://<origin>/ht/auth/callback` (plus `http://127.0.0.1:3000/...` if a dev app uses this project). The `?next=` query is not part of the match | manual |
-| **Authentication → Emails** (Templates) | *Confirm signup* and *Reset password* use the **token-hash links** from [`ana-depot-api/dev/supabase/templates/`](../ana-depot-api/dev/supabase/templates) (bilingual fr/ht) | manual |
+| **Authentication → URL Configuration** | **Site URL** = your site origin; **Redirect URLs** = `https://<origin>/auth/callback` (plus `http://127.0.0.1:3000/...` if a dev app uses this project). The `?next=` query is not part of the match | manual |
+| **Authentication → Emails** (Templates) | *Confirm signup* and *Reset password* use the **token-hash links** from [`ana-depot-api/dev/supabase/templates/`](../ana-depot-api/dev/supabase/templates) (fr, ht and en) | manual |
 | Project Settings → Authentication (SMTP) | a **custom SMTP provider** before launch: Supabase's built-in sender is rate-limited and not meant for production | manual |
 | Tokens | asymmetric signing keys (ES256/RS256); legacy HS256 shared-secret projects are **not supported** | manual (Project Settings → JWT Keys) |
 
@@ -307,10 +307,10 @@ No account is an administrator by default, there is no default password, and **n
 
 Pick **one** way.
 
-**A. On the website (recommended).** Open `https://<your-site>/fr/auth/sign-up` (or `/ht/auth/sign-up`). Enter your e-mail and a password, then open the verification e-mail and click its link. You can also use **Continue with Google** (or any other provider) if it is enabled (§6.3).
+**A. On the website (recommended).** Open `https://<your-site>/auth/sign-up`. Enter your e-mail and a password, then open the verification e-mail and click its link. You can also use **Continue with Google** (or any other provider) if it is enabled (§6.3).
 If the page says **"Création de compte fermée / Account creation closed"**, new sign-ups are switched off in Supabase: dashboard → **Authentication → Sign In / Providers → Allow new users to sign up → ON**, or use option B.
 
-**B. In the Supabase dashboard (no e-mail needed).** **Authentication → Users → Add user → Create new user**, enter your e-mail and a password and tick **Auto Confirm User**. Then sign in at `https://<your-site>/fr/auth/login`.
+**B. In the Supabase dashboard (no e-mail needed).** **Authentication → Users → Add user → Create new user**, enter your e-mail and a password and tick **Auto Confirm User**. Then sign in at `https://<your-site>/auth/login`.
 
 Use the e-mail you will always use for the shop. Do not create a second account later: the administrator is this same account.
 
@@ -337,13 +337,13 @@ Providers without a dedicated icon (all but Google, Apple, Facebook, GitHub, Mic
 
 **In Supabase** (dashboard of the same project):
 1. **Authentication → Sign In / Providers → Google**: enable, paste the Client ID and Client secret, save. Keep *Skip nonce checks* off. The secret lives **only here**: never in Git, a chat, a Cloudflare variable or any `VITE_*`.
-2. **Authentication → URL Configuration**: Site URL `https://<your-site>`; Redirect URLs `https://<your-site>/fr/auth/callback` and `https://<your-site>/ht/auth/callback`.
+2. **Authentication → URL Configuration**: Site URL `https://<your-site>`; Redirect URLs `https://<your-site>/auth/callback`.
 
 Other providers follow the same pattern (client id/secret created at the provider, entered under *Sign In / Providers → \<provider\>*, the provider's redirect URI set to the same `https://<project-ref>.supabase.co/auth/v1/callback`); each provider's own console has its own steps. To add or remove one: enable/disable it in Supabase (and edit your list if you use one).
 
 **Why Google was not visible before:** the button used to be shown only when a *build* variable (`VITE_AUTH_OAUTH_PROVIDERS=google`) had been set and the site rebuilt, and nothing said so. Enabling Google in Supabase therefore changed nothing, and Google sat in a separate card. The pages now read the project's real settings at run time.
-**Order of events** (do not mix the two callbacks): browser → Supabase `/auth/v1/authorize` → **the provider** → **Supabase** `https://<project-ref>.supabase.co/auth/v1/callback` (the URI the provider must allow) → **your site** `https://<your-site>/<locale>/auth/callback` (the URL Supabase must allow).
-*Verified locally (stub and local GoTrue, not a real provider):* the settings are read from a real local GoTrue, buttons hide when a provider is disabled, any provider id enabled in the settings is rendered in the same card and starts Supabase's authorize endpoint with PKCE and the locale callback, and the callback/PKCE code exchange works. *Not verified:* a real round trip with Google or any other provider: that needs your provider client and Supabase configuration. After configuring, test each provider on `/fr/auth/login`, then check **Authentication → Users** shows that provider.
+**Order of events** (do not mix the two callbacks): browser → Supabase `/auth/v1/authorize` → **the provider** → **Supabase** `https://<project-ref>.supabase.co/auth/v1/callback` (the URI the provider must allow) → **your site** `https://<your-site>/auth/callback` (the URL Supabase must allow).
+*Verified locally (stub and local GoTrue, not a real provider):* the settings are read from a real local GoTrue, buttons hide when a provider is disabled, any provider id enabled in the settings is rendered in the same card and starts Supabase's authorize endpoint with PKCE and the `/auth/callback` address, and the callback/PKCE code exchange works. *Not verified:* a real round trip with Google or any other provider: that needs your provider client and Supabase configuration. After configuring, test each provider on `/auth/login`, then check **Authentication → Users** shows that provider.
 Note that if a customer signs up with e-mail and later uses Google with the same address, whether Supabase merges the two identities is a Supabase project setting (*automatic linking*): check it before launch.
 
 ### 6.4 Step 4: make your account an administrator
@@ -360,11 +360,11 @@ To remove administrator access, delete the role (`raw_app_meta_data - 'roles'`):
 
 ### 6.5 Step 5: sign in and open the dashboard
 
-1. Go to `https://<your-site>/fr/admin` (or `/ht/admin`). This address is permanent. You can also use the **Administration** link in the footer of every page, or, once signed in as a team member, **Account → Administration** (also in the mobile menu).
+1. Go to `https://<your-site>/admin`. This address is permanent, in every language. You can also use the **Administration** link in the footer of every page, or, once signed in as a team member, **Account → Administration** (also in the mobile menu).
 2. Not signed in? You are sent to the normal sign-in page and brought back to the administration. There is **one** sign-in for everybody; there is no separate admin login or admin registration.
 3. **Second factor.** In production the API requires every team member to verify a second factor (`ANA_STAFF_REQUIRE_MFA`, default on with the `prod` profile). On first sign-in you scan a QR code with an authenticator app (Google Authenticator, Authy, 1Password…) and enter the 6-digit code. The Supabase project must have TOTP enabled (§5.3).
    **Immediately afterwards** create your **recovery codes** (administration → account menu → **Security**) and store them somewhere safe: they are your way back in if you lose your phone.
-4. You land on the **dashboard** (`/fr/admin/dashboard`): reservations, payments received, outstanding amounts (HTG and USD apart), with the store-management menu on the left (on a phone: the ☰ button). **Account menu → Se déconnecter** signs you out. Refreshing the page or typing the address directly works.
+4. You land on the **dashboard** (`/admin/dashboard`): reservations, payments received, outstanding amounts (HTG and USD apart), with the store-management menu on the left (on a phone: the ☰ button). **Account menu → Se déconnecter** signs you out. Refreshing the page or typing the address directly works.
 
 Customers and signed-out visitors cannot see any of it: `/admin` shows nothing until the server confirms the account is staff.
 
@@ -373,7 +373,7 @@ Customers and signed-out visitors cannot see any of it: `/admin` shows nothing u
 Colleagues are **not** added by editing the database.
 1. In the administration open **Équipe / Team** → create an invitation, choose a **role** (Owner, Manager or Staff) and a note. A one-time code is shown **once** (valid 7 days by default; the API stores only a hash). Copy it.
 2. Send it to the colleague by a private channel.
-3. The colleague creates their own account (§6.1) or signs in, then opens `https://<your-site>/fr/account/join-team` and enters the code (an invitation link carries it after `#code=`, which browsers never send to a server). They become a team member on their next request and set up their own second factor.
+3. The colleague creates their own account (§6.1) or signs in, then opens `https://<your-site>/account/join-team` and enters the code (an invitation link carries it after `#code=`, which browsers never send to a server). They become a team member on their next request and set up their own second factor.
 4. In **Équipe** you can switch a member off and on again, and see who has not made recovery codes yet. Nobody can change their own access; the last active Owner cannot be removed.
 
 Roles (fixed): **Owner** (everything, including team and settings), **Manager** (day-to-day operation), **Staff** (counter work). The server decides what each may do (`docs/api.md`, "Roles and permissions").
@@ -398,7 +398,7 @@ There is no "contact an administrator" dead end: the first administrator is crea
 | Create my account | §6.1 |
 | Find my account | Supabase → Authentication → Users → User UID |
 | Become the administrator | give the account `app_metadata.roles = ["admin"]` in Supabase (§6.4) |
-| Open the dashboard | `/fr/admin` · footer "Administration" · Account → Administration |
+| Open the dashboard | `/admin` · footer "Administration" · Account → Administration |
 | Enable Google (or another provider) | the provider's OAuth client + Supabase → Providers → enable + redirect URLs (§6.3) |
 | Enable account creation | Supabase → Authentication → Sign In / Providers → Allow new users to sign up |
 | Add staff | Administration → Équipe → invitation code → colleague opens `/account/join-team` |
@@ -411,14 +411,14 @@ There is no "contact an administrator" dead end: the first administrator is crea
 Only features that exist are listed.
 
 ### Customer
-- **Browse and search:** `/fr/products` (filters: category, currency, price range for a chosen currency, wholesale; sort), `/fr/search?q=…` (PostgreSQL full-text search, accent-insensitive), product pages with variants and price tiers.
+- **Browse and search:** `/products` (filters: category, currency, price range for a chosen currency, wholesale; sort), `/search?q=…` (PostgreSQL full-text search, accent-insensitive), product pages with variants and price tiers.
 - **Pricing and currency:** each product shows one price per currency it is sold in (HTG, USD or both), always with the ISO code. Choose the quantity: the price that applies and the next wholesale tier are shown. The cart keeps one total per currency. The server re-prices every line when the reservation is sent.
-- **Reserve:** `/fr/cart` → `/fr/reserve` (contact, pickup and payment choice, review; terms must be accepted). Accounts are optional. A confirmation page gives the **reference**.
-- **Track:** `/fr/reservations` with the reference **and** phone (or your account's list at `/fr/account/reservations`). Statuses: pending → accepted → ready for pickup → collected, or rejected/cancelled/expired. You can cancel until the store prepares it.
+- **Reserve:** `/cart` → `/reserve` (contact, pickup and payment choice, review; terms must be accepted). Accounts are optional. A confirmation page gives the **reference**.
+- **Track:** `/reservations` with the reference **and** phone (or your account's list at `/account/reservations`). Statuses: pending → accepted → ready for pickup → collected, or rejected/cancelled/expired. You can cancel until the store prepares it.
 - **Local pickup:** the store's address, hours and instructions come from the pickup settings the store enters; nothing is invented. A "ready" reservation is held for a number of days, with a reminder, then expires. While pickup is **disabled**, the site shows only the owner's "unavailable" message: no address, no instructions, and pickup is never presented as available.
 - **Offline:** product and category pages already visited stay readable for up to 24 hours without a connection, clearly marked as saved data; availability then reads "not checked", and ordering, tracking and paying need a connection (`docs/pwa.md`).
 
-### Administrator (`/fr/admin`)
+### Administrator (`/admin`)
 - **Dashboard:** counts and money per currency, items that need attention.
 - **Products, categories, inventory:** guided product form (category → basics → images → attributes → variants → prices per currency → wholesale tiers → stock → review; save draft or publish); stock add/reduce/recount with a reason and a movement history.
 - **Reservations:** search and filter; open one to accept, reject (reason), mark ready, record a payment (per currency; refused above the balance), collect (needs fully paid; deducts stock once), cancel, expire, add notes, change pickup, read the history. Another person's concurrent change is detected, never overwritten.
@@ -488,7 +488,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 1. The build is green (it refuses an invalid API origin or a secret key); the API's *Verify the new revision* step passes (readiness `UP`).
 2. `node scripts/cf-smoke.mjs https://<site> --api=https://<api>` (read-only: every route, real 404s, `/api/*` is a 404 on the site, headers, cache policy).
 3. `node ../ana-depot-api/dev/staging/probe.mjs --web https://<site> --api https://<api>` (TLS, HSTS, CSP, CORS, 401s, no secrets in public JS).
-4. In a browser: `/fr` and `/ht` load, `/fr/auth/login` shows the sign-in form (and the OAuth providers you enabled), `/fr/admin` redirects a signed-out visitor to sign-in, a team member reaches the dashboard.
+4. In a browser: `/` loads in each language, `/auth/login` shows the sign-in form (and the OAuth providers you enabled), `/admin` redirects a signed-out visitor to sign-in, a team member reaches the dashboard.
 5. `https://<site>/sw.js` contains the version of the new build; reload twice and confirm the old tab updates.
 
 ### Roll back
@@ -507,7 +507,7 @@ Cache layers to know when "I deployed but see the old site": the browser's servi
 | API does not start: *datasource* errors | wrong `SPRING_DATASOURCE_*`, database not running (`docker compose up -d postgres`), pooler on port 6543 | see [`docs/database-providers.md`](../ana-depot-api/docs/database-providers.md) |
 | Every API call is 401 | the API does not know your Supabase project | set `SUPABASE_URL` / `SUPABASE_JWT_ISSUER` (exact `https://<ref>.supabase.co/auth/v1`) |
 | **A social sign-in button (e.g. Google) does not appear** | the provider is not enabled in Supabase (the page follows Supabase), or it is missing from / misspelled in `VITE_AUTH_OAUTH_PROVIDERS` (if you use that list; an unsupported name is logged once in the browser console as "cannot start … will ignore"), or the settings are cached in the open tab (≤ 60 s), or Supabase was unreachable | Supabase → Authentication → Sign In / Providers → enable the provider; reload after a minute. Check `<supabase-url>/auth/v1/settings` shows `"<provider>":true`; if you set the list, include the provider and rebuild |
-| **OAuth redirect error** (`redirect_uri_mismatch` from Google, or a Supabase "redirect URL not allowed" page, or `/auth/error?reason=oauth`) | the provider's *authorized redirect URI* (e.g. Google's) is not exactly `https://<ref>.supabase.co/auth/v1/callback`, or the site's `/<locale>/auth/callback` is not in Supabase *Redirect URLs*, or Site URL is wrong | fix those two lists (§6.3); they are different URLs for different hops |
+| **OAuth redirect error** (`redirect_uri_mismatch` from Google, or a Supabase "redirect URL not allowed" page, or `/auth/error?reason=oauth`) | the provider's *authorized redirect URI* (e.g. Google's) is not exactly `https://<ref>.supabase.co/auth/v1/callback`, or the site's `/auth/callback` is not in Supabase *Redirect URLs*, or Site URL is wrong | fix those two lists (§6.3); they are different URLs for different hops |
 | Verification e-mail never arrives / link says invalid | built-in sender limits or no SMTP; templates not the token-hash ones; link opened in another browser for a PKCE flow | configure SMTP and the templates (§5.3); locally read Mailpit |
 | **A customer cannot open the administration** | correct: customers are denied | the account must be provisioned (§6.4) or hold an invitation code |
 | **First administrator provisioning fails** | value is an e-mail, not a UUID; the API was not restarted; staff table already non-empty; the account was created in a different Supabase project than the API trusts | follow §6.4 *Check that it worked* and §6.7 |

@@ -5,10 +5,10 @@ test.beforeEach(async ({ page }) => stubBackend(page));
 
 test("a prerendered public page has its real head in the HTML (crawlers without JavaScript)", async ({ request }) => {
   const html = await (await request.get("/products")).text();
-  expect(html).toMatch(/<title data-seo>Tous les produits · Ana Dépôt<\/title>/);
+  expect(html).toMatch(/<title data-seo>All products · Ana Dépôt<\/title>/); // crawlers get the fallback language
   expect(html).toMatch(/<meta name="description" content="[^"]+" data-seo>/);
   expect(html).not.toContain("hreflang"); // one address serves every language
-  expect(html).toMatch(/<meta property="og:title" content="Tous les produits" data-seo>/);
+  expect(html).toMatch(/<meta property="og:title" content="All products" data-seo>/);
   const home = await (await request.get("/")).text();
   expect(home).toContain('"@type":"Organization"');
   expect(home).toContain('"@type":"WebSite"');

@@ -68,7 +68,8 @@ export function headerRules(env: BuildEnv, development = false): HeaderRule[] {
         ...(common.httpsOnly ? ([["Strict-Transport-Security", "max-age=63072000; includeSubDomains"]] as [string, string][]) : []),
       ],
     },
-    { path: "/embed/*", detach: [cspName, "X-Frame-Options"], headers: [[cspName, embedCsp], ["X-Robots-Tag", NOINDEX]] },
+    // the former `/fr/embed/*` addresses too: partner pages still frame them, and the redirect runs inside the frame
+    ...["", ...locales.map((l) => `/${l}`)].map((prefix) => ({ path: `${prefix}/embed/*`, detach: [cspName, "X-Frame-Options"], headers: [[cspName, embedCsp], ["X-Robots-Tag", NOINDEX]] as [string, string][] })),
     { path: "/assets/*", headers: [["Cache-Control", "public, max-age=31536000, immutable"]] },
     { path: "/sw.js", headers: [["Cache-Control", "no-cache, max-age=0, must-revalidate"], ["Service-Worker-Allowed", "/"]] },
     ...["/", "/index.html", "/products", "/products/*", "/categories", "/categories/*", "/info/*"].map((path) => ({ path, headers: revalidate })),

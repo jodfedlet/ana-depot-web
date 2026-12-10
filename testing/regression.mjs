@@ -81,12 +81,19 @@ async function waitFor(address) {
   throw new Error(`${address} did not start`);
 }
 
-/** The local Auth server reads its redirect allow-list at start: restart it when it still holds an older one. */
+/**
+ * The local Auth server reads its configuration and e-mail templates when it starts (the templates are single-file mounts, which go stale when a file is
+ * replaced, and GoTrue then silently sends its own default e-mail): restart it when it is older than any of them or holds another redirect allow-list.
+ */
 function supabaseUpToDate() {
-  const env = spawnSync("docker", ["inspect", "supabase_auth_ana-depot", "--format", "{{range .Config.Env}}{{println .}}{{end}}"], { encoding: "utf8" });
-  if (env.status !== 0) return;
-  if (!env.stdout.includes(`http://127.0.0.1:${PORTS.web}/auth/callback`)) {
-    say("restarting the local Supabase stack (its redirect allow-list is out of date; its data is kept)");
+  const found = spawnSync("docker", ["inspect", "supabase_auth_ana-depot", "--format", "{{.Created}}{{println}}{{range .Config.Env}}{{println .}}{{end}}"], { encoding: "utf8" });
+  if (found.status !== 0) return;
+  const dev = path.join(API, "dev", "supabase");
+  const templates = path.join(dev, "templates");
+  const files = [path.join(dev, "config.toml"), ...fs.readdirSync(templates).map((f) => path.join(templates, f))];
+  const changed = Math.max(...files.map((f) => fs.statSync(f).mtimeMs));
+  if (changed > Date.parse(found.stdout.split("\n")[0]) || !found.stdout.includes(`http://127.0.0.1:${PORTS.web}/auth/callback`)) {
+    say("restarting the local Supabase stack (its configuration or e-mail templates are out of date; its data is kept)");
     run(process.env.SUPABASE_BIN ?? "supabase", ["stop", "--workdir", path.join(API, "dev")], { log: "supabase.log" });
   }
 }

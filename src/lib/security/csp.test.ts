@@ -132,6 +132,11 @@ describe("buildHeadersFile (dist/_headers)", () => {
     expect(value(all, "Content-Security-Policy")).toBeUndefined();
     expect(value(all, "Content-Security-Policy-Report-Only")).toBeTruthy();
   });
+  it("the former language-prefixed embed addresses keep the same framing exception (partner pages still use them)", () => {
+    const all = rules({ EMBED_ALLOWED_ORIGINS: "https://partner.example" });
+    for (const path of ["/fr/embed/*", "/ht/embed/*", "/en/embed/*"]) expect(all.get(path), path).toEqual(all.get("/embed/*"));
+  });
+
   it("embed routes detach the site-wide framing headers and can be framed only by self and configured origins", () => {
     const embed = rules({}).get("/embed/*")!;
     expect(embed).toContain("! Content-Security-Policy");

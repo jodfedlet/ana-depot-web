@@ -2,9 +2,11 @@
 import { adminState, dict, expect, expectCleanPage, needsAdmin, pathAndQuery, settled, test } from "./support";
 
 test("storefront: choosing a language keeps the address", async ({ page }) => {
-  await page.goto("/products?q=lantern");
+  await page.goto("/products?q=lantern&lang=en");
   await settled(page);
-  await page.locator("select").first().selectOption("ht");
+  // on a phone the language list is in the menu
+  await page.getByRole("button", { name: dict.en.nav.openMenu }).click();
+  await page.getByRole("dialog").locator("select").selectOption("ht");
   await expect(page.locator("html")).toHaveAttribute("lang", "ht");
   expect(pathAndQuery(page.url())).toBe("/products?q=lantern");
   await expectCleanPage(page);

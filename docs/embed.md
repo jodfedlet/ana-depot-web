@@ -5,18 +5,18 @@ The catalog can be shown on another website. It uses the same public catalog API
 ## Page
 
 ```
-https://<shop>/<locale>/embed/catalog
+https://<shop>/embed/catalog
 ```
 
-`locale` is `fr` or `ht`.
+The language follows the visitor's choice and browser. `?lang=fr`, `?lang=ht` or `?lang=en` sets it.
 
 ## iframe
 
-Framing is refused everywhere except `/fr/embed/*` and `/ht/embed/*`. Those routes allow the shop itself (`'self'`) and the origins in `EMBED_ALLOWED_ORIGINS` (comma-separated `https://` origins). An unknown or non-http value is ignored.
+Framing is refused everywhere except `/embed/*` (and the former `/fr/embed/*`, `/ht/embed/*` addresses, which redirect inside the frame). Those addresses allow the shop itself (`'self'`) and the origins in `EMBED_ALLOWED_ORIGINS` (comma-separated `https://` origins). An unknown or non-http value is ignored.
 
 ```html
 <iframe
-  src="https://shop.example/fr/embed/catalog"
+  src="https://shop.example/embed/catalog?lang=fr"
   title="Ana Dépôt"
   style="width: 100%; min-height: 720px; border: 0"
 ></iframe>
@@ -33,3 +33,5 @@ Without that variable, only a page on the shop's own origin can frame the catalo
 ## Direct link
 
 The same URL works as a normal page when it is opened on its own. Product names, prices, currency and the reservation action are the ones the storefront already uses. There is no second pricing or stock implementation.
+
+Render cannot express this exception (it cannot remove a header for one path): embedding needs a host that can, such as Cloudflare.
