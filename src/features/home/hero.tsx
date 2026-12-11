@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Check } from "lucide-react";
+import { ArrowDown, ArrowRight, Truck, UserRound, Wallet } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { MoneyText } from "@/components/ui/price";
 import Image from "@/components/ui/smart-image";
@@ -11,78 +11,76 @@ import { HOME_QUERY } from "@/lib/catalog-query";
 import type { Product } from "@/lib/catalog-types";
 import { inCurrency } from "@/lib/catalog/offers";
 import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
-import { cn } from "@/lib/cn";
 import { useDisplayCurrency } from "@/lib/currency/display-currency";
+import { byPaymentTiming } from "@/lib/payments/methods";
 import { displayPrice } from "@/lib/product";
-import { Steps } from "./steps";
+import { EditorialPhoto } from "./editorial-photo";
 
-/** With this many photographed products the hero is made of the store's own photographs; below it, of the order slip. */
-const PHOTOS_FOR_WALL = 3;
-
-/** What the store does, where to start and what happens next. It names no category and no trade: the store sells general merchandise. */
+/** What the store does, where to start, and how paying and receiving work. It names no category and no trade: the store sells general merchandise. */
 export function Hero() {
   const t = useT();
   const currency = useDisplayCurrency();
   const latest = useCatalogPage(HOME_QUERY);
   const { categories } = useCategories();
-  const delivers = usePaymentCapabilities().deliveryOpen === true; // delivery is announced only while the store says it delivers
-  const photographed = (latest.result?.products ?? []).map((p) => inCurrency(p, currency)).filter((p): p is Product => p !== null && p.images[0].src !== PLACEHOLDER_IMAGE);
-  const wall = photographed.length >= PHOTOS_FOR_WALL;
+  const { deliveryOpen, methods } = usePaymentCapabilities();
+  const delivers = deliveryOpen === true; // delivery is announced only while the store says it delivers
+  const timings = byPaymentTiming(methods ?? []).map((g) => g.timing);
+  const featured = (latest.result?.products ?? []).map((p) => inCurrency(p, currency)).find((p): p is Product => p !== null && p.images[0].src !== PLACEHOLDER_IMAGE);
   // Each sentence of the headline gets its own line. The text itself is the dictionary's, unchanged.
   const [first, ...rest] = t(delivers ? "home.hero.titleDelivery" : "home.hero.title").split(". ");
+  const facts = [
+    timings.length ? { icon: Wallet, text: t(timings.length > 1 ? "home.points.payBoth" : timings[0] === "online" ? "home.points.payOnline" : "home.points.payLater") } : null,
+    { icon: Truck, text: t(delivers ? "home.points.delivery" : "home.points.pickup") },
+    { icon: UserRound, text: t("home.points.noAccount") },
+  ].filter((f) => f !== null);
 
   return (
     <>
-      <section aria-labelledby="hero-title" className="on-deep relative isolate overflow-hidden bg-brand-900 text-white">
-        <div className={cn("container-page grid items-center gap-10 py-10 sm:py-14", wall ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:py-14" : "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20 lg:py-16")}>
+      <section aria-labelledby="hero-title" className="overflow-hidden bg-sand-50">
+        <div className="container-page grid items-center gap-8 py-8 sm:py-12 lg:grid-cols-[minmax(0,10fr)_minmax(0,11fr)] lg:gap-16 lg:py-16">
           <div className="min-w-0">
-            <p className="enter text-eyebrow text-brand-200">{t("home.hero.eyebrow")}</p>
-            <h1 id="hero-title" className="enter text-display mt-3 text-balance text-white [animation-delay:60ms] lg:text-[clamp(3rem,4.6vw,4.25rem)]">
-              {rest.length ? <><span className="inline-block">{first}.</span> <span className="inline-block text-ochre-300">{rest.join(". ")}</span></> : first}
+            <p className="enter text-kicker text-accent-700">{t("home.hero.eyebrow")}</p>
+            <h1 id="hero-title" className="enter text-display mt-4 text-balance [animation-delay:60ms]">
+              {rest.length ? <><span className="inline-block">{first}.</span> <em className="inline-block font-normal text-brand-700">{rest.join(". ")}</em></> : first}
             </h1>
-            <p className="enter text-body mt-4 max-w-md text-pretty text-brand-100 [animation-delay:120ms] lg:mt-6 lg:text-lg">{t(delivers ? "home.hero.descriptionDelivery" : "home.hero.description")}</p>
-            <div className="enter mt-6 flex flex-col gap-1 [animation-delay:180ms] sm:flex-row sm:items-center sm:gap-6 lg:mt-8">
-              <ButtonLink href="/products" size="lg" variant="inverse">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+            <p className="enter text-body mt-5 max-w-lg text-pretty text-ink-soft [animation-delay:120ms] lg:text-lg">{t(delivers ? "home.hero.descriptionDelivery" : "home.hero.description")}</p>
+            <div className="enter mt-7 flex flex-col gap-2 [animation-delay:180ms] sm:flex-row sm:items-center sm:gap-7">
+              <ButtonLink href="/products" size="lg" className="sm:px-9">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
               {categories.length > 1 && (
-                <a href="#categories" className="text-label inline-flex min-h-11 items-center justify-center gap-1.5 font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-8 hover:decoration-white">
+                <a href="#categories" className="text-label inline-flex min-h-11 items-center justify-center gap-1.5 font-semibold underline decoration-line-strong decoration-2 underline-offset-8 hover:decoration-ink">
                   {t("home.hero.secondary")}<ArrowDown aria-hidden className="size-4" />
                 </a>
               )}
             </div>
-            <ul aria-label={t("home.points.label")} className="enter text-label mt-8 flex flex-col gap-1.5 border-t border-white/20 pt-4 font-medium text-brand-100 [animation-delay:240ms] sm:flex-row sm:flex-wrap sm:gap-x-5">
-              {([delivers ? "delivery" : "pickup", "noAccount", "wholesale"] as const).map((point) => (
-                <li key={point} className="flex items-center gap-1.5"><Check aria-hidden className="size-4 shrink-0 text-ochre-300" />{t(`home.points.${point}`)}</li>
+            <ul aria-label={t("home.points.label")} className="enter text-label mt-9 grid gap-3 border-t border-line-strong pt-5 font-medium [animation-delay:240ms] sm:grid-cols-3">
+              {facts.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-2.5"><Icon aria-hidden className="mt-px size-4.5 shrink-0 text-brand-700" />{text}</li>
               ))}
             </ul>
           </div>
-          <div className="enter min-w-0 [animation-delay:200ms]">{wall ? <PhotoWall products={photographed.slice(0, 3)} /> : <Steps layout="slip" />}</div>
+
+          {/* One tall picture, two stacked beside it: three different shelves, so no single trade is claimed. */}
+          <div className="enter relative min-w-0 [animation-delay:200ms]">
+            <div aria-hidden className="grid h-56 grid-cols-[6fr_5fr] grid-rows-2 gap-2 sm:h-80 sm:gap-3 lg:h-[34rem]">
+              <div className="relative row-span-2 overflow-hidden rounded-tl-[9rem] rounded-tr-card rounded-b-card bg-sand-100"><EditorialPhoto name="shelf" eager sizes="(min-width:1024px) 28vw, 55vw" /></div>
+              <div className="relative overflow-hidden rounded-card bg-sand-100"><EditorialPhoto name="textiles" sizes="(min-width:1024px) 22vw, 45vw" /></div>
+              <div className="relative overflow-hidden rounded-card bg-sand-100"><EditorialPhoto name="workshop" sizes="(min-width:1024px) 22vw, 45vw" /></div>
+            </div>
+            {featured && (
+              // A real product of the store, with the price the API states
+              <Link href={`/products/${featured.slug}`} className="group absolute -bottom-3 right-2 flex max-w-[17rem] items-center gap-3 rounded-card bg-surface p-2.5 pr-4 shadow-float sm:right-auto sm:-left-4 lg:bottom-8 lg:-left-8">
+                <span className="relative block size-14 shrink-0 overflow-hidden rounded-control bg-sand-50"><Image src={featured.images[0].src} alt="" fill sizes="56px" className="object-cover" /></span>
+                <span className="min-w-0">
+                  <span className="text-kicker block text-ink-muted">{t("nav.newArrivals")}</span>
+                  <span className="text-label block truncate underline-offset-2 group-hover:underline">{featured.name}</span>
+                  <MoneyText value={displayPrice(featured).price} className="text-label text-price" />
+                </span>
+              </Link>
+            )}
+          </div>
         </div>
       </section>
-      {wall && <Steps layout="strip" />}
-      <div className="container-page"><OrderingClosedNotice className="mt-6" /></div>
+      <div className="container-page"><OrderingClosedNotice className="mt-8" /></div>
     </>
-  );
-}
-
-/** Three photographs from the catalog: one tall, two stacked beside it, each with the name and price the API states. */
-function PhotoWall({ products }: { products: Product[] }) {
-  const t = useT();
-  return (
-    <div>
-      <p className="sr-only">{t("nav.newArrivals")}</p>
-      <ul className="grid aspect-square grid-cols-2 grid-rows-2 gap-2 sm:aspect-[5/4]">
-        {products.map((p, i) => (
-          <li key={p.id} className={cn("relative overflow-hidden rounded-card bg-surface", i === 0 && "row-span-2")}>
-            <Link href={`/products/${p.slug}`} className="group absolute inset-0 block">
-              <Image src={p.images[0].src} alt={p.images[0].alt} fill sizes="(min-width:1024px) 25vw, 50vw" loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} className="object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
-              <span className="absolute bottom-0 left-0 max-w-[92%] rounded-tr-card bg-surface py-2 pl-3 pr-4 text-ink">
-                <span className="text-label block truncate underline-offset-2 group-hover:underline">{p.name}</span>
-                <MoneyText value={displayPrice(p).price} className="text-label" />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

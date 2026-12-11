@@ -115,6 +115,9 @@ export const adminLive: typeof fr = {
     empty: "No data for this period.",
   },
   adminCat: {
+    image: "Category photo (web address)",
+    imageHint: "An https:// address on the store's image domain. Without a photo, the store shows one of the category's products.",
+    imagePreview: "Photo preview",
     slug: "Web address",
     slugHint: "Lowercase letters, digits and hyphens. Suggested from the name.",
     key: "Key",

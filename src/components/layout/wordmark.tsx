@@ -24,7 +24,7 @@ export function Wordmark({ className, href = "/", tone = "brand", size = "md" }:
   return (
     <Link href={href} aria-label={t("nav.homeLink")} className={cn("inline-flex min-h-11 items-center gap-2.5", className)}>
       <BrandMark tone={tone} className={size === "lg" ? "size-11" : "size-8"} />
-      <span className={cn("whitespace-nowrap font-display font-bold leading-none tracking-[-0.035em]", size === "lg" ? "text-[2rem]" : "text-[1.375rem]", tone === "light" ? "text-white" : "text-ink")}>Ana Dépôt</span>
+      <span className={cn("whitespace-nowrap font-display font-semibold leading-none tracking-[-0.015em]", size === "lg" ? "text-[2.125rem]" : "text-[1.5rem]", tone === "light" ? "text-white" : "text-ink")}>Ana Dépôt</span>
     </Link>
   );
 }

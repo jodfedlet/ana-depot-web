@@ -80,20 +80,18 @@ export function ReservationList() {
           ) : (
             <div aria-busy={res.loading}>
               <div tabIndex={0} className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
-                <table className="w-full min-w-[62rem] text-left">
+                <table className="w-full min-w-[46rem] text-left">
                   <caption className="sr-only">{t("admin.list.title")}</caption>
-                  <thead className="text-caption border-b border-ink text-ink-soft"><tr>{(["reference", "customer", "submitted", "fulfillment", "items", "total", "payment", "status", "actions"] as const).map((c) => <th key={c} scope="col" className={`px-3 py-2.5 font-semibold ${c === "items" ? "text-right" : ""}`}>{c === "fulfillment" ? t("adminDelivery.order.fulfillment") : t(`admin.list.columns.${c}`)}</th>)}</tr></thead>
+                  <thead className="text-caption border-b border-ink text-ink-soft"><tr>{(["reference", "customer", "fulfillment", "total", "payment", "status", "actions"] as const).map((c) => <th key={c} scope="col" className="px-3 py-2.5 font-semibold">{c === "fulfillment" ? t("adminDelivery.order.fulfillment") : t(`admin.list.columns.${c}`)}</th>)}</tr></thead>
                   <tbody className="divide-y divide-line">
                     {res.data.items.map((r) => (
                       <tr key={r.id} className="text-label align-top font-normal hover:bg-sand-50">
-                        <th scope="row" className="whitespace-nowrap px-3 py-3 font-semibold" translate="no">{r.reference}</th>
+                        <th scope="row" className="whitespace-nowrap px-3 py-3 font-semibold"><span translate="no">{r.reference}</span><p className="text-caption font-normal text-ink-soft">{fmt.dateTime(r.createdAt)}</p></th>
                         <td className="px-3 py-3"><p className="font-medium">{r.contact.firstName} {r.contact.lastName}</p><p className="text-caption whitespace-nowrap text-ink-soft">{r.contact.dialCode} {r.contact.phone}</p></td>
-                        <td className="whitespace-nowrap px-3 py-3 text-ink-soft">{fmt.dateTime(r.createdAt)}</td>
                         <td className="px-3 py-3">{receiving(r)}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{r.unitCount}</td>
-                        <td className="px-3 py-3">{amounts(r)}</td>
+                        <td className="px-3 py-3">{amounts(r)}<p className="text-caption whitespace-nowrap text-ink-soft">{t("admin.list.columns.items")} : {r.unitCount}</p></td>
                         <td className="px-3 py-3"><PaymentStatusBadge status={lower(r.paymentStatus)} /><p className="text-caption mt-1 text-ink-soft">{methodName(r.paymentMethod)}</p></td>
-                        <td className="px-3 py-3"><ReservationStatusBadge status={lower(r.status)} order={orderInfo(r)} /><p className="text-caption mt-1 min-w-44 max-w-xs font-normal text-ink-soft">{staffStatus(lower(r.status), orderInfo(r))}</p></td>
+                        <td className="px-3 py-3"><ReservationStatusBadge status={lower(r.status)} order={orderInfo(r)} /><p className="text-caption mt-1 max-w-56 font-normal text-ink-soft">{staffStatus(lower(r.status), orderInfo(r))}</p></td>
                         <td className="px-3 py-3"><Link href={`/admin/reservations/${r.reference}`} aria-label={t("admin.list.openNamed", { reference: r.reference })} className="inline-flex min-h-9 items-center gap-1 font-semibold text-brand-700 hover:underline">{t("adminRes.open")}<ChevronRight aria-hidden className="size-4" /></Link></td>
                       </tr>
                     ))}

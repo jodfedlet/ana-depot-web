@@ -9,6 +9,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import { Seo } from "@/components/seo/seo";
 import { useT } from "@/i18n/provider";
+import Image from "@/components/ui/smart-image";
+import { EditorialPhoto } from "@/features/home/editorial-photo";
+import { hasOwnPicture } from "@/features/home/category-grid";
+import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
 import { activeFilterCount, catalogHref } from "@/lib/catalog-query";
 import type { CatalogQuery } from "@/lib/catalog-types";
@@ -31,7 +35,10 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
   const category = query.category ? categories.find((c) => c.slug === query.category) : undefined;
 
   const searching = mode === "search";
-  const pendingTitle = searching ? (query.q ? t("catalog.resultsFor", { q: query.q }) : t("catalog.search")) : (category?.name ?? t("catalog.allProducts"));
+  // The two shortcuts of the navigation are collections of their own: they open with their own name.
+  const collection = searching || query.category ? null : query.wholesaleOnly ? "wholesale" : query.sort === "newest" ? "new" : query.sort === "popular" ? "popular" : null;
+  const collectionTitle = collection === "wholesale" ? t("nav.wholesale") : collection === "new" ? t("nav.newArrivals") : collection === "popular" ? t("home.popular.title") : null;
+  const pendingTitle = searching ? (query.q ? t("catalog.resultsFor", { q: query.q }) : t("catalog.search")) : (category?.name ?? collectionTitle ?? t("catalog.allProducts"));
   if (cats.error && !cats.categories.length) return <div className="container-page py-16"><h1 className="text-h1 mb-6">{pendingTitle}</h1><ApiErrorState error={cats.error} onRetry={() => { cats.reload(); if (page.error) page.reload(); }} /></div>;   // one click retries EVERYTHING that failed (an outage fails both requests)
   if (page.categoryMissing) {
     return (
@@ -60,6 +67,11 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
   };
 
   const title = pendingTitle;
+  // A category opens on its own photograph, or on one of its products' when it has none.
+  const categoryPicture = category && !searching ? (hasOwnPicture(category) ? category.image.src : result.products.map((p) => p.images[0].src).find((src) => src !== PLACEHOLDER_IMAGE)) : undefined;
+  const media = collection ? <EditorialPhoto name={collection === "wholesale" ? "cartons" : collection === "popular" ? "counter" : "paint"} sizes="(min-width:640px) 50vw, 100vw" eager />
+    : categoryPicture ? <Image src={categoryPicture} alt="" fill sizes="(min-width:640px) 50vw, 100vw" loading="eager" className="object-cover" /> : undefined;
+  const description = collection === "wholesale" ? t("home.promo.rules") : collection === "new" ? t("home.featuredText") : collection === "popular" ? t("home.popular.text") : category && !searching ? category.description : undefined;
   const home = { label: t("catalog.home"), href: "/" };
   const crumbs: Crumb[] = searching ? [home, { label: t("catalog.search") }] : category ? [home, { label: t("catalog.shop"), href: "/products" }, { label: category.name }] : [home, { label: t("catalog.shop") }];
   const filters = activeFilterCount(query);
@@ -73,7 +85,8 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
       <PageHeader
         crumbs={crumbs}
         title={title}
-        description={category && !searching ? category.description : undefined}
+        description={description}
+        media={media}
       >
         <p className="text-label font-semibold text-ink-soft sm:hidden">{t("catalog.count", { count: result.total })}</p>
       </PageHeader>

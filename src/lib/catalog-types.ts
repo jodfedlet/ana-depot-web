@@ -86,8 +86,8 @@ export interface Product {
 }
 
 /** `relevance` is only offered with a text query (it is the API's ranking); without a key the API default applies (relevance with a query, newest without). */
-export type SortKey = "relevance" | "newest" | "price-asc" | "price-desc" | "name-asc";
-export const sortKeys: SortKey[] = ["relevance", "newest", "price-asc", "price-desc", "name-asc"];
+export type SortKey = "relevance" | "newest" | "popular" | "price-asc" | "price-desc" | "name-asc";
+export const sortKeys: SortKey[] = ["relevance", "newest", "popular", "price-asc", "price-desc", "name-asc"];
 
 export interface CatalogQuery {
   q?: string;

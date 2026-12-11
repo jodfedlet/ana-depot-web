@@ -56,7 +56,7 @@ export function ProductCard({ product: sold, priority = false, layout = "tile" }
           </Link>
         </h3>
         {product && priced ? (
-          <Price price={priced.price} compareAt={priced.from ? undefined : product.compareAtPrice} from={priced.from} unit={product.unit} className="mt-1.5" />
+          <Price price={priced.price} compareAt={priced.from ? undefined : product.compareAtPrice} from={priced.from} unit={product.unit} badge={false} className="mt-1.5" />
         ) : (
           <p className="text-label mt-1.5 font-normal text-ink-soft">
             {t("pricing.noPrice", { currency })}

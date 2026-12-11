@@ -37,7 +37,7 @@ export function formToRequest(f: CategoryForm): CategoryRequest {
     slug: f.slug.trim() || slugify(f.nameFr || f.nameHt),
     name: { fr: f.nameFr.trim(), ht: f.nameHt.trim() },
     description: { fr: f.descFr.trim(), ht: f.descHt.trim() },
-    imageUrl: f.imageUrl,
+    imageUrl: f.imageUrl?.trim() || null,
     active: f.active,
     attributes: f.attributes.map((a, i) => ({
       id: a.id,

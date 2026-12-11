@@ -1,7 +1,8 @@
 # Ana Dépôt — design system
 
-Art direction: **a well-run depot**. A general-merchandise store where you order, then collect at a counter: clear signage, ruled lists, price labels and a
-pickup ticket. Small on purpose. Tokens live in one place, `src/styles/globals.css` (`@theme`); components use the token names, never raw hex.
+Art direction (revised 2026-12-11): **a well-run depot that sells online** — an editorial storefront. Deep teal and warm ivory, a restrained terracotta,
+a serif for the large headings (Fraunces) and a plain sans for the interface (Geist); photographs lead the home page, sections change composition from one
+to the next, and white space is part of the design. The shop is an online store (pay online or pay on receipt, delivery or pickup), never a reservation page. Tokens live in one place, `src/styles/globals.css` (`@theme`); components use the token names, never raw hex.
 Rebranding = editing that block plus `src/components/layout/wordmark.tsx` and `src/config/site.ts` (then `node scripts/generate-pwa-icons.mjs`).
 
 ## Principles
@@ -10,7 +11,8 @@ Rebranding = editing that block plus `src/components/layout/wordmark.tsx` and `s
 2. **Each colour has one job.** Teal acts, terracotta is a reduced price, ochre is buying in quantity, status colours are statuses.
 3. **Real things only.** The store's photographs, names and prices from the API. No invented stock, claims, reviews, hours or policies.
 4. **Words carry state.** Status is never colour alone: icon and label always.
-5. **No decoration for its own sake.** No gradients, glows, halo rings, floating blobs, slogans or eyebrow text above every heading.
+5. **No decoration for its own sake.** No emoji, generic gradients, glows, blobs or drawn illustrations standing in for identity. The one gradient is the dark
+   foot of a photograph that carries text, so the text stays legible. Small uppercase kickers (`text-kicker`) open the editorial home sections only.
 
 ## Brand mark
 `BrandMark` / `Wordmark` (`components/layout/wordmark.tsx`): an arched depot door with a parcel. `tone="light"` on deep surfaces. The same drawing
@@ -34,7 +36,8 @@ generates the PWA icons, favicon and offline page.
 Keep **one `@theme` block** (the shadcn aliases used by the auth block live in it too). Deep-surface containers add `on-deep` so the focus ring is light.
 
 ## Type
-**Bricolage Grotesque** (`font-display`: headings, figures) and **Geist** (interface), both self-hosted.
+**Fraunces** (variable, optical size; `font-display`: large headings, the brand name, figures of the cart and order) and **Geist** (interface), both self-hosted
+through `@fontsource-variable` (imported in `src/main.tsx`).
 
 | Utility | Use |
 |---|---|
@@ -44,6 +47,7 @@ Keep **one `@theme` block** (the shadcn aliases used by the auth block live in i
 | `text-h3` | block title |
 | `text-body` / `text-label` / `text-caption` | 16 / 14 / 13px |
 | `text-price`, `text-figure` | amounts and counts, tabular numerals |
+| `text-kicker` | the short uppercase line above an editorial home section |
 | `text-eyebrow` | column heads and labels above a figure; rare |
 
 Form controls are 16px (no iOS zoom).
@@ -65,11 +69,16 @@ only single-object pages (ticket, account, confirmation) are centred.
 `@layer components`, so utilities such as `lg:sticky` placed beside `.ticket` still apply. Do not use it as a generic card.
 
 ## Imagery
-- **Own photographs only.** Three or more photographed products make the home hero (name and price from the API); a category with a photograph shows it.
-- **No staged imagery.** Without photographs the home hero is the three-step order slip (`features/home/steps.tsx`), a category is its name on a painted colour,
-  and a product shows the depot door with its initial and "photo coming" (`NoPhoto` in `components/ui/product-image.tsx`). A photograph that fails to load, and the
-  small thumbnails (search, order lines, admin lists), show the plain door (`public/sample/placeholder.svg`), with no claim that a photograph is on its way.
-  Never a picture of goods the store may not sell, no stock photography.
+- **Products are shown by their own photographs, always.** A product card, a product page, a category tile and an offer use the store's pictures from the
+  API; a category without its own picture borrows the newest picture of one of its products. A product without a picture shows the depot door with its initial
+  (`NoPhoto` in `components/ui/product-image.tsx`); a photograph that fails to load, and the small thumbnails (search, order lines, admin lists), show the plain door
+  (`public/sample/placeholder.svg`) with no claim that a photograph is on its way.
+- **Editorial photographs** (`src/assets/editorial/`, named only in `src/features/home/editorial.ts`, credits in `CREDITS.md`) are lifestyle and place pictures for the
+  hero, "how ordering works", wholesale (`supplies`, drainage pipes), pickup and the banners of the new-arrivals and wholesale collections. They are decorative (`alt=""`), never stand for a
+  product and never appear where a product is expected. A small share shows building and home-improvement supplies (`supplies`, `paint`, `workshop`):
+  that is one part of general merchandise, never the identity of the store; every category keeps its own photographs, and photographs with a stock-site
+  watermark or a third-party brand are not used. They are public-domain placeholders: replace them with the store's own photographs (same names and
+  sizes, 480 and 960 px wide WebP) before launch.
 - **Sparse shelves.** One to three products are laid out as rows (`ProductGrid`), never as a mostly empty grid; the departments block appears from two categories.
 
 ## Components
@@ -97,9 +106,17 @@ only single-object pages (ticket, account, confirmation) are centred.
 ## Page anatomy
 - **Header**: optional announcement · utility strip on `lg` (order tracking, currency, language; kept before the brand row so language is reached early by
   keyboard) · mark, wide search, account, cart · departments row (all, new, wholesale in ochre, categories). Phones: brand row scrolls away; menu, search and cart stay.
-- **Home**: hero on deep teal (headline, actions, facts, beside the order slip) → ordering-closed notice when pickup is off → departments → newest products →
-  reductions (only when there are some) → one collection per category → buying in quantity → where to collect.
-- **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; description, specifications and pickup below.
+- **Home**: editorial hero on ivory (headline, "Voir les produits", facts about paying online or on receipt and about delivery/pickup, a photo collage with a real
+  product card) → ordering-closed notice when orders are off → category mosaic (from two categories) → newest products → reductions (only when some product on
+  the page is reduced; a feature layout with a large photograph) → how shopping works (choose, pay online or on receipt, receive or collect) → one collection per
+  category (only with three or more products not already shown) → wholesale on deep teal with the store's real quantity prices → delivery and pickup panels.
+  Payment and fulfilment wording comes from what the server offers; nothing is named that it did not list.
+- **Footer**: brand and store address → payment methods (online / on receipt, as offered) and delivery/pickup → shop, orders, help links → language.
+- **Collections** (`/products?sort=newest`, `/products?wholesale=1`, `/products?sort=popular`) and a category open on a banner (photograph beside the title).
+  "Most ordered" is the API's `popular` sort (only products ordered in the last 90 days in orders that stood, most units first); the home "Popular" band hides
+  itself when fewer than two such products are left after "newest".
+- **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; "Add to cart" (primary) and "Buy now" (`ink`) together, repeated in the sticky bar on phones; a block saying how to pay
+  and how to receive (only what the server offers); description and specifications below.
 - **Cart / reservation**: ledger lines or form steps beside a ticket summary. **Account**: one column with tabs; orders show their progress.
 - **Auth**: `AuthShell` = deep panel + the Supabase card without a box (see `docs/authentication.md`); the card comes first on phones.
 

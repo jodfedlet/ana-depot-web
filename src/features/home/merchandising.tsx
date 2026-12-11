@@ -4,34 +4,51 @@ import { PriceTiersTable } from "@/components/ui/price-tiers";
 import { Price } from "@/components/ui/price";
 import Image from "@/components/ui/smart-image";
 import { Link } from "@/components/navigation/link";
-import { ProductCard, ProductGrid } from "@/features/catalog/product-card";
+import { ProductGrid } from "@/features/catalog/product-card";
 import { useT } from "@/i18n/provider";
 import { useCatalogPage } from "@/lib/api/catalog-hooks";
 import type { CatalogQuery, Category, Product } from "@/lib/catalog-types";
 import { inCurrency } from "@/lib/catalog/offers";
 import { snapshotFor } from "@/lib/catalog/pricing";
-import { cn } from "@/lib/cn";
 import { useDisplayCurrency } from "@/lib/currency/display-currency";
 import { discountPercent } from "@/lib/money";
 import { hasVariants } from "@/lib/product";
-import { hasOwnPicture } from "./category-grid";
+import { EditorialPhoto } from "./editorial-photo";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
-
-/** A collection with fewer than three products gives the spare columns to its picture, so the row is always full. */
-const COLLECTION_SPANS: Record<number, { art: string; list: string }> = {
-  1: { art: "lg:col-span-3", list: "sm:grid-cols-3 lg:col-span-1 lg:grid-cols-1" },
-  2: { art: "lg:col-span-2", list: "sm:grid-cols-3 lg:col-span-2 lg:grid-cols-2" },
-  3: { art: "", list: "sm:grid-cols-3 lg:col-span-3" },
-};
 
 /** The latest published products, in the API's own `newest` order. */
 export function NewArrivals({ products }: { products: Product[] }) {
   const t = useT();
   return (
-    <section aria-labelledby="featured-title" className="container-page mt-16 sm:mt-24">
-      <SectionHeading id="featured-title" title={t("home.featured")} description={t("home.featuredText")} link={{ label: t("home.viewAll"), href: "/products?sort=newest" }} />
+    <section aria-labelledby="featured-title" className="container-page mt-20 sm:mt-28">
+      <SectionHeading id="featured-title" kicker={t("nav.newArrivals")} title={t("home.featured")} description={t("home.featuredText")} link={{ label: t("home.viewAll"), href: "/products?sort=newest" }} />
       <ProductGrid products={products} />
+    </section>
+  );
+}
+
+/**
+ * The most ordered products: the API's own `popular` order, which lists only products somebody ordered in the last 90 days. Products already shown above are not
+ * repeated, and fewer than two left means nothing is shown (a shelf of "most ordered" with nothing ordered would be a claim without data).
+ */
+export function Popular({ shown }: { shown: Product[] }) {
+  const t = useT();
+  const page = useCatalogPage({ sort: "popular", pageSize: 8 });
+  const seen = new Set(shown.map((p) => p.id));
+  const items = (page.result?.products ?? []).filter((p) => !seen.has(p.id)).slice(0, 4);
+  if (items.length < 2) return null;
+  return (
+    <section aria-labelledby="popular-title" className="mt-20 bg-sand-50 sm:mt-28">
+      <Reveal className="container-page grid gap-8 py-12 sm:py-16 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
+        <div className="lg:pt-2">
+          <p className="text-kicker text-accent-700">{t("home.popular.kicker")}</p>
+          <h2 id="popular-title" className="text-h1 mt-3 text-balance">{t("home.popular.title")}</h2>
+          <p className="text-body mt-3 text-ink-soft">{t("home.popular.text")}</p>
+          <ButtonLink href="/products?sort=popular" variant="outline" className="mt-6">{t("home.viewAll")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+        </div>
+        <ProductGrid products={items} />
+      </Reveal>
     </section>
   );
 }
@@ -48,30 +65,35 @@ export function Offers({ products }: { products: Product[] }) {
     .filter((p): p is Product => p !== null && !hasVariants(p) && discountPercent(p.price, p.compareAtPrice) > 0)
     .slice(0, 3);
   if (!reduced.length) return null;
+  const [lead, ...others] = reduced;
   return (
-    <section aria-labelledby="offers-title" className="mt-16 bg-accent-50 py-12 sm:mt-24 sm:py-16">
-      <Reveal className="container-page grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16">
-        <div>
-          <p className="text-eyebrow text-accent-700">{t("home.offers.eyebrow")}</p>
-          <h2 id="offers-title" className="text-h1 mt-2 text-accent-700">{t("home.offers.title")}</h2>
+    <section aria-labelledby="offers-title" className="mt-20 bg-accent-50 sm:mt-28">
+      <Reveal className="container-page grid items-stretch gap-8 py-10 sm:py-14 lg:grid-cols-2 lg:gap-16">
+        {/* the lead picture repeats the first link below, so it is skipped by keyboard and screen readers */}
+        <Link href={`/products/${lead.slug}`} tabIndex={-1} aria-hidden="true" className="group relative block aspect-[4/3] overflow-hidden rounded-card bg-surface lg:aspect-auto lg:min-h-96">
+          <Image src={lead.images[0].src} alt="" fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+        </Link>
+        <div className="flex flex-col justify-center">
+          <p className="text-kicker text-accent-700">{t("home.offers.eyebrow")}</p>
+          <h2 id="offers-title" className="text-h1 mt-3 text-balance">{t("home.offers.title")}</h2>
           <p className="text-body mt-3 max-w-md text-ink-soft">{t("home.offers.text")}</p>
+          <ul className="mt-7 border-t border-accent-600/40">
+            {[lead, ...others].map((p) => (
+              <li key={p.id} className="border-b border-accent-600/40">
+                <Link href={`/products/${p.slug}`} className="group flex items-center gap-4 py-4">
+                  <span className="relative block size-16 shrink-0 overflow-hidden rounded-control bg-surface">
+                    <Image src={p.images[0].src} alt="" fill sizes="64px" className="object-cover" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-display block text-lg leading-tight underline-offset-4 group-hover:underline sm:text-xl">{p.name}</span>
+                    <Price price={p.price} compareAt={p.compareAtPrice} unit={p.unit} className="mt-1" />
+                  </span>
+                  <ArrowRight aria-hidden className="size-5 shrink-0 text-accent-700 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="border-t-2 border-accent-600">
-          {reduced.map((p) => (
-            <li key={p.id} className="border-b border-accent-600/30">
-              <Link href={`/products/${p.slug}`} className="group flex items-center gap-4 py-3 sm:gap-6 sm:py-4">
-                <span className="relative block size-20 shrink-0 overflow-hidden rounded-card bg-surface sm:size-28">
-                  <Image src={p.images[0].src} alt="" fill sizes="112px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="font-display block text-lg leading-tight underline-offset-4 group-hover:underline sm:text-xl">{p.name}</span>
-                  <Price price={p.price} compareAt={p.compareAtPrice} unit={p.unit} className="mt-1.5" />
-                </span>
-                <ArrowRight aria-hidden className="size-5 shrink-0 text-accent-700 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </li>
-          ))}
-        </ul>
       </Reveal>
     </section>
   );
@@ -93,25 +115,27 @@ export function Wholesale({ shown }: { shown: Product[] }) {
   const others = products.filter((p) => !shown.some((s) => s.id === p.id));
   const example = products.map((p) => inCurrency(p, currency)).find((p): p is Product => p !== null && p.hasWholesale && !hasVariants(p));
   return (
-    <section aria-labelledby="wholesale-title" className="mt-16 sm:mt-24">
-      <Reveal className="bg-ochre-100">
-        <div className="container-page grid gap-8 py-10 sm:py-14 lg:grid-cols-2 lg:items-center lg:gap-16">
-          <div>
-            <p className="text-eyebrow text-ochre-800">{t("home.promo.eyebrow")}</p>
-            <h2 id="wholesale-title" className="text-h1 mt-2 text-balance">{t("home.promo.title")}</h2>
-            <p className="text-body mt-3 max-w-md">{t("home.promo.description")}</p>
-            <ButtonLink href="/products?wholesale=1" size="lg" variant="ink" className="mt-6 w-full sm:w-auto">{t("home.promo.cta")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+    <section aria-labelledby="wholesale-title" className="mt-20 sm:mt-28">
+      <Reveal className="on-deep bg-brand-900 text-white">
+        <div className="grid lg:grid-cols-2">
+          <div aria-hidden className="relative min-h-52 lg:min-h-[30rem]"><EditorialPhoto name="supplies" sizes="(min-width:1024px) 50vw, 100vw" /></div>
+          <div className="px-4 py-10 sm:px-6 sm:py-14 lg:px-16">
+            <p className="text-kicker text-ochre-300">{t("home.promo.eyebrow")}</p>
+            <h2 id="wholesale-title" className="text-h1 mt-3 text-balance text-white">{t("home.promo.title")}</h2>
+            <p className="text-body mt-3 max-w-md text-brand-100">{t("home.promo.description")}</p>
+            <p className="text-body mt-2 max-w-md text-brand-100">{t("home.promo.rules")}</p>
+            {example && (
+              // A real shelf label: this product's own quantity prices.
+              <div className="mt-6 max-w-md rounded-card bg-surface p-4 text-ink">
+                <PriceTiersTable snapshot={snapshotFor(example.pricing)} unit={example.unit} caption={example.name} />
+              </div>
+            )}
+            <ButtonLink href="/products?wholesale=1" size="lg" variant="inverse" className="mt-7 w-full sm:w-auto">{t("home.promo.cta")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
           </div>
-          {example && (
-            // A real shelf label: this product's own quantity prices.
-            <div className="rounded-card bg-surface p-4 shadow-raised sm:p-6">
-              <PriceTiersTable snapshot={snapshotFor(example.pricing)} unit={example.unit} caption={example.name} />
-            </div>
-          )}
         </div>
       </Reveal>
       {others.length > 0 && (
-        <Reveal className="container-page mt-8 sm:mt-10">
+        <Reveal className="container-page mt-10 sm:mt-14">
           <ProductGrid products={others} />
         </Reveal>
       )}
@@ -123,41 +147,29 @@ export function Wholesale({ shown }: { shown: Product[] }) {
 const MAX_COLLECTIONS = 3;
 
 /**
- * One collection per category, each loaded from the API for that category (newest first). A product already shown in "latest products" is never repeated,
- * and a category with nothing new to show renders nothing. When the whole catalog already fits in the "latest" grid there is no block at all.
+ * One collection per category, each loaded from the API for that category (newest first). A product already shown in "latest products" is never repeated, and a
+ * category with fewer than three others renders nothing (a lone product under a big heading reads as an empty shelf; the mosaic already leads to it).
  */
 export function Collections({ categories, shown, total }: { categories: Category[]; shown: Product[]; total: number }) {
   if (total <= shown.length) return null;
   const shownIds = new Set(shown.map((p) => p.id));
   return (
     <>
-      {categories.slice(0, MAX_COLLECTIONS).map((category, i) => <Collection key={category.slug} category={category} flip={i % 2 === 1} shownIds={shownIds} />)}
+      {categories.slice(0, MAX_COLLECTIONS).map((category) => <Collection key={category.slug} category={category} shownIds={shownIds} />)}
     </>
   );
 }
 
-function Collection({ category, flip, shownIds }: { category: Category; flip: boolean; shownIds: Set<string> }) {
+function Collection({ category, shownIds }: { category: Category; shownIds: Set<string> }) {
   const t = useT();
-  const page = useCatalogPage({ category: category.slug, sort: "newest", pageSize: 3 + shownIds.size });
-  const items = (page.result?.products ?? []).filter((p) => !shownIds.has(p.id)).slice(0, 3);
-  if (!items.length) return null;
-  const photo = hasOwnPicture(category);
-  const spans = COLLECTION_SPANS[items.length];
+  const page = useCatalogPage({ category: category.slug, sort: "newest", pageSize: 4 + shownIds.size });
+  const items = (page.result?.products ?? []).filter((p) => !shownIds.has(p.id)).slice(0, 4);
+  if (items.length < 3) return null;
   return (
-    <section aria-labelledby={`cat-${category.slug}`} className="container-page mt-16 sm:mt-24">
+    <section aria-labelledby={`cat-${category.slug}`} className="container-page mt-20 sm:mt-28">
       <Reveal>
         <SectionHeading id={`cat-${category.slug}`} title={category.name} description={category.description || undefined} link={{ label: t("home.viewAll"), href: `/products?category=${category.slug}` }} />
-        {photo ? (
-          <div className="grid gap-3 sm:gap-5 lg:grid-cols-4">
-            {/* A picture of the collection; the "see all" link above is the control, so this duplicate is skipped by keyboard and screen readers. */}
-            <Link href={`/products?category=${category.slug}`} tabIndex={-1} aria-hidden="true" className={cn("group relative block aspect-[16/9] overflow-hidden rounded-card bg-sand-100 lg:aspect-auto", spans.art, flip && "lg:order-2")}>
-              <Image src={category.image.src} alt="" fill sizes={items.length < 3 ? "(min-width:1024px) 75vw, 100vw" : "(min-width:1024px) 25vw, 100vw"} className="object-cover transition-transform duration-700 group-hover:scale-105" />
-            </Link>
-            <ul className={cn("-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:gap-5 sm:overflow-visible sm:p-0", spans.list)}>
-              {items.map((p) => <li key={p.id} className="flex w-[70%] shrink-0 snap-start flex-col sm:w-auto"><ProductCard product={p} /></li>)}
-            </ul>
-          </div>
-        ) : <ProductGrid products={items} />}
+        <ProductGrid products={items} />
       </Reveal>
     </section>
   );

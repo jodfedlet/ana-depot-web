@@ -124,6 +124,34 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
         </ol>
       </section>
 
+      {overview.openWork && (
+        <section aria-labelledby="work-title" data-testid="open-work">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 id="work-title" className="text-h3">{t("adminDelivery.dashboard.workTitle")}</h2>
+            <p className="text-caption text-ink-soft">{t("adminDelivery.dashboard.workNote")}</p>
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
+            {([
+              ["unpaid", "workUnpaid", null],
+              ["paid", "workPaid", null],
+              ["readyForPickup", "workPickup", "/admin/reservations?status=READY_FOR_PICKUP&fulfillment=PICKUP"],
+              ["readyForDispatch", "workDispatch", "/admin/reservations?status=READY_FOR_PICKUP&fulfillment=DELIVERY"],
+              ["outForDelivery", "workOut", "/admin/reservations?status=READY_FOR_PICKUP&fulfillment=DELIVERY"],
+              ["deliveryRetry", "workRetry", "/admin/reservations?status=READY_FOR_PICKUP&fulfillment=DELIVERY"],
+            ] as const).map(([key, label, href]) => {
+              const n = overview.openWork?.[key] ?? 0;
+              const body = (
+                <>
+                  <p className="text-label font-normal text-ink-soft">{t(`adminDelivery.dashboard.${label}`)}</p>
+                  <p className={cn("text-figure text-[2rem]", key === "deliveryRetry" && n > 0 && "text-danger-fg")}>{n}</p>
+                </>
+              );
+              return <li key={key} className="bg-surface">{href ? <Link href={href} className="flex h-full flex-col justify-between gap-2 p-4 hover:bg-sand-50">{body}</Link> : <div className="flex h-full flex-col justify-between gap-2 p-4">{body}</div>}</li>;
+            })}
+          </ul>
+        </section>
+      )}
+
       {sectionError != null && <AdminErrorState error={sectionError} onRetry={res.reload} />}
 
       <FulfillmentQueues />

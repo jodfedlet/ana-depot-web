@@ -35,7 +35,7 @@ export const listCategories = (o: Opts = {}) => publicCall((c) => c.get<Category
 export const getCategory = (slug: string, o: Opts = {}) => publicCall((c) => c.get<CategoryDto>(`/api/v1/categories/${encodeURIComponent(slug)}`, undefined, o));
 export const getProduct = (idOrSlug: string, o: Opts = {}) => publicCall((c) => c.get<ProductDto>(`/api/v1/products/${encodeURIComponent(idOrSlug)}`, undefined, o));
 
-/** Backend sort values: `relevance` (only meaningful with a text query), `newest`, `name`, `price-asc`, `price-desc` (the last two need a currency). */
+/** Backend sort values: `relevance` (only meaningful with a text query), `newest`, `popular` (only products ordered in the last 90 days), `name`, `price-asc`, `price-desc` (the last two need a currency). */
 export function backendSort(sort: SortKey | undefined, query: Pick<CatalogQuery, "q" | "currency">): string | undefined {
   if (!sort) return undefined; // the API's own default: relevance with a text query, newest without
   if (sort === "relevance") return query.q ? "relevance" : undefined;

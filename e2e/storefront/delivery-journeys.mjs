@@ -177,7 +177,8 @@ await scenario("B. Cash on delivery (Buy now), to Delivered", async () => {
   const { ctx, page } = await newPage(browser);
   const last = `Bravo${run}`;
   await buy(page, "casserole-en-aluminium", { direct: true });
-  await page.waitForURL(/\/reserve\?buy=now/);
+  await page.waitForURL(/\/reserve$/);
+  check("Buy now put the article in the cart and opened checkout", /Casserole en aluminium/.test(await bodyText(page)));
   await contact(page, last, uniqPhone());
   await choose(page, "fulfillment", "Livraison à domicile");
   await address(page, "Ouest", "Port-au-Prince");
