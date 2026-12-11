@@ -8,6 +8,7 @@ import type { DayNumber, PickupInstructions, PickupLocation } from "../pickup/ty
 import type { CustomerBalance, CustomerEvent, CustomerLine, CustomerPayment, CustomerReservation } from "../reservations/customer-view";
 import { type EventType, type PaymentStatus, type RejectReason, type ReservationStatus, rejectReasons, reservationStatuses } from "../reservations/types";
 import { decimalToMinor } from "./decimal";
+import { toOrderInfo } from "./map-checkout";
 import type { LTextDto, PickupDto, PickupInstructionsDto, PickupLocationDto, ReservationViewDto } from "./dto";
 
 const lt = (t: LTextDto | null | undefined): LText => ({ fr: t?.fr ?? "", ht: t?.ht ?? "" });
@@ -53,7 +54,7 @@ const STATUS = (s: string): ReservationStatus | null => {
   return (reservationStatuses as readonly string[]).includes(v) ? (v as ReservationStatus) : null;
 };
 const PAYMENT: Record<string, PaymentStatus> = { UNPAID: "unpaid", PARTIAL: "partial", PAID: "paid" };
-const EVENT: Record<string, EventType> = { SUBMITTED: "submitted", ACCEPTED: "accepted", PREPARING: "preparing", REJECTED: "rejected", READY_FOR_PICKUP: "ready_for_pickup", COLLECTED: "collected", CANCELLED: "cancelled", EXPIRED: "expired", NOTE: "note_added" };
+const EVENT: Record<string, EventType> = { SUBMITTED: "submitted", ACCEPTED: "accepted", PREPARING: "preparing", REJECTED: "rejected", READY_FOR_PICKUP: "ready_for_pickup", OUT_FOR_DELIVERY: "out_for_delivery", DELIVERY_FAILED: "delivery_failed", COLLECTED: "collected", CANCELLED: "cancelled", EXPIRED: "expired", NOTE: "note_added" };
 const PRICE_KIND: Record<string, PriceKind> = { RETAIL: "retail", SALE: "sale", WHOLESALE: "wholesale" };
 
 const amount = (value: string, currency: string): Money | null => {
@@ -126,6 +127,9 @@ export function toCustomerReservation(dto: ReservationViewDto): CustomerReservat
     }];
   });
 
+  const order = toOrderInfo(dto);
+  if (order === null) return null;
+
   const c = dto.contact;
   const location = dto.pickup?.location;
   return {
@@ -145,5 +149,6 @@ export function toCustomerReservation(dto: ReservationViewDto): CustomerReservat
     expiresAt: dto.expiresAt ?? undefined,
     canCancel: dto.canCancel === true,
     events,
+    ...(order ? { order } : {}),
   };
 }

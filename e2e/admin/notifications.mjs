@@ -41,9 +41,11 @@ async function reserveThroughTheUi(email, _lang = "fr") {
   await page.goto(`${env.WEB}/reserve`); await settle(page, 800);
   await page.getByLabel("Prénom").fill("Évelyne"); await page.getByLabel("Nom", { exact: true }).fill("Test");
   await page.getByLabel("Téléphone").fill(uniqPhone()); await page.getByLabel("E-mail").fill(email);
-  await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor(); await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
+  await page.getByRole("button", { name: "Continuer vers la réception" }).click();
+  await page.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await page.getByRole("checkbox", { name: /lu et j.accepte/ }).check();
   await page.getByRole("button", { name: /Passer la commande/ }).click();
   await page.waitForURL(/\/reserve\/confirmation\//, { timeout: 30000 });
   const ref = decodeURIComponent(page.url().split("/").pop());

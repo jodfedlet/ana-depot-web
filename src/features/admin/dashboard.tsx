@@ -13,7 +13,10 @@ import { useLText, useT } from "@/i18n/provider";
 import { useAdminResource } from "@/lib/api/admin/hooks";
 import { NotificationsAlert } from "./notifications";
 import { useAdminSession } from "./admin-identity";
-import { getPickupSettings, listInventory, listReservations, reportOverview, reportProducts, reportReservations, reportSales } from "@/lib/api/admin/endpoints";
+import { FulfillmentQueues } from "./fulfillment-queues";
+import { useStatusName } from "./order-labels";
+import { orderInfo } from "@/lib/admin/order-info";
+import { getPickupSettings, listDeliveryZones, listInventory, listReservations, reportOverview, reportProducts, reportReservations, reportSales } from "@/lib/api/admin/endpoints";
 import { ReservationTrend, RevenueTrend, StatusDonut } from "./dashboard-charts";
 import { cn } from "@/lib/cn";
 import { reservationStatuses, type ReservationStatus as UiStatus } from "@/lib/reservations/types";
@@ -33,6 +36,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   const fmt = useFormat();
   const money = useMoneyText();
   const url = useUrlState("/admin/dashboard");
+  const statusName = useStatusName();
   const from = url.get("from"), to = url.get("to");
   const range = { from: from || undefined, to: to || undefined };
 
@@ -41,7 +45,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
       try { return { ok: true as const, value: await job }; }
       catch (error) { if (signal.aborted) throw error; return { ok: false as const, error }; }
     };
-    const [overviewR, topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR] = await Promise.all([
+    const [overviewR, topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR, zonesR] = await Promise.all([
       settle(reportOverview(range, { signal })),
       settle(reportProducts({ ...range, limit: 5 }, { signal })),
       settle(reportSales({ ...range, groupBy: "DAY" }, { signal })),
@@ -52,10 +56,11 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
       settle(listInventory({ state: "LOW", size: 5 }, { signal })),
       settle(listInventory({ state: "OUT", size: 5 }, { signal })),
       settle(canSettings ? getPickupSettings({ signal }) : Promise.resolve(null)),
+      settle(listDeliveryZones({ signal })),
     ]);
     if (!overviewR.ok) throw overviewR.error;
     const empty = { items: [], page: 0, size: 0, totalItems: 0, totalPages: 0 };
-    const sectionError = [topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR].find((part) => !part.ok)?.error ?? null;
+    const sectionError = [topR, salesR, statusR, pendingR, readyR, recentR, lowR, outR, pickupR, zonesR].find((part) => !part.ok)?.error ?? null;
     return {
       overview: overviewR.value,
       top: topR.ok ? topR.value : { period: overviewR.value.period, rows: [] },
@@ -67,6 +72,8 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
       low: lowR.ok ? lowR.value : empty,
       out: outR.ok ? outR.value : empty,
       pickup: pickupR.ok ? pickupR.value : null,
+      // unknown (failed) is not "closed": the banner is only shown on a definite answer
+      deliveryOpen: zonesR.ok ? zonesR.value.deliveryEnabled && zonesR.value.zones.some((z) => z.status === "ACTIVE") : null,
       sectionError,
       loadedAt: new Date(),
     };
@@ -74,7 +81,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
 
   if (res.error != null && !res.data) return <AdminErrorState error={res.error} onRetry={res.reload} />;
   if (!res.data) return <div role="status" aria-label={t("adminCommon.loading")}><Skeleton className="h-24 w-full" /><Skeleton className="mt-4 h-64 w-full" /></div>;
-  const { overview, top, sales, reservationReport, pending, ready, recent, low, out, pickup, sectionError, loadedAt } = res.data;
+  const { overview, top, sales, reservationReport, pending, ready, recent, low, out, pickup, deliveryOpen, sectionError, loadedAt } = res.data;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Port-au-Prince", year: "numeric", month: "2-digit", day: "2-digit" }).format(loadedAt);
   const shift = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Port-au-Prince", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(loadedAt.getTime() - days * 86400000));
   const awaiting = ready.items.filter((r) => r.paymentStatus !== "PAID").slice(0, 5);
@@ -84,13 +91,16 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
   return (
     <div className="space-y-8" aria-busy={res.loading}>
       {res.error != null && <AdminErrorState error={res.error} onRetry={res.reload} />}
-      {pickup && pickupState !== "on" && (
+      {pickup && pickupState !== "on" && deliveryOpen === false && (
         <section aria-labelledby="closed-title" className="flex flex-col gap-4 border-l-3 border-warning-fg bg-warning-bg p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 id="closed-title" className="text-h3">{t("adminDash.closedTitle")}</h2>
-            <p className="text-label mt-1 font-normal text-ink-soft">{t(pickupState === "off" ? "adminDash.closedOff" : "adminDash.closedNone")}</p>
+            <h2 id="closed-title" className="text-h3">{t("adminDelivery.dashboard.closedTitle")}</h2>
+            <p className="text-label mt-1 font-normal text-ink-soft">{t("adminDelivery.dashboard.closedText")}</p>
           </div>
-          <ButtonLink href="/admin/pickup-settings" className="shrink-0">{t("adminDash.closedAction")}</ButtonLink>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <ButtonLink href="/admin/pickup-settings">{t("adminDash.closedAction")}</ButtonLink>
+            <ButtonLink href="/admin/delivery" variant="outline">{t("adminDelivery.dashboard.deliveryAction")}</ButtonLink>
+          </div>
         </section>
       )}
       <NotificationsAlert />
@@ -106,7 +116,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
             <li key={s} className="bg-surface">
               <Link href={`/admin/reservations?status=${s}`} className="group relative flex h-full flex-col justify-between gap-2 p-4 hover:bg-sand-50 sm:p-5">
                 <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", toneBar[reservationStatusTone[lower(s)]])} />
-                <p className="text-label font-normal text-ink-soft underline-offset-4 group-hover:text-ink group-hover:underline">{t(`status.${lower(s)}`)}</p>
+                <p className="text-label font-normal text-ink-soft underline-offset-4 group-hover:text-ink group-hover:underline">{s === "READY_FOR_PICKUP" ? t("adminDelivery.dashboard.readyCard") : t(`status.${lower(s)}`)}</p>
                 <p className="text-figure text-[2.5rem]">{overview.openNow[s] ?? 0}</p>
               </Link>
             </li>
@@ -115,6 +125,8 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
       </section>
 
       {sectionError != null && <AdminErrorState error={sectionError} onRetry={res.reload} />}
+
+      <FulfillmentQueues />
 
       {/* What needs a person next. */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -189,7 +201,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
                 <li key={r.id}>
                   <Link href={`/admin/reservations/${r.reference}`} className="flex min-h-14 items-center gap-3 px-5 py-2.5 hover:bg-sand-50">
                     <div className="min-w-0 flex-1"><p className="text-label whitespace-nowrap font-semibold" translate="no">{r.reference}</p><p className="text-caption truncate text-ink-soft">{r.contact.firstName} {r.contact.lastName}</p></div>
-                    <ReservationStatusBadge status={lower(r.status)} />
+                    <ReservationStatusBadge status={lower(r.status)} order={orderInfo(r)} />
                   </Link>
                 </li>
               ))}
@@ -264,7 +276,7 @@ function FullDashboard({ canSettings }: { canSettings: boolean }) {
           <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4 xl:grid-cols-8">
             {reservationStatuses.map((s) => (
               <div key={s} className="flex flex-col justify-between gap-1 bg-surface p-3">
-                <dt className="text-caption text-ink-soft">{t(`status.${s}`)}</dt>
+                <dt className="text-caption text-ink-soft">{statusName(s)}</dt>
                 <dd className="text-figure text-2xl">{overview.reservationsCreated[s.toUpperCase()] ?? 0}</dd>
               </div>
             ))}
@@ -346,6 +358,7 @@ function CounterDashboard() {
         <p className="text-caption mt-1 text-ink-soft">{t("adminRole.counterNote")}{role ? ` ${t("adminRole.yourRole", { role: t(`adminRole.role.${role as "OWNER" | "ADMIN" | "MANAGER" | "STAFF"}`) })}` : ""}</p>
         <div className="mt-3"><RefreshButton onClick={res.reload} loading={res.loading} /></div>
       </div>
+      <FulfillmentQueues />
       <div className="grid gap-6 xl:grid-cols-2">
         <section aria-labelledby="c-pending" className="rounded-card border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
@@ -378,7 +391,7 @@ function CounterDashboard() {
               <li key={r.id}>
                 <Link href={`/admin/reservations/${r.reference}`} className="flex min-h-14 items-center gap-3 px-5 py-2.5 hover:bg-sand-50">
                   <div className="min-w-0 flex-1"><p className="text-label whitespace-nowrap font-semibold" translate="no">{r.reference}</p><p className="text-caption truncate text-ink-soft">{r.contact.firstName} {r.contact.lastName}</p></div>
-                  <ReservationStatusBadge status={lower(r.status)} />
+                  <ReservationStatusBadge status={lower(r.status)} order={orderInfo(r)} />
                 </Link>
               </li>
             ))}

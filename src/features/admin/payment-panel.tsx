@@ -22,6 +22,7 @@ import { useAdminSession } from "./admin-identity";
 import { PaymentStatusBadge } from "@/features/reservations/shared";
 import { AttemptBadge } from "./payment-attempts";
 import { useMoneyText } from "./common";
+import { usePaymentMethodName } from "./order-labels";
 
 type Dialog = { kind: "record" } | { kind: "reverse"; payment: AdminPayment } | { kind: "adjust" } | null;
 const lower = <T extends string>(s: T) => s.toLowerCase() as Lowercase<T>;
@@ -38,6 +39,7 @@ export function PaymentPanel({ reservation, onChanged }: { reservation: AdminRes
   const money = useMoneyText();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [showLedger, setShowLedger] = useState(false);
+  const methodName = usePaymentMethodName();
   const id = reservation.id;
   const pay = useAdminResource(`res-payments:${id}:${reservation.paymentStatus}`, (signal) => getReservationPayments(id, { signal }));
   const rec = useAdminResource(`res-recon:${id}:${reservation.paymentStatus}`, (signal) => getReconciliation(id, { signal }));
@@ -86,7 +88,7 @@ export function PaymentPanel({ reservation, onChanged }: { reservation: AdminRes
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className={`text-label ${p.reversed ? "font-normal text-ink-muted line-through" : "font-semibold"}`}>{money(p.amount, p.currency)}</p>
-                <p className="text-caption text-ink-soft"><Badge tone={p.method === "STRIPE_CHECKOUT" ? "info" : "neutral"} className="mr-1.5">{p.method === "STRIPE_CHECKOUT" ? t("adminPay.methodStripe") : t("adminPay.methodCash")}</Badge>{fmt.dateTime(p.receivedAt)}{p.reference ? ` · ${p.method === "STRIPE_CHECKOUT" ? `${t("adminPay.stripeRef")} ` : ""}${p.reference}` : ""}{p.note ? ` · ${p.note}` : ""}</p>
+                <p className="text-caption text-ink-soft"><Badge tone={p.method === "STRIPE_CHECKOUT" ? "info" : "neutral"} className="mr-1.5">{methodName(p.method)}</Badge>{fmt.dateTime(p.receivedAt)}{p.reference ? ` · ${p.method === "STRIPE_CHECKOUT" ? `${t("adminPay.stripeRef")} ` : ""}${p.reference}` : ""}{p.note ? ` · ${p.note}` : ""}</p>
                 {p.method === "STRIPE_CHECKOUT" && !p.reversed && <p className="text-caption text-ink-muted">{t("adminPay.reverseUnsupported")}</p>}
                 {p.reversed && p.reversal && <p className="text-caption text-danger-fg">{t("adminRes.reversedOn", { date: fmt.dateTime(p.reversal.at), reason: p.reversal.reason })}</p>}
               </div>
@@ -141,7 +143,7 @@ function RecordDialog({ reservation, balances, onClose, onDone }: { reservation:
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   const submit = async () => {
-    const body = { amount: amount.trim().replace(",", "."), currency, method: "CASH_AT_PICKUP", reference: ref.trim() || undefined, note: note.trim() || undefined };
+    const body = { amount: amount.trim().replace(",", "."), currency, method: reservation.fulfillmentMethod === "DELIVERY" ? "CASH_ON_DELIVERY" : "CASH_AT_PICKUP", reference: ref.trim() || undefined, note: note.trim() || undefined };
     const scope = `payment:${reservation.id}`;
     const key = attemptKey(scope, body); // a retry after a lost answer reuses THIS key: the server can only return the first payment
     const r = await action.run(() => recordPayment(reservation.id, body, { idempotencyKey: key }));

@@ -1,9 +1,11 @@
 import { anonymousApiClient } from "./client";
+import { apiErrorKey, isUncertainOutcome } from "./errors";
+import { attemptKey, endAttempt } from "./idempotency";
 import { apiNotConfigured } from "./base-url";
 import { decimalToMinor } from "./decimal";
 import { signedInClient } from "./session-client";
 import { normalizeReference } from "../reservations/access-store";
-import type { AttemptStatus } from "../payments/online";
+import { isSafeCheckoutUrl, type AttemptStatus } from "../payments/online";
 import type { CustomerBalance } from "../reservations/customer-view";
 import type { ReservationStatus } from "../reservations/types";
 import type { Money } from "../money";
@@ -22,6 +24,10 @@ export interface PaymentOptionsDto {
   summary?: "BOTH" | "PICKUP_ONLY" | "NONE";
   /** MonCash / NatCash offered at checkout. Names only: the recipient number is never in this response. */
   manualMethods?: string[];
+  /** Every way to pay an order, with the fulfillments and currencies it applies to. */
+  methods?: { method: string; fulfillments: string[]; currencies: string[] }[];
+  /** Which ways of receiving an order are open. */
+  fulfillment?: { pickup: boolean; delivery: boolean };
 }
 export interface CheckoutSessionDto { attemptId: string; checkoutUrl: string; currency: string; amount: string; expiresAt: string; reused: boolean }
 export interface PaymentAttemptDto { id: string; currency: string; amount: string; status: AttemptStatus; settledAt?: string | null; createdAt: string }
@@ -53,6 +59,26 @@ export const getPaymentOptions = async (o: Opts = {}): Promise<PaymentOptionsDto
 /** `idempotencyKey` is generated once per attempt by the caller (see `attemptKey`) and reused for an uncertain retry of the same reference + currency. */
 export async function createCheckoutSession(reference: string, currency: string, access: PayerAccess, idempotencyKey: string, o: Opts = {}): Promise<CheckoutSessionDto> {
   return (await clientFor(access)).post<CheckoutSessionDto>(path(reference, "checkout-session"), bodyFor(access, { currency }), { idempotencyKey, signal: o.signal });
+}
+
+/**
+ * Opens the hosted card page for one order and currency: the one way the storefront starts a card payment. An uncertain retry reuses its key, so the server can only
+ * hand back the same session; the browser is sent only to a checked Stripe address. Nothing here says a payment succeeded.
+ */
+export async function startCardPayment(reference: string, currency: string, access: PayerAccess): Promise<{ ok: true } | { ok: false; errorKey: ReturnType<typeof apiErrorKey> | "onlinePay.redirectRefused"; uncertain: boolean }> {
+  const scope = `checkout:${reference}:${currency}`;
+  const key = attemptKey(scope, { reference, currency });
+  try {
+    const session = await createCheckoutSession(reference, currency, access, key);
+    endAttempt(scope); // a definite answer: the next click is a new request (an old, expired session must never be replayed)
+    if (!isSafeCheckoutUrl(session.checkoutUrl)) return { ok: false, errorKey: "onlinePay.redirectRefused", uncertain: false };
+    window.location.assign(session.checkoutUrl);
+    return { ok: true };
+  } catch (e) {
+    const uncertain = isUncertainOutcome(e);
+    if (!uncertain) endAttempt(scope);
+    return { ok: false, errorKey: apiErrorKey(e), uncertain };
+  }
 }
 
 export async function getPaymentStatus(reference: string, access: PayerAccess, attemptId: string | undefined, o: Opts = {}): Promise<PaymentStatusDto> {

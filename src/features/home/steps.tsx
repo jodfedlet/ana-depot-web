@@ -1,18 +1,18 @@
 import { useT } from "@/i18n/provider";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { cn } from "@/lib/cn";
 
 /**
- * Order, the store confirms, then pay and collect: the store's real way of selling, set as an order slip. It is the picture of the home page: no staged goods,
- * only what actually happens. `slip` stands beside the headline; `strip` lies across the foot of a hero made of photographs.
+ * Choose, order and pay, receive: how buying here works, set as an order slip. It is the picture of the home page when there are no photographs to show.
+ * Delivery is mentioned only while the store says it delivers. `slip` stands beside the headline; `strip` lies across the foot of a hero made of photographs.
  */
 export function Steps({ layout }: { layout: "slip" | "strip" }) {
   const t = useT();
-  const cardOffered = useCardOffered();
+  const delivers = usePaymentCapabilities().deliveryOpen === true;
   const items = [
-    { title: t("home.strip.reserveTitle"), text: t("home.strip.reserveText") },
-    { title: t("home.strip.confirmTitle"), text: t("home.strip.confirmText") },
-    { title: t("home.strip.payTitle"), text: t(cardOffered ? "home.strip.payTextCard" : "home.strip.payText") },
+    { title: t("home.strip.chooseTitle"), text: t("home.strip.chooseText") },
+    { title: t("home.strip.orderTitle"), text: t("home.strip.orderText") },
+    delivers ? { title: t("home.strip.receiveTitle"), text: t("home.strip.receiveText") } : { title: t("home.strip.collectTitle"), text: t("home.strip.collectText") },
   ];
   const slip = layout === "slip";
   return (

@@ -92,13 +92,15 @@ async function guestReserve(page: Page, slug: string, quantity: number): Promise
   await page.goto(`${env.web}/cart`);
   const qty = page.getByRole("textbox", { name: /Quantité de/ });
   await qty.fill(String(quantity)); await qty.press("Tab");
-  await page.getByRole("link", { name: "Commander ces produits" }).or(page.getByRole("button", { name: "Commander ces produits" })).first().click();
+  await page.getByRole("link", { name: "Passer à la caisse" }).or(page.getByRole("button", { name: "Passer à la caisse" })).first().click();
   await page.getByLabel("Prénom").fill("Marie");
   await page.getByLabel("Nom", { exact: true }).fill("Essai");
   await page.getByLabel("Téléphone").fill(phone);
-  await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await page.getByLabel(/J'ai lu et je comprends/).check();
+  await page.getByRole("button", { name: "Continuer vers la réception" }).click();
+  await page.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await page.getByLabel(/lu et j.accepte/).check();
   await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 20_000 });
   const reference = page.url().match(/ANA-[A-Z0-9]+/)![0];
@@ -139,7 +141,7 @@ test("customer: browse → search → product → cart → reservation → statu
 
   const before = await position(staff, rug.id);
   const reference = await guestReserve(page, rug.slug, 2);
-  await expect(page.getByText("En attente de validation").first()).toBeVisible();
+  await expect(page.getByText("Reçue").first()).toBeVisible();
   await shot(page, "full-stack-1-confirmation");
 
   // The server decided: PENDING, price snapshot from the server, 2 units held (available = onHand - reserved).
@@ -156,10 +158,10 @@ test("customer: browse → search → product → cart → reservation → statu
   await other.goto(`${env.web}/reservations/${reference}`);
   await expect(other.getByLabel("Téléphone")).toBeVisible();
   await track(other, reference);
-  await expect(other.getByText("En attente de validation").first()).toBeVisible();
+  await expect(other.getByText("Reçue").first()).toBeVisible();
   await shot(other, "full-stack-2-tracking");
   await other.close();
-  await expect(page.getByText("En attente de validation").first()).toBeVisible();
+  await expect(page.getByText("Reçue").first()).toBeVisible();
 
   expect([...apiOrigins]).toEqual([new URL(env.api).origin]);                                             // direct API calls only, never the site's origin
 });

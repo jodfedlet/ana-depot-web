@@ -88,7 +88,7 @@ export interface PickupDto {
 }
 
 export type ReservationStatusDto = "PENDING_REVIEW" | "CONFIRMED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED";
-export type ReservationEventTypeDto = "SUBMITTED" | "ACCEPTED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "COLLECTED" | "CANCELLED" | "EXPIRED" | "NOTE";
+export type ReservationEventTypeDto = "SUBMITTED" | "ACCEPTED" | "PREPARING" | "REJECTED" | "READY_FOR_PICKUP" | "OUT_FOR_DELIVERY" | "DELIVERY_FAILED" | "COLLECTED" | "CANCELLED" | "EXPIRED" | "NOTE";
 export interface ReservationLineDto {
   productId: string;
   variantId: string | null;
@@ -121,6 +121,40 @@ export interface ReservationViewDto {
   events: { type: ReservationEventTypeDto; at: string; note: string | null; rejectReason: string | null; cancelledBy: "CUSTOMER" | "STORE" | null }[];
   /** The payments received so far (absent on a freshly created reservation and on list pages). */
   payments?: { currency: string; amount: string; method: string; receivedAt: string; reversed: boolean }[];
+  /** How the order reaches the customer and how it is paid (absent on an older API). */
+  fulfillment?: { method: "PICKUP" | "DELIVERY"; status: string; delivery: ReservationDeliveryDto | null };
+  paymentMethod?: string | null;
+  itemsSubtotal?: { currency: string; amount: string }[];
+  canPayOnline?: boolean;
+  canChangePayment?: boolean;
+}
+
+export interface ReservationDeliveryDto {
+  zoneName: string; currency: string; fee: string; department: string; commune: string; locality: string | null; street: string; directions: string | null;
+  minDays: number | null; maxDays: number | null; dispatchedAt: string | null;
+}
+
+export interface DeliveryZoneDto {
+  name: string;
+  paused: boolean;
+  areas: { department: string; commune: string | null; locality: string | null }[];
+  rates: { currency: string; fee: string; minimumOrder: string | null }[];
+  minDays: number | null;
+  maxDays: number | null;
+  deliveryDays: string[];
+  notes: { fr?: string; ht?: string; en?: string };
+}
+/** `GET /store/delivery`. */
+export interface DeliveryDto { enabled: boolean; zones: DeliveryZoneDto[] }
+/** `POST /store/checkout-quote`. */
+export interface CheckoutQuoteDto {
+  currency: string;
+  lines: { productId: string; variantId: string | null; quantity: number; unitPrice: string; pricingKind: string; lineTotal: string }[];
+  subtotal: string;
+  delivery: { status: string; zoneName: string | null; fee: string | null; minimumOrder: string | null; minDays: number | null; maxDays: number | null } | null;
+  total: string | null;
+  paymentMethods: string[];
+  pickupAvailable: boolean;
 }
 
 /** `staff` is true only for a session that may use the administration; `mfaRequired`: an active team member whose session still needs a second factor. */

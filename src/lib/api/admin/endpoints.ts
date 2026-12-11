@@ -5,6 +5,7 @@ import type {
   AdminCategory, AdminCategorySummary, AdminCustomer, AdminMovement, AdminPayment, AdminPaymentAttempt, AdminPosition, AdminProduct, AdminProductSummary, AdminReservation, AdminReservationSummary,
   CategoryProductLine, CategoryRequest, LedgerEntry, OverviewReport, PageDto, PaymentOutcome, PaymentsReport, PickupSettingsDto, ProductRequest, ProductsReport, Reconciliation,
   ReservationPayments, ReservationsReport, SalesReport, StockReport, UploadTicket, AdminImage, StaffMemberDto, StaffInvitationDto, IssuedInvitationDto, RecoveryCodesIssuedDto, RecoveryCodesStatusDto, NotificationDto, NotificationSummaryDto,
+  AdminZone, AdminZones, CheckoutSettingsDto, CheckoutSettingsRequest, ZoneRequest,
 } from "./dto";
 
 /** One function per staff endpoint of `ana-depot-api/docs/api.md` ("Staff admin API"). Nothing here is invented; every call is authorized by the backend. */
@@ -84,6 +85,8 @@ export const acceptReservation = (id: string, o?: W) => afterCatalogMutation(api
 export const rejectReservation = (id: string, reason: string, note: string | undefined, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/reject`, { reason, note }, o));
 export const prepareReservation = (id: string, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/start-preparing`, undefined, o));
 export const readyReservation = (id: string, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/ready`, {}, o));
+export const dispatchReservation = (id: string, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/dispatch`, undefined, o));
+export const failDelivery = (id: string, reason: string, o?: W) => api.post<AdminReservation>(`/reservations/${id}/delivery-failed`, { reason }, o);
 export const collectReservation = (id: string, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/collect`, undefined, o));
 export const cancelReservation = (id: string, reason: string, o?: W) => afterCatalogMutation(api.post<AdminReservation>(`/reservations/${id}/cancel`, { reason }, o));
 export const addReservationNote = (id: string, visibility: "INTERNAL" | "CUSTOMER_VISIBLE", body: string, o?: W) => api.post<AdminReservation>(`/reservations/${id}/notes`, { visibility, body }, o);
@@ -103,6 +106,15 @@ export const listCustomers = (q: Q, o?: Opts) => api.get<PageDto<AdminCustomer>>
 export const getCustomer = (id: string, o?: Opts) => api.get<AdminCustomer>(`/customers/${id}`, undefined, o);
 export const updateCustomer = (id: string, body: { version: number; firstName: string; lastName: string; email?: string }, o?: W) => api.put<AdminCustomer>(`/customers/${id}`, body, o);
 
+// ---- home delivery ----
+export const listDeliveryZones = (o?: Opts) => api.get<AdminZones>("/delivery/zones", undefined, o);
+export const getDeliveryZone = (id: string, o?: Opts) => api.get<AdminZone>(`/delivery/zones/${id}`, undefined, o);
+export const createDeliveryZone = (body: ZoneRequest, o?: W) => api.post<AdminZone>("/delivery/zones", body, o);
+export const updateDeliveryZone = (id: string, body: ZoneRequest, o?: W) => api.put<AdminZone>(`/delivery/zones/${id}`, body, o);
+export const deleteDeliveryZone = (id: string, version: number, o?: W) => api.delete(`/delivery/zones/${id}?version=${version}`, o);
+
 // ---- settings ----
+export const getCheckoutSettings = (o?: Opts) => api.get<CheckoutSettingsDto>("/settings/checkout", undefined, o);
+export const saveCheckoutSettings = (body: CheckoutSettingsRequest, o?: W) => api.put<CheckoutSettingsDto>("/settings/checkout", body, o);
 export const getPickupSettings = (o?: Opts) => api.get<PickupSettingsDto>("/settings/pickup", undefined, o);
 export const savePickupSettings = (body: PickupSettingsDto, o?: W) => api.put<PickupSettingsDto>("/settings/pickup", body, o);

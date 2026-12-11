@@ -97,8 +97,8 @@ for (const [role, width] of [["STAFF", 1280], ["STAFF", 390], ["MANAGER", 1280],
     if (width < 1024) await page.keyboard.press("Escape");
     await settle(page, 300);
     const dash = await bodyText(page);
-    if (role === "STAFF") check("STAFF: the home is the counter queue, with no money figures", /À traiter au comptoir/.test(dash) && !/Montants reçus|Reçu|Produits les plus vendus/.test(dash), dash.slice(0, 120));
-    else check(`${role}: the home is the full dashboard`, /Commandes ouvertes|Ouvertes/.test(dash) || /Reçu|Encaiss/.test(dash), dash.slice(0, 120));
+    if (role === "STAFF") check("STAFF: the home is the counter queue, with no money figures", /À traiter au comptoir/.test(dash) && !/Montants reçus|Reçu(?!e)|Produits les plus vendus/.test(dash), dash.slice(0, 120));
+    else check(`${role}: the home is the full dashboard`, /Commandes ouvertes|Ouvertes/.test(dash) || /Reçu(?!e)|Encaiss/.test(dash), dash.slice(0, 120));
     check(`${role}@${width}: no horizontal overflow on the home`, (await overflow(page)) <= 0, await overflow(page));
     await shot(page, `roles-${role.toLowerCase()}-home-${width}`);
 

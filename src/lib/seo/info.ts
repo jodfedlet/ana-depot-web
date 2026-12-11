@@ -3,6 +3,7 @@ import type { MessageKey } from "../../i18n/types";
 
 const DESCRIPTIONS: Partial<Record<InfoPageSlug, MessageKey>> = {
   "how-it-works": "seo.infoHowDescription",
+  delivery: "seo.infoDeliveryDescription",
   pickup: "seo.infoPickupDescription",
   contact: "seo.infoContactDescription",
   terms: "seo.infoTermsDescription",

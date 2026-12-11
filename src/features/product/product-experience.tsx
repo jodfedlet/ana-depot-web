@@ -1,5 +1,5 @@
 
-import { ArrowRight, Banknote, Check, MapPin, ShieldCheck, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Check, MapPin, ShoppingBag, Truck, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import { OrderingClosedNotice, useOrdering } from "@/features/reservations/order
 import type { Product } from "@/lib/catalog-types";
 import { availabilityTone, findVariant, hasVariants } from "@/lib/product";
 import { useCart } from "@/lib/stores/cart-store";
+import { setBuyNow } from "@/lib/stores/buy-now";
+import { useDeliveryInfo } from "@/lib/api/delivery-hooks";
 import { OptionPicker } from "./option-picker";
 import { ProductGallery } from "./product-gallery";
 import { PaymentNotice } from "@/features/reservations/payment-notice";
@@ -46,6 +48,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const currency = useDisplayCurrency();
   const ordering = useOrdering();
   const { view: pickup } = usePickupView();
+  const delivers = useDeliveryInfo().info?.enabled === true;
   const place = pickup?.status === "available" && pickup.location.addressLine ? pickup.location : null;
   const product = useMemo(() => inCurrency(allOffers, currency), [allOffers, currency]);
   const otherOffers = allOffers.offers.filter((o) => o.currency !== currency);
@@ -90,7 +93,12 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const addAndNotify = () => {
     if (add()) toast.show({ tone: "success", message: t("product.addedQty", { qty: quantity, unit: unitLabel(allOffers.unit, quantity), name: allOffers.name }), action: { label: t("product.viewCart"), href: "/cart" } });
   };
-  const reserveNow = () => { if (add()) router.push("/reserve"); };
+  // Buy now: this article and quantity go straight to checkout; the cart is left as it is. The checkout re-reads price and stock like any other order.
+  const buyNow = () => {
+    if (!canBuy || !product) return;
+    setBuyNow(buildCartLine(product, variant, quantity));
+    router.push("/reserve?buy=now");
+  };
   /** What the cart already holds of this exact article (this variant, any currency): said here so nobody adds it twice by doubt. */
   const inCart = cart.lines.filter((l) => l.productId === allOffers.id && l.variantId === variant?.id).reduce((n, l) => n + l.quantity, 0);
 
@@ -159,7 +167,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
                 <ShoppingBag aria-hidden className="size-5" />
                 {addLabel}
               </Button>
-              <Button size="lg" full variant="outline" disabled={!canBuy || ordering.closed} onClick={reserveNow}>{t("product.reserveNow")}</Button>
+              <Button size="lg" full variant="outline" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>
             </div>
             {availability === "out_of_stock" && allOffers.categorySlug && (
               <p className="text-label">
@@ -177,10 +185,11 @@ export function ProductExperience({ product: allOffers, children }: { product: P
 
         <OrderingClosedNotice className="mt-5" />
 
-        <ul className="text-label mt-5 grid gap-2.5 rounded-card bg-sand-50 p-4 font-normal text-ink-soft">
-          {place && <li className="flex gap-2.5"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span><span className="font-semibold text-ink">{place.storeName}</span> — {place.addressLine}, {place.city}</span></li>}
+        <ul className="text-label mt-5 grid gap-2.5 rounded-card bg-sand-50 p-4 font-normal text-ink-soft" data-testid="purchase-info">
+          {delivers && <li className="flex gap-2.5"><Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("product.deliveryInfo")} <Link href="/info/delivery" className="font-semibold text-brand-700 underline underline-offset-2">{t("product.deliveryZones")}</Link></span></li>}
+          {place && <li className="flex gap-2.5"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span><span className="font-semibold text-ink">{t("product.pickupAt", { store: place.storeName })}</span> — {place.addressLine}, {place.city}</span></li>}
           <li className="flex gap-2.5"><Banknote aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
-          <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("product.needsApproval")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></span></li>
+          <li className="flex gap-2.5"><UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("cart.guest")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></span></li>
         </ul>
       </div>
 

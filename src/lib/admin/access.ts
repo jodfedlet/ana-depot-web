@@ -10,6 +10,8 @@ const PAGES: { prefix: string; permission: Permission | null; exact?: boolean }[
   { prefix: "/admin/dashboard", permission: null },
   { prefix: "/admin/security", permission: null },   // a member's own recovery codes: every team member
   { prefix: "/admin/reservations", permission: "RESERVATIONS" },
+  { prefix: "/admin/delivery/new", permission: "SETTINGS_MANAGE" },
+  { prefix: "/admin/delivery", permission: "RESERVATIONS" },   // whoever handles orders reads zones; changing them is a store setting
   { prefix: "/admin/payments", permission: "REPORTS_VIEW" },
   { prefix: "/admin/manual-payments", permission: "PAYMENTS_VERIFY" },
   { prefix: "/admin/products", permission: "CATALOG_MANAGE" },

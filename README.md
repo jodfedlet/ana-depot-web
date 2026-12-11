@@ -26,12 +26,13 @@ give the store owner access to the administration and deploy it without searchin
 
 ## 1. Project overview
 
-**Ana Dépôt** is an online storefront for **one seller** of **physical, general-merchandise products** (retail and wholesale from the same catalog). It is **reservation-first** and
-**local pickup only**: there is no delivery.
+**Ana Dépôt** is an online storefront for **one seller** of **physical, general-merchandise products** (retail and wholesale from the same catalog). Customers order online and receive by **home delivery** (where the store has set up a delivery zone)
+or **store pickup**.
 
-- **Who it serves:** customers who browse and reserve online, and the store's team who run the shop from the administration. Launch market: Haiti.
-- **How a sale works:** the customer reserves online (no account needed) → the store reviews it (accept or reject) → the store marks it *ready for pickup* → the customer comes to the
-  store, pays **cash at pickup** (or online with hosted Stripe Checkout once the store has configured it; **off by default**) → the store marks it collected. MonCash and NatCash are shown as "coming soon" and cannot be chosen.
+- **Who it serves:** customers who browse and order online, and the store's team who run the shop from the administration. Launch market: Haiti.
+- **How a sale works:** the customer orders online (no account needed), chooses delivery or pickup and one of the payment methods the store offers: card with hosted Stripe Checkout (**off** until configured),
+  MonCash or NatCash (receipt checked by the team; offered once a number is saved), cash on delivery, or cash at pickup. The store confirms and prepares the order, then delivers it or hands it over. Delivery and cash on delivery are **off** until switched on in the administration.
+  Code and API names still say *reservation* for an order.
 - **Languages:** French, Haitian Creole and English. Every page has **one address**, the same in every language (`/products`, `/admin`; never `/fr/...`). The language is the one the person chose, else the one saved from an earlier visit, else the browser's, else English; a signed-in person's choice is kept in their account. Store content is written in French and Haitian Creole. Haitian Creole text has not yet been reviewed by a native speaker.
 - **Currencies:** **HTG and USD**. A product can have a price in each. There is **no exchange rate and no conversion anywhere**: amounts in different currencies are never added or compared; totals are kept per currency.
 
@@ -39,8 +40,8 @@ give the store owner access to the administration and deploy it without searchin
 |---|---|
 | browse and search the catalog, filter by category and currency, see wholesale price tiers | manage categories (with their attributes), products (draft → publish, images, variants, per-currency prices and wholesale tiers) |
 | keep a cart on their device | see and adjust stock (add, reduce, recount with a reason) |
-| reserve as a guest in three steps, optionally with an account | review reservations: accept, reject, mark ready, record payments, collect, cancel, expire, add notes |
-| track a reservation (reference + phone, or from their account) and cancel it before the store prepares it | read customers (derived from reservations) and reports per currency |
+| order as a guest, optionally with an account; delivery or pickup | handle orders: accept, reject, prepare, send out for delivery, record payments, hand over, cancel, add notes; set delivery zones and fees |
+| track an order (reference + phone, or from their account), change payment method, cancel before preparation | read customers (derived from orders) and reports per currency |
 | create an account (optional), sign in with e-mail or with any OAuth provider the store enables (Google, Apple, Facebook, GitHub…), recover a password | set pickup details (address, hours, hold period, instructions), see notification outcomes |
 | install the site as an app and browse recently seen pages offline | invite colleagues with one-time codes, with three fixed roles (Owner, Manager, Staff), and protect sign-in with a second factor |
 

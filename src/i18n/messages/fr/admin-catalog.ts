@@ -296,7 +296,7 @@ export const adminCatalog = {
       title: "Historique des mouvements",
       empty: "Aucun mouvement enregistré.",
     },
-    movementTypes: { initial: "Stock initial", add: "Ajout", reduce: "Retrait", recount: "Recomptage", sale: "Commande récupérée" },
+    movementTypes: { initial: "Stock initial", add: "Ajout", reduce: "Retrait", recount: "Recomptage", sale: "Commande remise" },
     reasons: {
       reception: "Réception de marchandise",
       return: "Retour client",
@@ -304,7 +304,7 @@ export const adminCatalog = {
       loss: "Perte ou vol",
       correction: "Correction d'erreur",
       count: "Inventaire physique",
-      sale: "Commande récupérée",
+      sale: "Commande remise",
       other: "Autre",
     },
     errors: {

@@ -16,3 +16,11 @@ export function decimalToMinor(value: string | null | undefined, currency: strin
   const minor = Number(`${match[1]}${fraction.slice(0, digits).padEnd(digits, "0")}`);
   return Number.isSafeInteger(minor) ? minor : null;
 }
+
+/** Integer minor units back to the API's decimal string, without floating point. */
+export function minorToDecimal(amount: number, currency: string): string {
+  const digits = currencyDigits(currency);
+  if (digits === 0) return String(amount);
+  const padded = String(amount).padStart(digits + 1, "0");
+  return `${padded.slice(0, -digits)}.${padded.slice(-digits)}`;
+}

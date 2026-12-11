@@ -6,7 +6,7 @@ import { useT } from "@/i18n/provider";
 import { isReferenceShape } from "@/lib/payments/online";
 import { normalizeReference } from "@/lib/reservations/access-store";
 
-/** The customer closed Stripe Checkout. Nothing was charged by Ana Dépôt, the reservation is untouched, and pay-at-pickup is still possible. No claim of cancellation or refund. */
+/** The customer closed Stripe Checkout. Nothing was charged by Ana Dépôt and the order is untouched: it can be paid again or another way. No claim of cancellation or refund. */
 export function PaymentCancelledView() {
   const t = useT();
   const reference = normalizeReference(useSearchParams()[0].get("reference") ?? "");
@@ -17,7 +17,7 @@ export function PaymentCancelledView() {
         <h1 className="text-h1">{t("onlinePay.cancelled.title")}</h1>
         {valid && <p className="text-body mt-1 text-ink-soft" translate="no">{reference}</p>}
       </header>
-      <Alert tone="info" title={t("onlinePay.cancelled.text")}>{t("onlinePay.cancelled.payAtStore")}</Alert>
+      <Alert tone="info" title={t("onlinePay.cancelled.text")}>{t("onlinePay.cancelled.next")}</Alert>
       <div className="flex flex-wrap gap-3">
         <ButtonLink href={valid ? `/reservations/${encodeURIComponent(reference)}` : "/reservations"} size="lg">{t("onlinePay.cancelled.back")}</ButtonLink>
       </div>

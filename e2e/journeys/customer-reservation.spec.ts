@@ -37,7 +37,7 @@ test("guest: product → cart (USD) → reservation → tracking; the server hol
   await pages.reserve.confirmPickup();
   await pages.reserve.acceptTermsAndSubmit();
   const reference = await pages.reserve.reference();
-  await expect(page.getByText("En attente de validation").first()).toBeVisible();
+  await expect(page.getByText("Reçue").first()).toBeVisible();
 
   // API (staff view): the server's decision.
   const list = await staff.get(`/admin/reservations?q=${reference}`);
@@ -58,7 +58,7 @@ test("guest: product → cart (USD) → reservation → tracking; the server hol
   const tab = await other.newPage();
   const { TrackingPage } = await import("../framework/pages/storefront");
   await new TrackingPage(tab).open(reference, phone);
-  await expect(tab.getByText("En attente de validation").first()).toBeVisible();
+  await expect(tab.getByText("Reçue").first()).toBeVisible();
   await other.close();
 });
 

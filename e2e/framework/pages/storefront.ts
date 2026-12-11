@@ -20,7 +20,7 @@ export class CartPage {
   async open() { await this.page.goto(`${env.web}/cart`); }
   line(name: string) { return this.page.getByRole("listitem").filter({ hasText: name }).or(this.page.getByRole("row").filter({ hasText: name })).first(); }
   async setQuantity(quantity: number) { const q = this.page.getByRole("textbox", { name: /Quantité de/ }).first(); await q.fill(String(quantity)); await q.press("Tab"); }
-  async checkout() { await this.page.getByRole("link", { name: "Commander ces produits" }).or(this.page.getByRole("button", { name: "Commander ces produits" })).first().click(); }
+  async checkout() { await this.page.getByRole("link", { name: "Passer à la caisse" }).or(this.page.getByRole("button", { name: "Passer à la caisse" })).first().click(); }
 }
 
 export class ReservePage {
@@ -29,11 +29,16 @@ export class ReservePage {
     await this.page.getByLabel("Prénom").fill(c.firstName);
     await this.page.getByLabel("Nom", { exact: true }).fill(c.lastName);
     await this.page.getByLabel("Téléphone").fill(c.phone);
-    await this.page.getByRole("button", { name: "Continuer vers le retrait" }).click();
+    await this.page.getByRole("button", { name: "Continuer vers la réception" }).click();
   }
-  async confirmPickup() { await this.page.getByRole("button", { name: "Continuer vers la vérification" }).click(); }
+  /** Keeps the pickup that is preselected, then pays cash at the counter. */
+  async confirmPickup() {
+    await this.page.getByRole("button", { name: "Continuer vers le paiement" }).click();
+    await this.page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+    await this.page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  }
   async acceptTermsAndSubmit() {
-    const terms = this.page.getByLabel(/J'ai lu et je comprends/);
+    const terms = this.page.getByLabel(/lu et j.accepte/);
     if (await terms.count()) await terms.check();
     await this.page.getByRole("button", { name: "Passer la commande" }).click();
   }

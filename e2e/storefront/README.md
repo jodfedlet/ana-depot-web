@@ -40,3 +40,7 @@ route handlers. It is not evidence about the real backend or about Stripe. It in
 `npm run e2e:stripe-real` (`stripe-real.mjs`) runs the online-payment journeys against the REAL API and a LOCAL FAKE Stripe (`../ana-depot-api/dev/fake-stripe.mjs`): guest reservation and pay-at-pickup with no card fields,
 hosted page, signed webhooks (success, delayed, failed, expired, duplicate replay), the ledger, reports, HTG refusal, and the staff screens. Env: `WEB_URL`, `API_URL`, `FAKE_STRIPE_URL` (default `http://127.0.0.1:9199`), the
 staff variables above; the web build needs `VITE_CHECKOUT_TEST_ORIGIN=<fake origin>` and the API's Stripe return URL must be `WEB_URL`. Scratch database only. It is NOT a test of real Stripe.
+
+## Online store journeys (`delivery-journeys.mjs`)
+Delivery and pickup orders paid by card (LOCAL FAKE Stripe), cash on delivery and cash at pickup; an address outside every zone; a disabled method; a failed card payment; staff creating a zone and moving orders to delivered or collected; desktop and phone screenshots.
+Needs a **fresh** stack (it creates the zone): `e2e/stack/up.sh` with `VITE_CHECKOUT_TEST_ORIGIN=http://127.0.0.1:9199`, `seed.py`, the fake Stripe and its settings in `$E2E_STATE_DIR/api.override.env` (as the `stack-fake-stripe` phase of `testing/run.mjs` does), then `node e2e/storefront/delivery-journeys.mjs`. It is not wired into `testing/run.mjs` yet, and it is NOT a test of real Stripe.

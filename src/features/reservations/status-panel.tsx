@@ -1,22 +1,22 @@
 import type { ReactNode } from "react";
-import { PaymentNotice } from "@/features/reservations/payment-notice";
 import { ReservationProgress, ReservationStatusBadge } from "@/features/reservations/shared";
 import { useT } from "@/i18n/provider";
+import { departmentNames } from "@/lib/delivery/types";
 import type { CustomerReservation } from "@/lib/reservations/customer-view";
-import type { ReservationStatus } from "@/lib/reservations/types";
+import { PaymentState } from "./payment-state";
 
-/**
- * The pickup slip: the reference to show at the counter, where the reservation stands, who acts next and when to pay. No review deadline. The pickup snapshot is shown beside the slip.
- */
-export function ReservationStatusPanel({ view, action, track = true }: {
+/** The order slip: the reference to keep, where the order stands, what happens next, how it reaches the customer and where the money is. */
+export function ReservationStatusPanel({ view, action }: {
   view: CustomerReservation;
   /** Beside the reference (copy button). */
   action?: ReactNode;
-  /** The stage track names the later stages; the confirmation page leaves it out so that nothing there reads as confirmed or ready. */
-  track?: boolean;
 }) {
   const t = useT();
   const status = view.status;
+  const delivery = view.order?.delivery;
+  const deliveryNext = view.order?.method === "delivery" && status === "ready_for_pickup"
+    ? (view.order.status === "out_for_delivery" ? "statusPanel.nextDelivery.out_for_delivery" : "statusPanel.nextDelivery.ready_for_dispatch")
+    : view.order?.method === "delivery" && status === "collected" ? "statusPanel.nextDelivery.delivered" : null;
   const term = "text-caption font-semibold text-ink-muted";
   return (
     <section aria-labelledby={`status-${view.reference}`} className="ticket">
@@ -32,30 +32,30 @@ export function ReservationStatusPanel({ view, action, track = true }: {
       </div>
       <div aria-hidden className="ticket-tear" />
       <div className="p-5 sm:p-7">
-        {track && <ReservationProgress status={status} className="mb-6" />}
+        <ReservationProgress status={status} order={view.order} className="mb-6" />
         <dl className="grid gap-x-8 gap-y-5 md:grid-cols-3">
           <div>
             <dt className={term}>{t("statusPanel.now")}</dt>
-            <dd className="mt-1.5"><ReservationStatusBadge status={status} /></dd>
+            <dd className="mt-1.5"><ReservationStatusBadge status={status} order={view.order} /></dd>
           </div>
           <div>
             <dt className={term}>{t("statusPanel.next")}</dt>
-            <dd className="text-label mt-1.5 font-normal">{t(`statusPanel.nextText.${status as ReservationStatus}`)}</dd>
+            <dd className="text-label mt-1.5 font-normal">{t(deliveryNext ?? `statusPanel.nextText.${status}`)}</dd>
           </div>
           <div>
-            <dt className={term}>{t("statusPanel.who")}</dt>
-            <dd className="text-label mt-1.5 font-normal">{t(`statusPanel.whoText.${status as ReservationStatus}`)}</dd>
+            <dt className={term}>{t("statusPanel.receive")}</dt>
+            <dd className="text-label mt-1.5 font-normal">
+              {delivery
+                ? t("statusPanel.byDelivery", { place: [delivery.locality, delivery.commune, delivery.department && departmentNames[delivery.department]].filter(Boolean).join(", ") })
+                : t("statusPanel.byPickup")}
+            </dd>
           </div>
         </dl>
       </div>
       <div aria-hidden className="ticket-tear" />
-      <dl className="p-5 sm:p-7 md:max-w-md">
-        <div>
-          <dt className={term}>{t("statusPanel.payment")}</dt>
-          <dd className="text-label mt-1.5 font-normal text-ink-soft">
-            {view.payment.status === "paid" ? <p>{t("statusPanel.paymentDone")}</p> : <PaymentNotice />}
-          </dd>
-        </div>
+      <dl className="p-5 sm:p-7">
+        <dt className={term}>{t("statusPanel.payment")}</dt>
+        <dd className="text-label mt-1.5 max-w-xl font-normal text-ink-soft" data-testid="payment-state"><PaymentState view={view} /></dd>
       </dl>
     </section>
   );

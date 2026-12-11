@@ -7,6 +7,7 @@ import { adminTeam } from "./fr/admin-team";
 import { adminNotif } from "./fr/admin-notif";
 import { adminAlerts } from "./fr/admin-alerts";
 import { adminTerms } from "./fr/admin-terms";
+import { adminDelivery } from "./fr/admin-delivery";
 
 /** French (default language), storefront + administration. This object DEFINES the message shape; `ht` must match it. */
 export const fr = {
@@ -18,5 +19,6 @@ export const fr = {
   ...adminNotif,
   ...adminAlerts,
   ...adminTerms,
+  ...adminDelivery,
   admin: { ...admin, ...adminCatalog, ...adminOps },
 };

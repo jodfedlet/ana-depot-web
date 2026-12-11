@@ -35,8 +35,8 @@ export const adminNotif: typeof import("../fr/admin-notif").adminNotif = {
       RESERVATION_SUBMITTED: "Kòmand resevwa",
       RESERVATION_CONFIRMED: "Kòmand konfime",
       RESERVATION_REJECTED: "Kòmand refize",
-      RESERVATION_READY_FOR_PICKUP: "Pare pou pran",
-      RESERVATION_COLLECTED: "Retrè anrejistre",
+      RESERVATION_READY_FOR_PICKUP: "Kòmand pare",
+      RESERVATION_COLLECTED: "Kòmand remèt",
       RESERVATION_CANCELLED: "Kòmand anile",
       RESERVATION_EXPIRED: "Kòmand ekspire",
       PAYMENT_RECEIVED: "Peman resevwa",
@@ -54,6 +54,7 @@ export const adminNotif: typeof import("../fr/admin-notif").adminNotif = {
       STAFF_WELCOME: "Byenveni nan ekip la",
       ADMIN_WELCOME: "Byenveni (administratè)",
       ACCOUNT_INVITATION: "Envitasyon pou kreye yon kont",
+      RESERVATION_OUT_FOR_DELIVERY: "An livrezon",
     },
     problem: {
       smtp_unavailable: "Sèvè imèl la pa disponib",

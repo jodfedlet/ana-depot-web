@@ -1,5 +1,5 @@
 
-import { ArrowLeft, ShieldCheck, ShoppingBag, Store, Trash2 } from "lucide-react";
+import { ArrowLeft, Banknote, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import { ProductImage } from "@/components/ui/product-image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -109,7 +109,7 @@ export function CartView() {
         <ButtonLink href="/products" variant="ghost" className="mt-4 -ml-2"><ArrowLeft aria-hidden className="size-4" />{t("cart.continueBrowsing")}</ButtonLink>
       </div>
 
-      {/* The slip: what will be asked at the counter, per currency, never summed across them. */}
+      {/* The slip: the products per currency, never summed across them. Delivery fees are added at checkout. */}
       <aside aria-labelledby="summary-title" className="ticket h-fit lg:sticky lg:top-32">
         <div className="p-5 sm:p-6">
           <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
@@ -121,7 +121,7 @@ export function CartView() {
         </div>
         <div aria-hidden className="ticket-tear" />
         <ul className="text-caption space-y-3 p-5 text-ink-soft sm:p-6">
-          <li className="flex gap-2.5"><Store aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
+          <li className="flex gap-2.5"><Banknote aria-hidden className="mt-px size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
           <li className="flex gap-2.5"><ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-brand-700" />{t("cart.guest")}</li>
         </ul>
       </aside>

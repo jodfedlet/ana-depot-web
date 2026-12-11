@@ -7,7 +7,8 @@ import { PickupInfo } from "@/features/reservations/shared";
 import { Link } from "@/components/navigation/link";
 import { useLText, useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/types";
-import { useCardOffered } from "@/lib/api/payment-capabilities";
+import { PaymentNotice } from "@/features/reservations/payment-notice";
+import { DeliveryZones } from "./delivery-zones";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 
 const ARTICLES = {
@@ -46,8 +47,6 @@ function StoreContact() {
 
 function PolicyArticle({ article }: { article: ArticleId }) {
   const t = useT();
-  const cardOffered = useCardOffered();
-  const showCard = cardOffered && (article === "terms" || article === "returns" || article === "reservation");
   return (
     <article className="mt-6 space-y-6">
       <p className="text-caption rounded-control border border-line bg-sand-50 px-3 py-2 text-ink-soft">{t("legal.draftNote")}</p>
@@ -58,7 +57,7 @@ function PolicyArticle({ article }: { article: ArticleId }) {
           <p className="text-body mt-2 text-ink-soft">{t(`legal.${article}.${id}p` as MessageKey)}</p>
         </section>
       ))}
-      {showCard && <p className="text-body text-ink-soft">{t("legal.cardLine")}</p>}
+      {(article === "terms" || article === "returns" || article === "reservation") && <div className="text-body text-ink-soft"><PaymentNotice /></div>}
       <StoreContact />
     </article>
   );
@@ -69,7 +68,6 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
   const page = infoPages[slug];
   const t = useT();
   const lt = useLText();
-  const cardOffered = useCardOffered();
   const { view, loading, error, reload } = usePickupView();
 
   if (page.kind === "how") {
@@ -77,14 +75,14 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
       <div className="mt-6">
         <h2 className="text-h2">{t("info.howSteps.title")}</h2>
         <ol className="mt-5 border-t border-ink">
-          {[t("info.howSteps.s1"), t("info.howSteps.s2"), t("info.howSteps.s3"), t("info.howSteps.s4"), t(cardOffered ? "info.howSteps.s5Both" : "info.howSteps.s5")].map((step, i) => (
+          {[t("info.howSteps.s1"), t("info.howSteps.s2"), t("info.howSteps.s3"), t("info.howSteps.s4"), t("info.howSteps.s5")].map((step, i) => (
             <li key={i} className="flex gap-5 border-b border-line py-4 sm:py-5">
               <span aria-hidden className="text-figure w-8 shrink-0 text-3xl text-brand-700">{i + 1}</span>
               <p className="text-body pt-1">{step}</p>
             </li>
           ))}
         </ol>
-        <Alert tone="info" className="mt-6">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")}</Alert>
+        <Alert tone="info" className="mt-6"><PaymentNotice /></Alert>
         <p className="text-label mt-4 font-normal text-ink-soft">{t("info.howSteps.expiry")}</p>
         <p className="text-label mt-2 font-normal text-ink-soft">{t("info.howSteps.pricing")}</p>
       </div>
@@ -92,6 +90,7 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
   }
 
   if (page.kind === "policy") return <PolicyArticle article={page.article} />;
+  if (page.kind === "delivery") return <DeliveryZones />;
 
   if (error != null) return <div className="mt-6"><ApiErrorState error={error} onRetry={reload} /></div>;
   if (loading || !view) return <div className="mt-6" role="status" aria-label={t("common.loading")}><Skeleton className="h-48 w-full" /></div>;
@@ -99,7 +98,7 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
   const instructions = view.instructions;
   return (
     <div className="mt-6 space-y-6">
-      <p className="text-body text-ink-soft">{t(cardOffered ? "info.howSteps.paymentsBoth" : "info.howSteps.payments")} {t("info.howSteps.expiry")}</p>
+      <div className="text-body text-ink-soft"><PaymentNotice /></div>
       {view.status === "disabled" && <Alert tone="warning">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
       {view.status === "not_configured" && !loc?.addressLine && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
       {loc?.addressLine && instructions && (

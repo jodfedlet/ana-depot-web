@@ -8,6 +8,7 @@ import { adminTeam } from "./ht/admin-team";
 import { adminNotif } from "./ht/admin-notif";
 import { adminAlerts } from "./ht/admin-alerts";
 import { adminTerms } from "./ht/admin-terms";
+import { adminDelivery } from "./ht/admin-delivery";
 
 /** Haitian Creole, storefront + administration. Typed against the French shape, so a missing key will not compile. */
 export const ht: typeof fr = {
@@ -19,5 +20,6 @@ export const ht: typeof fr = {
   ...adminNotif,
   ...adminAlerts,
   ...adminTerms,
+  ...adminDelivery,
   admin: { ...admin, ...adminCatalog, ...adminOps },
 };

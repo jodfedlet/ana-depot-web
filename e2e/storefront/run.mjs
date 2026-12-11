@@ -46,9 +46,10 @@ await run("browse", async () => {
   check("home: latest products come from the API, with price and currency", t.includes(newest.name.fr) && t.includes(money(Number(newestPrice.salePrice ?? newestPrice.retailPrice), newestPrice.currency)) && /Derniers produits/.test(t), newest.name.fr);
   // Changed expectation (F4): the literal hero line "Tout ce qu'il vous faut" was replaced on purpose by the storefront redesign (a0b6106, then the order
   // vocabulary 3375fa0). The requirement it stood for is unchanged and is now asserted directly: the hero stays category-neutral (it names no category and no specialist trade).
+  // Changed expectation (online store, owner 2026-12-10): the headline no longer promises pickup only; it still says one orders online.
   const hero = await page.locator('section[aria-labelledby="hero-title"]').innerText();
   const categoryNames = (await publicApi("/categories")).map((c) => c.name.fr);
-  check("home: general-merchandise positioning is kept (no furniture-only copy)", /Commandez en ligne\. Retirez au magasin\./.test(hero) && !/meuble|mobilier|quincaillerie|ameublement|furniture|hardware/i.test(hero) && !categoryNames.some((n) => hero.includes(n)), hero.slice(0, 120));
+  check("home: general-merchandise positioning is kept (no furniture-only copy)", /Commandez en ligne\./.test(hero) && !/meuble|mobilier|quincaillerie|ameublement|furniture|hardware/i.test(hero) && !categoryNames.some((n) => hero.includes(n)), hero.slice(0, 120));
   check("home: pickup address in the footer is the one from the API", t.includes("Magasin de vérification (données de test)"));
   check("home: no 'demo/sample store' wording on the live storefront", !/fictifs|exemple|démo/i.test(t.replace(/Magasin de vérification \(données de test\)/g, "")));
   check("public reads send no Authorization header", apiCalls.every((r) => !r.headers().authorization));
@@ -207,7 +208,7 @@ await run("cart", async () => {
   // Changed expectation (F4): since be01961/327b2d5 (2026-11-29, docs/product-rules.md) ONE order uses ONE currency; the API refuses a mixed one (422 mixed_currency,
   // GuestReservationApiIntegrationTest). A mixed cart is still allowed and still never combined: it now asks the customer to choose before ordering.
   check("cart: no combined total across currencies", !t.includes("2 836") && !t.includes("2 800,00 USD") && /Choisissez une seule devise/.test(t) && /Une commande utilise une seule devise/.test(t));
-  check("cart: a mixed HTG/USD cart cannot be ordered until one currency is chosen (nothing converted)", (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0);
+  check("cart: a mixed HTG/USD cart cannot be ordered until one currency is chosen (nothing converted)", (await page.getByRole("button", { name: "Passer à la caisse" }).isDisabled()) && (await page.getByRole("link", { name: "Passer à la caisse" }).count()) === 0);
   const cq = page.getByRole("group", { name: /Quantité de Casserole/ }).locator("input");
   await cq.fill("6");
   await cq.blur();
@@ -245,12 +246,14 @@ async function fillContact(page, c) {
   await page.getByLabel("Nom", { exact: true }).fill(c.last);
   await page.getByLabel("Téléphone").fill(c.phone);
   if (c.email) await page.getByLabel("E-mail").fill(c.email);
-  await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
+  await page.getByRole("button", { name: "Continuer vers la réception" }).click();
+  await page.getByRole("button", { name: "Continuer vers le paiement" }).waitFor();
+  await page.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
   await page.getByRole("button", { name: /Passer la commande|Réessayer l'envoi/ }).waitFor();
 }
-const acceptTerms = (page) => page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
+const acceptTerms = (page) => page.getByRole("checkbox", { name: /lu et j.accepte/ }).check();
 
 // ================= 6. cart revalidation =================
 await run("revalidation", async () => {
@@ -267,8 +270,8 @@ await run("revalidation", async () => {
     let t = await bodyText(page);
     check("a price that changed on the server is reported with before → after", /Des prix ont changé/.test(t) && /2 800,00 HTG → 3 100,00 HTG/.test(t));
     // Changed (F4): since 327b2d5 (2026-11-29) a blocked reserve control is a natively DISABLED button, not an aria-disabled link: same requirement, stricter (no href to /reserve).
-    const reserve = page.getByRole("button", { name: "Commander ces produits" });
-    check("reservation is blocked until the cart is updated", (await reserve.isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0);
+    const reserve = page.getByRole("button", { name: "Passer à la caisse" });
+    check("reservation is blocked until the cart is updated", (await reserve.isDisabled()) && (await page.getByRole("link", { name: "Passer à la caisse" }).count()) === 0);
     await page.getByRole("button", { name: "Mettre à jour les prix" }).click();
     await settleAll();
     t = await bodyText(page);
@@ -280,7 +283,7 @@ await run("revalidation", async () => {
     await page.goto(`${env.WEB}/cart`);
     await settle(page);
     const t = await bodyText(page);
-    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0); // F4: disabled button, see above
+    check("a product that is now out of stock is flagged and blocks the reservation", /n'est plus disponible/.test(t) && (await page.getByRole("button", { name: "Passer à la caisse" }).isDisabled()) && (await page.getByRole("link", { name: "Passer à la caisse" }).count()) === 0); // F4: disabled button, see above
     await shot(page, "06-cart-issues-1280");
   } finally { await adjust(P.rug.id, "ADD", rugAvailable); }
   await page.goto(`${env.WEB}/cart`);
@@ -308,7 +311,7 @@ await run("guest", async () => {
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/v1/reservations")) posts.push({ body: r.postData() ?? "", headers: r.headers() }); });
   await page.goto(`${env.WEB}/reserve`);
   await settle(page);
-  check("reserve page offers guest checkout (no account required)", /sans compte|invité/i.test(await bodyText(page)));
+  check("reserve page offers guest checkout (no account required)", /sans compte|invité|Aucun compte n'est nécessaire/i.test(await bodyText(page)));
   await fillContact(page, guest);
   let t = await bodyText(page);
   check("review shows the live pickup address from the API", t.includes("Magasin de vérification (données de test)") && t.includes("1, rue de l'Essai"));
@@ -327,7 +330,8 @@ await run("guest", async () => {
   check("confirmation shows a real backend reference", !!guestRef, guestRef);
   check("double-click sent exactly ONE request (with one Idempotency-Key)", posts.length === 1 && !!posts[0].headers["idempotency-key"], String(posts.length));
   check("the request carried no prices or totals", !/price|total|amount|unitPrice/i.test(posts[0].body), posts[0].body.slice(0, 160));
-  check("confirmation is truthful: received, pending review, unpaid — not confirmed/paid/ready", /Commande enregistrée/.test(t) && /En attente de validation/.test(t) && /pas encore confirmée/.test(t) && !/Payée|Prête à retirer|Confirmée/.test(t));
+  // The confirmation lists the coming steps by name, so "not confirmed / paid / ready" is read from the current status and the payment line, not from the whole page.
+  check("confirmation is truthful: received and unpaid — not confirmed, paid or ready", /votre commande est enregistrée/i.test(t) && /Situation\s+Reçue/.test(t) && /à payer au magasin/.test(await page.getByTestId("payment-state").innerText()) && !/Commande payée/.test(t));
   check("confirmation shows the SERVER's total in the order's one currency (HTG 5 800 = 2 800 + 2 × 1 500)", t.includes(money(5800, "HTG")) && !t.includes(money(21, "USD")) && !t.includes(money(5800, "USD")));
   await shot(page, "08-confirmation-1280");
   const cartAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("ana.cart.v4") ?? "[]"));
@@ -366,7 +370,7 @@ await run("tracking", async () => {
   await page.waitForURL(/\/reservations\/ANA-/, { timeout: 8000 });
   await settle(page);
   const t = await bodyText(page);
-  check("digits-only phone matching + case/space-insensitive reference opens the reservation", t.includes(guestRef) && /En attente de validation/.test(t));
+  check("digits-only phone matching + case/space-insensitive reference opens the reservation", t.includes(guestRef) && /Reçue/.test(t));
   check("tracking shows products, quantities and amounts in the order's currency", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && t.includes(money(2800, "HTG")) && t.includes(money(5800, "HTG")));
   check("tracking shows balances per currency (nothing paid yet)", /Reste à payer/.test(t) && t.includes(money(0, "HTG")) && /Non payée/.test(t));
   check("tracking shows the pickup promised at submission", t.includes("1, rue de l'Essai") && /Horaires/.test(t));
@@ -515,13 +519,20 @@ await run("pickup-disabled", async () => {
       await page.goto(`${env.WEB}/reserve`);
       await settle(page);
       await page.getByLabel("Prénom").fill("A"); await page.getByLabel("Nom", { exact: true }).fill("B"); await page.getByLabel("Téléphone").fill(uniqPhone());
-      await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
+      await page.getByRole("button", { name: "Continuer vers la réception" }).click();
       await settle(page);
       const body = await bodyText(page);
-      return /Retrait temporairement indisponible/.test(body) ? body : null;
+      return /Les commandes en ligne sont suspendues/.test(body) ? body : null;
     }, { timeout: 45000, interval: 2000 })) ?? await bodyText(page);
-    check("the owner's message is shown, no address is invented", /Retrait temporairement indisponible/.test(t) && /Fermé pour inventaire/.test(t) && !t.includes("1, rue de l'Essai"));
-    check("the customer cannot continue", await page.getByRole("button", { name: "Continuer vers la vérification" }).isDisabled());
+    check("the owner's message is shown, no address is invented", /Les commandes en ligne sont suspendues/.test(t) && /Fermé pour inventaire/.test(t) && !t.includes("1, rue de l'Essai"));
+    // Regression: the closed notice and a placeholder used to replace each other without end, asking the server again each time.
+    let asked = 0;
+    const count = (r) => { if (r.url().includes("/api/v1/store/pickup")) asked += 1; };
+    page.on("request", count);
+    await page.waitForTimeout(3000);
+    page.off("request", count);
+    check("the closed notice stays on screen and the pickup answer is not asked again and again", asked <= 2 && /Fermé pour inventaire/.test(await bodyText(page)), `${asked} requests in 3 s`);
+    check("the customer cannot continue", await page.getByRole("button", { name: "Continuer vers le paiement" }).isDisabled());
     await shot(page, "13-pickup-disabled-1280");
     const direct = await fetch(`${env.API}/api/v1/reservations`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ lines: [{ productId: P.pot.id, quantity: 1, currency: "HTG" }], contact: { firstName: "A", lastName: "B", dialCode: "+509", phone: "37001234" }, locale: "fr", acknowledgedTerms: true }) });
     check("the server refuses too (422 pickup_disabled), the form is not the only guard", direct.status === 422 && (await direct.json()).code === "pickup_disabled");
@@ -728,7 +739,7 @@ await run("accounts", async () => {
   await b.page.goto(`${env.WEB}/reserve`);
   await settle(b.page);
   t = await bodyText(b.page);
-  check("after sign-out the visitor can still browse and start a guest reservation", /Vous commandez en tant qu'invité/.test(t) && (await b.page.getByLabel("Prénom").count()) === 1);
+  check("after sign-out the visitor can still browse and start a guest reservation", /Aucun compte n'est nécessaire/.test(t) && (await b.page.getByLabel("Prénom").count()) === 1);
   check("sign-out cleared the session (account area now asks to sign in)", await (async () => { await b.page.goto(`${env.WEB}/account`); await settle(b.page); return /auth\/login/.test(b.page.url()); })());
   await b.ctx.close();
 });

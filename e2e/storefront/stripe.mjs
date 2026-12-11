@@ -41,7 +41,9 @@ const line = (currency, total) => ({ productId: "p1", variantId: null, name: "Ar
 /** One reservation = ONE currency (decided 2026-12-09; the API refuses a mixed one with `mixed_currency`). */
 const TOTAL = { USD: "18.50", HTG: "1500.00" };
 /** A reservation view as the API's lookup would return it (fixture, not real data): one currency, USD by default. */
-const reservation = ({ status = "READY_FOR_PICKUP", currency = "USD", paid = false } = {}) => ({
+const reservation = ({ status = "READY_FOR_PICKUP", currency = "USD", paid = false, method = "STRIPE_CHECKOUT", canPayOnline = status === "READY_FOR_PICKUP" && !paid } = {}) => ({
+  // the order part of the contract: how it is received, how it is paid and whether the SERVER allows a card payment now
+  fulfillment: { method: "PICKUP", status: status === "READY_FOR_PICKUP" ? "READY_FOR_PICKUP" : "NOT_STARTED", delivery: null }, paymentMethod: method, canPayOnline, canChangePayment: false, itemsSubtotal: [{ currency, amount: TOTAL[currency] }],
   id: "res-1", reference: REF, status, paymentStatus: paid ? "PAID" : "UNPAID", locale: "fr", createdAt: "2026-11-17T09:00:00Z", readyAt: null, expiresAt: null,
   contact: { firstName: "Test", lastName: "Client", dialCode: "+509", phone: PHONE, email: null },
   lines: [line(currency, TOTAL[currency])], totals: [{ currency, amount: TOTAL[currency] }],
@@ -103,7 +105,8 @@ try {
     const st = newState(); await mockApi(page, st);
     await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
     const t = await text(page);
-    check(`${width}px: pay at pickup is presented first, and online payment has its own heading`, /Payer au retrait/.test(t) && /Payer en ligne/.test(t) && t.indexOf("Payer au retrait") < t.indexOf("Payer en ligne"));
+    // Changed expectation (online store, owner 2026-12-10): the page states the method chosen for the order instead of presenting "pay at pickup" first.
+    check(`${width}px: the page says the order is to be paid by card and that nothing is confirmed yet`, /18,50 USD à payer par carte\. Aucun paiement n'est encore confirmé/.test(t));
     check(`${width}px: "Paiement sécurisé par Stripe" is shown`, /Paiement sécurisé par Stripe/.test(t));
     check(`${width}px: exactly one online button, in the offered currency, with the server's amount`, (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 1 && /Payer en ligne — 18,50 USD/.test(t));
     check(`${width}px: a USD reservation: the payment block shows no HTG figure and no conversion wording`, !/HTG/.test(await page.getByTestId("online-pay").innerText()) && !/convers|taux de change/i.test(t));
@@ -144,7 +147,7 @@ try {
     await page.goto(`${WEB}/reservations/${REF}`); await page.getByRole("button", { name: /Payer en ligne —/ }).click();
     await page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor();
     const alerts = (await page.getByRole("alert").allInnerTexts()).join(" | ");
-    check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /Payer au retrait/.test(await text(page)), expected.test(await text(page)) ? "" : `${alerts} | unmocked: ${st.calls.unmocked.join(", ")} | lookups: ${st.calls.lookup}`);
+    check(`error ${code} (${status}) is translated and the reservation stays`, expected.test(await text(page)) && /à payer par carte/.test(await text(page)) && (await text(page)).includes(REF), expected.test(await text(page)) ? "" : `${alerts} | unmocked: ${st.calls.unmocked.join(", ")} | lookups: ${st.calls.lookup}`);
     await ctx.close();
   }
   {
@@ -164,9 +167,9 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ currency: "HTG" }) }); await mockApi(page, st);
-    await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
     const t = await text(page);
-    check("HTG reservation, online offered for USD only: no button, HTG stays payable at the store, no conversion", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0 && /pas proposé pour HTG/.test(t) && !/USD/.test(await page.getByTestId("online-pay").innerText()) && !/convers|taux de change/i.test(t));
+    check("HTG reservation, online offered for USD only: no button, the HTG amount stays due, nothing in USD, no conversion", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0 && /1\s?500,00 HTG/.test(t) && !/\d\s*USD/.test(t) && !/convers|taux de change/i.test(t));
     await ctx.close();
   }
   {
@@ -179,9 +182,9 @@ try {
   }
   {
     const { page, ctx } = await newPage(browser);
-    const st = newState({ offered: null }); await mockApi(page, st);
+    const st = newState({ offered: null, reservation: reservation({ method: "CASH_AT_PICKUP", canPayOnline: false }) }); await mockApi(page, st);
     await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
-    check("Stripe disabled (payment-options: online null): no online option at all, pay-at-store text remains", (await page.getByTestId("online-pay").count()) === 0 && /payer au magasin|paiement se fait au magasin/i.test(await text(page)));
+    check("Stripe disabled (payment-options: online null): no online option at all, pay-at-store text remains", (await page.getByTestId("online-pay").count()) === 0 && /à payer au magasin lors du retrait/i.test(await text(page)));
     await ctx.close();
   }
   {
@@ -194,8 +197,15 @@ try {
   {
     const { page, ctx } = await newPage(browser);
     const st = newState({ reservation: reservation({ status: "CONFIRMED" }) }); await mockApi(page, st);
+    await page.goto(`${WEB}/reservations/${REF}`); await page.getByText(REF).first().waitFor(); await settleAll();
+    check("the server does not allow a card payment yet (canPayOnline false): no button, whatever the status", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0);
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await newPage(browser);
+    const st = newState({ reservation: reservation({ status: "CONFIRMED", canPayOnline: true }) }); await mockApi(page, st);
     await page.goto(`${WEB}/reservations/${REF}`); await page.getByTestId("online-pay").waitFor();
-    check("reservation not ready yet: online payment is announced, not offered (no button)", /une fois votre commande prête/.test(await text(page)) && (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 0);
+    check("a card order the server allows to be paid is payable before it is ready", (await page.getByRole("button", { name: /Payer en ligne —/ }).count()) === 1);
     await ctx.close();
   }
   {
@@ -327,7 +337,8 @@ try {
     await page.goto(`${WEB}/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Paiement non terminé" }).waitFor();
     const t = await page.locator("main").innerText().then((x) => x.replace(/[\u00a0\u202f]/g, " "));
-    check(`${width}px: "Paiement non terminé", the reservation is kept, pay-at-store still possible`, /Votre commande est conservée/.test(t) && /payer au magasin/.test(t));
+    // Changed expectation (online store): the page offers a retry or another method on the same order, instead of "pay at the store".
+    check(`${width}px: "Paiement non terminé", the order is registered and unpaid, retry or another method without ordering again`, /Votre commande est enregistrée, mais elle n'est pas payée/.test(t) && /réessayez le paiement ou choisissez un autre moyen/.test(t) && /Inutile de commander à nouveau/.test(t));
     const claim = t.match(/annulée|remboursé|remboursement|confirmé/i);
     check(`${width}px: never claims cancellation, success or a refund`, !claim, claim?.[0]);
     check(`${width}px: no payment request was made by the cancelled page`, st.calls.status.length === 0 && st.calls.session.length === 0);
@@ -345,12 +356,13 @@ try {
     const st = newState(); await mockApi(page, st);
     await page.goto(`${WEB}/reservations/${REF}?lang=ht`); await page.getByTestId("online-pay").waitFor();
     const t = await text(page);
-    check("ht: the owner-supplied labels are shown", /Peye lè w vin pran kòmann lan/.test(t) && /Peye sou entènèt/.test(t) && /Peman an sekirite ak Stripe/.test(t));
+    // Changed expectation: the two headings of the former two-way panel no longer exist; the button and the security line (owner-supplied) remain.
+    check("ht: the owner-supplied labels are shown", /pou peye ak kat/.test(t) && /Peye sou entènèt/.test(t) && /Peman an sekirite ak Stripe/.test(t));
     check("ht: no French leaked into the payment block", !/Payer au retrait|Paiement sécurisé/.test(t));
     await page.screenshot({ path: `${SHOTS}/stripe-track-ht-390.png` });
     await page.goto(`${WEB}/payment/cancelled?reference=${REF}`);
     await page.getByRole("heading", { name: "Peman an pa fini" }).waitFor();
-    check("ht: cancelled page uses the supplied strings", /Kòmand ou a toujou la/.test(await text(page)));
+    check("ht: cancelled page uses the supplied strings", /Kòmand ou anrejistre, men li poko peye/.test(await text(page)));
     st.status = (route) => fulfil(route, 200, statusBody(attempt("PENDING")));
     await page.goto(`${WEB}/payment/return?reference=${REF}&attempt=att-1`);
     await page.getByRole("heading", { name: "N ap verifye peman an" }).waitFor();

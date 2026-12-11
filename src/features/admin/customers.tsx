@@ -1,4 +1,5 @@
 
+import { useStatusName } from "./order-labels";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import type { AdminCustomer } from "@/lib/api/admin/dto";
 import { getCustomer, listCustomers, listReservations, updateCustomer } from "@/lib/api/admin/endpoints";
+import { orderInfo } from "@/lib/admin/order-info";
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { problemOf } from "@/lib/api/errors";
 import { attemptKey, endAttempt } from "@/lib/api/idempotency";
@@ -100,6 +102,7 @@ export function CustomerDetail({ keyParam }: { keyParam: string }) {
 
 function CustomerView({ c, reload }: { c: AdminCustomer; reload: () => void }) {
   const t = useT();
+  const statusName = useStatusName();
   const fmt = useFormat();
   const money = useMoneyText();
   const toast = useToast();
@@ -155,7 +158,7 @@ function CustomerView({ c, reload }: { c: AdminCustomer; reload: () => void }) {
               <div><p className="text-label font-semibold">{t("adminCust.collected")}</p><p className="text-caption text-ink-muted">{t("adminCust.collectedNote")}</p><CurrencyFigures values={c.summary.collectedByCurrency} /></div>
               <div><p className="text-label font-semibold">{t("adminCust.openDue")}</p><CurrencyFigures values={c.summary.openDueByCurrency} /></div>
               <div><p className="text-label font-semibold">{t("adminDash.byStatus")}</p>
-                <dl className="mt-1 space-y-0.5">{Object.entries(c.summary.reservationsByStatus).filter(([, n]) => n > 0).map(([s, n]) => <div key={s} className="flex justify-between"><dt className="text-label font-normal text-ink-soft">{t(`status.${lower(s) as "confirmed"}`)}</dt><dd className="tabular-nums">{n}</dd></div>)}</dl></div>
+                <dl className="mt-1 space-y-0.5">{Object.entries(c.summary.reservationsByStatus).filter(([, n]) => n > 0).map(([s, n]) => <div key={s} className="flex justify-between"><dt className="text-label font-normal text-ink-soft">{statusName(lower(s) as "confirmed")}</dt><dd className="tabular-nums">{n}</dd></div>)}</dl></div>
             </div>
           ) : <p className="text-label font-normal text-ink-soft">—</p>}
         </SectionCard>
@@ -168,7 +171,7 @@ function CustomerView({ c, reload }: { c: AdminCustomer; reload: () => void }) {
               {reservations.data.items.map((r) => (
                 <li key={r.id}><Link href={`/admin/reservations/${r.reference}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-sand-50">
                   <div className="min-w-0 flex-1"><p className="text-label font-semibold" translate="no">{r.reference}</p><p className="text-caption text-ink-soft">{fmt.dateTime(r.createdAt)} · {r.balances.map((b) => money(b.total, b.currency)).join(" · ")}</p></div>
-                  <PaymentStatusBadge status={lower(r.paymentStatus)} /><ReservationStatusBadge status={lower(r.status)} />
+                  <PaymentStatusBadge status={lower(r.paymentStatus)} /><ReservationStatusBadge status={lower(r.status)} order={orderInfo(r)} />
                 </Link></li>
               ))}
             </ul>

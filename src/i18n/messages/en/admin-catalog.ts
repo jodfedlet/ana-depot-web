@@ -298,7 +298,7 @@ export const adminCatalog: typeof fr = {
       title: "Movement history",
       empty: "No movement recorded.",
     },
-    movementTypes: { initial: "Initial stock", add: "Addition", reduce: "Removal", recount: "Recount", sale: "Order collected" },
+    movementTypes: { initial: "Initial stock", add: "Addition", reduce: "Removal", recount: "Recount", sale: "Order handed over" },
     reasons: {
       reception: "Goods received",
       return: "Customer return",
@@ -306,7 +306,7 @@ export const adminCatalog: typeof fr = {
       loss: "Loss or theft",
       correction: "Error correction",
       count: "Physical count",
-      sale: "Order collected",
+      sale: "Order handed over",
       other: "Other",
     },
     errors: {

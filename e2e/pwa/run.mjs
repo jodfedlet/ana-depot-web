@@ -145,7 +145,7 @@ check("offline: the cart still opens with its lines (saved on this device)", t.i
 check("offline: the cart says prices and availability were not refreshed (estimate)", /estimation/i.test(t) && /pas été actualisés/.test(t));
 check("offline: the offline strip is visible", await page.getByTestId("offline-strip").isVisible());
 // Changed (F4): since 327b2d5 (2026-11-29) a blocked reserve control is a natively DISABLED button, not an aria-disabled link: same requirement, stricter (no href to /reserve).
-check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("button", { name: "Commander ces produits" }).isDisabled()) && (await page.getByRole("link", { name: "Commander ces produits" }).count()) === 0 && /Commander nécessite une connexion/.test(t));
+check("offline: the reserve button is disabled and says a connection is required", (await page.getByRole("button", { name: "Passer à la caisse" }).isDisabled()) && (await page.getByRole("link", { name: "Passer à la caisse" }).count()) === 0 && /Commander nécessite une connexion/.test(t));
 await shot(page, "pwa-offline-cart-desktop");
 await page.goto(`${env.WEB}/`); await settle(page, 800);
 t = await bodyText(page);

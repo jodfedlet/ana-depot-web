@@ -1,5 +1,5 @@
 
-import { Bell, BellRing, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3 } from "lucide-react";
+import { Bell, BellRing, ChevronDown, ClipboardList, LayoutDashboard, Mail, Menu, Package, Boxes, Settings, Shield, Tags, UserCog, Users, Wallet, BarChart3, Truck } from "lucide-react";
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Wordmark } from "@/components/layout/wordmark";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,7 @@ const navGroups: { key: MessageKey; items: NavItem[] }[] = [
     { href: "/admin/reservations", key: "admin.nav.reservations", icon: ClipboardList, badge: "pending" },
     { href: "/admin/payments", key: "admin.nav.payments", icon: Wallet },
     { href: "/admin/manual-payments", key: "admin.nav.manualPayments", icon: Wallet },
+    { href: "/admin/delivery", key: "adminDelivery.nav", icon: Truck },
   ] },
   { key: "admin.nav.groupCatalog", items: [
     { href: "/admin/products", key: "admin.nav.products", icon: Package },

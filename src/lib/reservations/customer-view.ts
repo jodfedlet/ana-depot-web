@@ -1,6 +1,8 @@
 import type { Locale } from "@/i18n/config";
 import type { UnitId } from "../catalog/model";
 import type { PriceKind } from "../catalog/pricing";
+import type { Department, FulfillmentMethod, FulfillmentStatus } from "../delivery/types";
+import type { CheckoutMethod } from "../payments/methods";
 import type { Money } from "../money";
 import type { PickupInstructions, PickupLocation } from "../pickup/types";
 import type { EventType, PaymentStatus, RejectReason, ReservationStatus } from "./types";
@@ -40,6 +42,21 @@ export interface CustomerBalance { currency: string; total: Money; paid: Money; 
 /** One payment the customer made, in its own currency. `method` is the backend's code ("CASH_AT_PICKUP", "STRIPE_CHECKOUT"); `reversed`: the store took it back as a correction. */
 export interface CustomerPayment { id: string; money: Money; method: string; receivedAt: string; reversed: boolean }
 
+/** How the order reaches the customer and how it is paid: all of it is the server's answer. */
+export interface CustomerOrderInfo {
+  method: FulfillmentMethod;
+  status: FulfillmentStatus;
+  delivery?: {
+    zoneName: string; fee: Money; department?: Department; commune: string; locality?: string; street: string; directions?: string;
+    minDays?: number; maxDays?: number; dispatchedAt?: string;
+  };
+  paymentMethod?: CheckoutMethod;
+  /** The products alone; the order's `totals` also include the delivery fee. */
+  itemsSubtotal: Money[];
+  canPayOnline: boolean;
+  canChangePayment: boolean;
+}
+
 export interface CustomerReservation {
   id: string;
   reference: string;
@@ -61,4 +78,6 @@ export interface CustomerReservation {
   expiresAt?: string;
   canCancel: boolean;
   events: CustomerEvent[];
+  /** Absent only when the API did not send it. */
+  order?: CustomerOrderInfo;
 }

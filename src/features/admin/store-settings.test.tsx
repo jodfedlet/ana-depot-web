@@ -15,6 +15,7 @@ let pickup: PickupSettingsDto;
 vi.mock("@/lib/api/admin/hooks", () => ({ useAdminResource: () => ({ data: pickup, error: null, loading: false, reload: () => {} }) }));
 vi.mock("./payment-methods", () => ({ PaymentMethodsSettings: () => null }));
 vi.mock("./order-terms", () => ({ OrderTermsSettings: () => null }));
+vi.mock("./checkout-settings", () => ({ CashSettings: () => null }));
 const { StoreSettings } = await import("./store-settings");
 
 const base: PickupSettingsDto = {

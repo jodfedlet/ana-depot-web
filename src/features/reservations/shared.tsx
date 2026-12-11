@@ -1,5 +1,5 @@
 
-import { Ban, Check, CheckCheck, CircleDot, Clock, Hourglass, Mail, MapPin, PackageCheck, PackageOpen, Phone, ThumbsUp, TimerOff, X, type LucideIcon } from "lucide-react";
+import { Ban, Check, CheckCheck, CircleDot, Clock, Hourglass, Mail, MapPin, PackageCheck, PackageOpen, Phone, ThumbsUp, TimerOff, Truck, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { useFormat } from "@/i18n/format";
@@ -11,7 +11,9 @@ import { type LText, isEmptyLText, pick } from "@/lib/localized";
 import { formatMoney, type Money } from "@/lib/money";
 import type { PickupInstructions, PickupLocation } from "@/lib/pickup/types";
 import type { DisplayLine } from "@/components/ui/order-lines";
-import type { CustomerEvent, CustomerReservation } from "@/lib/reservations/customer-view";
+import type { CustomerEvent, CustomerOrderInfo, CustomerReservation } from "@/lib/reservations/customer-view";
+import { statusLabelKey } from "@/lib/reservations/stage";
+import { isCheckoutMethod, methodLabelKey } from "@/lib/payments/methods";
 import type { EventType, PaymentStatus, ReservationStatus } from "@/lib/reservations/types";
 
 const statusTone: Record<ReservationStatus, Tone> = {
@@ -38,10 +40,12 @@ const statusIcon: Record<ReservationStatus, LucideIcon> = {
   expired: TimerOff,
 };
 
-export function ReservationStatusBadge({ status, className }: { status: ReservationStatus; className?: string }) {
+type OrderStage = Pick<CustomerOrderInfo, "method" | "status">;
+
+export function ReservationStatusBadge({ status, order, className }: { status: ReservationStatus; order?: OrderStage; className?: string }) {
   const t = useT();
-  const Icon = statusIcon[status] ?? CircleDot;
-  return <Badge tone={statusTone[status]} className={className}><Icon aria-hidden className="size-3.5 shrink-0" />{t(`status.${status}`)}</Badge>;
+  const Icon = order?.method === "delivery" && status === "ready_for_pickup" ? Truck : (statusIcon[status] ?? CircleDot);
+  return <Badge tone={statusTone[status]} className={className}><Icon aria-hidden className="size-3.5 shrink-0" />{t(statusLabelKey(status, order))}</Badge>;
 }
 
 const payTone: Record<PaymentStatus, Tone> = { unpaid: "neutral", partial: "warning", paid: "success" };
@@ -53,13 +57,13 @@ export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
 }
 
 /**
- * The four stages a reservation passes through, with where this one stands. Presentation of the status the SERVER gave — "preparing" belongs to the accepted
- * stage — and nothing else: a rejected, cancelled or expired reservation has left the path and shows no stages (its status says so on its own).
+ * The four stages an order passes through, with where this one stands. Presentation of the status the SERVER gave — "preparing" belongs to the confirmed
+ * stage — and nothing else: a rejected, cancelled or expired order has left the path and shows no stages (its status says so on its own).
  */
 const STAGES = ["pending_review", "confirmed", "ready_for_pickup", "collected"] as const;
 const stageOf: Partial<Record<ReservationStatus, number>> = { pending_review: 0, confirmed: 1, preparing: 1, ready_for_pickup: 2, collected: 3 };
 
-export function ReservationProgress({ status, className }: { status: ReservationStatus; className?: string }) {
+export function ReservationProgress({ status, order, className }: { status: ReservationStatus; order?: OrderStage; className?: string }) {
   const t = useT();
   const at = stageOf[status];
   if (at === undefined) return null;
@@ -69,14 +73,15 @@ export function ReservationProgress({ status, className }: { status: Reservation
       {STAGES.map((stage, i) => {
         const done = i < at || status === "collected";
         const current = i === at && !done;
-        const Icon = statusIcon[i === 1 && status === "preparing" ? "preparing" : stage];
+        const shown = i === 1 && status === "preparing" ? "preparing" : stage;
+        const Icon = order?.method === "delivery" && stage === "ready_for_pickup" ? Truck : statusIcon[shown];
         return (
           <li key={stage} className="relative flex min-w-0 flex-col items-center gap-2 px-0.5 text-center">
             {i > 0 && <span className={cn("absolute right-1/2 top-5 h-0.5 w-full -translate-y-1/2", i <= at ? "bg-brand-700" : "bg-line")} />}
             <span className={cn("relative z-[1] grid size-10 place-items-center rounded-full border-2", done ? "border-brand-700 bg-brand-700 text-white" : current ? "border-brand-700 bg-surface text-brand-700 ring-4 ring-brand-100" : "border-line bg-surface text-ink-muted")}>
               {done ? <Check className="size-5" strokeWidth={3} /> : <Icon className="size-5" />}
             </span>
-            <span className={cn("text-caption hyphens-auto break-words leading-tight", current || (done && i === at) ? "font-semibold text-ink" : "text-ink-muted")}>{t(`status.${i === 1 && status === "preparing" ? "preparing" : stage}`)}</span>
+            <span className={cn("text-caption hyphens-auto break-words leading-tight", current || (done && i === at) ? "font-semibold text-ink" : "text-ink-muted")}>{t(statusLabelKey(shown, order))}</span>
           </li>
         );
       })}
@@ -165,24 +170,26 @@ export interface TimelineEntry {
   tone: "neutral" | "success" | "danger" | "warning" | "info";
 }
 
-function titleFor(t: TFunction, locale: Locale, type: EventType, opts: { cancelledBy?: "customer" | "store"; amount?: Money }): string {
+function titleFor(t: TFunction, locale: Locale, type: EventType, opts: { cancelledBy?: "customer" | "store"; amount?: Money; delivery?: boolean }): string {
   switch (type) {
+    case "ready_for_pickup": return t(opts.delivery ? "events.packed" : "events.ready_for_pickup");
+    case "collected": return t(opts.delivery ? "events.delivered" : "events.collected");
     case "cancelled": return opts.cancelledBy === "customer" ? t("events.cancelledByCustomer") : t("events.cancelledByStore");
     case "payment_recorded": return t("events.payment_recorded", { amount: opts.amount ? formatMoney(opts.amount, locale) : "" });
     default: return t(`events.${type}`);
   }
 }
 const toneFor = (type: EventType): TimelineEntry["tone"] =>
-  type === "rejected" || type === "cancelled" ? "danger" : type === "expired" ? "warning" : type === "ready_for_pickup" || type === "collected" || type === "payment_recorded" ? "success" : type === "accepted" || type === "preparing" ? "info" : "neutral";
+  type === "rejected" || type === "cancelled" ? "danger" : type === "expired" || type === "delivery_failed" ? "warning" : type === "ready_for_pickup" || type === "collected" || type === "payment_recorded" ? "success" : type === "accepted" || type === "preparing" || type === "out_for_delivery" ? "info" : "neutral";
 
 /** Events as the CUSTOMER may see them (the API's `CustomerReservationView` never carries internal notes or staff identities). */
-export function useCustomerTimeline(events: CustomerEvent[]): TimelineEntry[] {
+export function useCustomerTimeline(events: CustomerEvent[], delivery = false): TimelineEntry[] {
   const t = useT();
   const locale = useLocale();
   return events.map((e) => ({
     id: e.id,
     at: e.at,
-    title: titleFor(t, locale, e.type, { cancelledBy: e.cancelledBy }),
+    title: titleFor(t, locale, e.type, { cancelledBy: e.cancelledBy, delivery }),
     note: e.note,
     detail: e.rejectReason ? t("events.reason", { reason: t(`rejectReasons.${e.rejectReason}`) }) : undefined,
     tone: toneFor(e.type),
@@ -263,8 +270,7 @@ export function PaymentHistory({ payments }: { payments: CustomerReservation["pa
   return (
     <ul className="text-label divide-y divide-line font-normal" aria-label={t("track.detail.paymentsTitle")}>
       {payments.map((p) => {
-        const key = p.method.toLowerCase();
-        const method = key === "cash_at_pickup" || key === "stripe_checkout" || key === "moncash" || key === "natcash" ? t(`paymentMethod.${key}`) : t("paymentMethod.other");
+        const method = isCheckoutMethod(p.method) ? t(methodLabelKey(p.method)) : t("paymentMethod.other");
         return (
           <li key={p.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
             <div>
