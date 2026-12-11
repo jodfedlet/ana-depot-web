@@ -156,7 +156,7 @@ export const customer = {
       deliveryDesc: "Dans les zones desservies. Les frais dépendent de votre adresse.",
       pickup: "Retrait au magasin",
       pickupDesc: "Sans frais de livraison. Le magasin vous prévient quand c'est prêt.",
-      pickupClosedTitle: "Retrait temporairement indisponible",
+      noneOffered: "Aucun mode de réception n'est proposé pour cette commande pour l'instant, donc rien ne sera envoyé. Votre panier reste enregistré.",
       pickupPlace: "Lieu de retrait",
       addressTitle: "Adresse de livraison",
       recipient: "Destinataire : {name} · {phone}",

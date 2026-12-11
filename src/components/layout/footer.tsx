@@ -24,8 +24,8 @@ export function Footer() {
   const signedIn = status === "signed_in";
   const { deliveryOpen, methods } = usePaymentCapabilities();
   const payments = byPaymentTiming(methods ?? []);
-  const { view, loading, error: pickupError } = usePickupView();
-  const loc = view?.location?.addressLine ? view.location : null;
+  const { view, loading } = usePickupView();
+  const loc = view?.status === "available" && view.location?.addressLine ? view.location : null;
   return (
     <footer className="on-deep mt-16 bg-brand-900 text-brand-100 sm:mt-24">
       <div className="container-page grid gap-6 border-b border-white/15 py-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16 lg:py-10">
@@ -45,7 +45,8 @@ export function Footer() {
           ) : loading ? (
             <p className="text-label mt-3 font-normal text-brand-100" role="status">{t("common.loading")}</p>
           ) : (
-            <p className="text-label mt-3 font-normal text-brand-100">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.paused") : t("home.pickup.addressMissing")}</p>
+            // No published pickup address: a way to reach the store, never a notice that something is off.
+            <p className="text-label mt-3 font-normal"><Link href="/info/contact" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-white">{t("product.closedContact")}</Link></p>
           )}
         </div>
       </div>

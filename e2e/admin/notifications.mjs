@@ -31,7 +31,7 @@ const run = async (name, fn) => { try { await fn(); } catch (e) { check(`${name}
 const stamp = Date.now();
 const guest = `guest-${stamp}@example.test`;
 const products = (await publicApi("/products?size=40")).items ?? [];
-const plain = products.find((p) => !(p.variants ?? []).length && (p.availableQuantity ?? 1) > 0 && (p.prices ?? []).some((x) => x.currency === "HTG"));
+const plain = products.find((p) => !(p.variants ?? []).length && p.availability !== "OUT_OF_STOCK" && (p.prices ?? []).some((x) => x.currency === "HTG"));
 if (!plain) { console.error("seed the catalog first (e2e/storefront/seed.py)"); process.exit(2); }
 
 async function reserveThroughTheUi(email, _lang = "fr") {
@@ -120,9 +120,11 @@ await run("screens", async () => {
   await shot(page, "notifications-d");
   await page.goto(`${env.WEB}/admin/reservations/${ref}`); await settle(page, 1500);
   t = norm(await bodyText(page));
-  check("the reservation page shows what the customer was told", /Messages envoyés au client/.test(t) && /Paiement reçu/.test(t) && /Retrait enregistré/.test(t));
+  check("the reservation page shows what the customer was told", /Messages envoyés au client/.test(t) && /Paiement reçu/.test(t) && /Commande remise/.test(t));
   await page.goto(`${env.WEB}/admin/notifications?lang=ht`); await settle(page, 1500);
   check("the Messages screen exists in Haitian Creole", /Mesaj kliyan yo/.test(await bodyText(page)));
+  // The language choice of a signed-in person is saved in the ACCOUNT (by design): put the shared staff account back on French so later suites, which assert French, start from the default.
+  await page.goto(`${env.WEB}/admin/notifications?lang=fr`); await settle(page, 800);
   const m = await newPage(browser, { width: 390, height: 844 });
   await m.page.goto(`${env.WEB}/auth/login?next=%2Fadmin%2Fnotifications&lang=fr`); await settle(m.page);
   await m.page.getByLabel("E-mail").fill(env.STAFF_EMAIL); await m.page.getByLabel("Mot de passe", { exact: true }).fill(env.STAFF_PASSWORD);

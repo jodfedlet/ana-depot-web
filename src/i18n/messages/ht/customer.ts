@@ -16,7 +16,7 @@ export const customer: typeof frCustomer = {
     expired: "Ekspire",
   },
   paymentStatus: { unpaid: "Pa peye", partial: "Peye yon pati", paid: "Peye nèt", dueOnDelivery: "Pou peye nan livrezon", dueAtPickup: "Pou peye lè w vin pran l" },
-  paymentMethod: { cash_at_pickup: "Lajan kach le w vin pran l", stripe_checkout: "Kat sou entènèt (Stripe)", moncash: "MonCash", natcash: "NatCash", other: "Lòt fason", cash_on_delivery: "Lajan kach nan livrezon" },
+  paymentMethod: { cash_at_pickup: "Lajan kach lè w vin pran l", stripe_checkout: "Kat sou entènèt (Stripe)", moncash: "MonCash", natcash: "NatCash", other: "Lòt fason", cash_on_delivery: "Lajan kach nan livrezon" },
   manualPay: {
     method: { MONCASH: "MonCash", NATCASH: "NatCash" },
     status: {
@@ -159,7 +159,7 @@ export const customer: typeof frCustomer = {
       deliveryDesc: "Nan zòn nou sèvi yo. Frè a depann de adrès ou.",
       pickup: "Vin pran l nan magazen an",
       pickupDesc: "San frè livrezon. Magazen an fè w konnen lè l pare.",
-      pickupClosedTitle: "Pran nan magazen pa disponib pou kounye a",
+      noneOffered: "Pa gen okenn fason pou resevwa kòmand sa a ki disponib kounye a, kidonk anyen p ap voye. Panye ou rete anrejistre.",
       pickupPlace: "Kote pou pran l",
       addressTitle: "Adrès livrezon",
       recipient: "Moun k ap resevwa : {name} · {phone}",

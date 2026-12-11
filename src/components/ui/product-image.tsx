@@ -1,45 +1,42 @@
 import { useState } from "react";
 import Image from "@/components/ui/smart-image";
-import { useT } from "@/i18n/provider";
 import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { cn } from "@/lib/cn";
 import type { ProductImage as ProductImageData } from "@/lib/catalog-types";
 
-/** Door and wall colours for articles without a photograph, picked from the name so a shelf of them is varied and each article keeps its own. */
-const DOORS = [
-  { wall: "bg-brand-50", door: "bg-brand-600", letter: "text-brand-50" },
-  { wall: "bg-accent-50", door: "bg-accent-600", letter: "text-accent-50" },
-  { wall: "bg-ochre-50", door: "bg-ochre-300", letter: "text-ink" },
-  { wall: "bg-sand-100", door: "bg-brand-200", letter: "text-brand-900" },
-];
-const doorFor = (name: string) => DOORS[[...name].reduce((n, c) => n + c.codePointAt(0)!, 0) % DOORS.length];
+/**
+ * The frame proportions used across the store: square for thumbnails and lines, 4:5 (portrait) for the shelf. `stage`: the product page's main frame, portrait
+ * for a photograph but a short band on a phone when there is none, so an article without a picture does not spend a whole screen on an empty frame.
+ */
+export type ImageRatio = "square" | "portrait" | "stage";
+const RATIO: Record<ImageRatio, string> = { square: "aspect-square", portrait: "aspect-[4/5]", stage: "aspect-[16/9] md:aspect-[5/4]" };
 
 /**
- * An article without a photograph: the depot's door with the article's initial. Never a picture of something else, and nothing that looks like a failed
- * download; the article's name stays its accessible name. `compact` (thumbnails) drops the caption. `unavailable` is a photograph that exists but did not
- * load: the plain door, with no claim that a photograph is still to come and no initial taken from the photograph's own description.
+ * An article without a photograph: a deliberate label rather than an empty frame — the product's initial, set in the display serif inside the arched door of
+ * the brand mark, on warm sand. It reads as "this article has no picture yet", never as a product photograph, and a shelf of several still looks composed.
+ * Nothing is invented: no stock photo, no "coming soon" promise. The article's name stays its accessible name. Sizes itself to its frame (container units),
+ * so the same label works on a 64 px order line and on a product page.
  */
-export function NoPhoto({ name, compact = false, unavailable = false, className }: { name: string; compact?: boolean; unavailable?: boolean; className?: string }) {
-  const t = useT();
-  const { wall, door, letter } = doorFor(name);
+export function NoPhoto({ name, ratio = "square", className }: { name: string; compact?: boolean; unavailable?: boolean; ratio?: ImageRatio; className?: string }) {
+  const initial = [...name.trim()][0]?.toLocaleUpperCase() ?? "";
   return (
-    <div role="img" aria-label={name} className={cn("@container relative aspect-square overflow-hidden", wall, className)}>
-      <span aria-hidden className={cn("absolute bottom-0 left-1/2 grid h-[64%] w-[46%] -translate-x-1/2 place-items-center rounded-t-full", door)}>
-        <span className={cn("font-display text-[18cqw] leading-none", letter)}>{unavailable ? "" : [...name.trim()][0]?.toLocaleUpperCase() ?? ""}</span>
-      </span>
-      {!compact && !unavailable && <span aria-hidden className="text-caption absolute inset-x-0 top-[9%] hidden text-center font-semibold text-ink-soft @[10rem]:block">{t("product.noPhoto")}</span>}
+    <div role="img" aria-label={name} className={cn("@container relative grid place-items-center overflow-hidden bg-sand-100", RATIO[ratio], className)}>
+      <div aria-hidden className="grid aspect-[3/4] w-[38%] max-w-56 place-items-center rounded-t-full border border-sand-200 bg-sand-50 shadow-[inset_0_-1px_0_var(--color-sand-200)]">
+        <span className="font-display translate-y-[6%] text-[17cqw] leading-none text-brand-700/55">{initial}</span>
+      </div>
     </div>
   );
 }
 
-/** Square product image on a neutral backdrop. `sizes` must reflect the real rendered width. */
-export function ProductImage({ image, sizes, priority = false, className }: { image: ProductImageData; sizes: string; priority?: boolean; className?: string }) {
+/** A product photograph on a neutral backdrop, cropped to the frame. `sizes` must reflect the real rendered width. */
+export function ProductImage({ image, sizes, priority = false, ratio = "square", className, imgClassName }: { image: ProductImageData; sizes: string; priority?: boolean; ratio?: ImageRatio; className?: string; imgClassName?: string }) {
   const [failed, setFailed] = useState<string>();
-  if (!image.src || image.src === PLACEHOLDER_IMAGE) return <NoPhoto name={image.alt} className={className} />;
-  if (failed === image.src) return <NoPhoto name={image.alt} unavailable className={className} />;
+  if (!image.src || image.src === PLACEHOLDER_IMAGE || failed === image.src) return <NoPhoto name={image.alt} ratio={ratio} className={className} />;
   return (
-    <div className={cn("relative aspect-square overflow-hidden bg-sand-100", className)}>
-      <Image src={image.src} alt={image.alt} fill sizes={sizes} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} onError={() => setFailed(image.src)} className="object-cover" />
+    <div className={cn("relative overflow-hidden bg-sand-50", RATIO[ratio === "stage" ? "portrait" : ratio], className)}>
+      <Image src={image.src} alt={image.alt} fill sizes={sizes} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} onError={() => setFailed(image.src)} className={cn("object-cover", imgClassName)} />
     </div>
   );
 }
+
+export const hasPhoto = (image: ProductImageData | undefined): image is ProductImageData => !!image?.src && image.src !== PLACEHOLDER_IMAGE;

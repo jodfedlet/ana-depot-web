@@ -10,7 +10,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { dialCodes, market } from "@/config/market";
 import { Link } from "@/components/navigation/link";
 import { useAppRouter } from "@/components/navigation/use-app-router";
-import { useLText, useLocale, useT } from "@/i18n/provider";
+import { useLocale, useT } from "@/i18n/provider";
 import { useCartCheck } from "@/lib/api/cart-check";
 import { useCheckoutQuote } from "@/lib/api/checkout-quote-hooks";
 import { minorToDecimal } from "@/lib/api/decimal";
@@ -31,7 +31,6 @@ import { useCart } from "@/lib/stores/cart-store";
 import { cartSubtotals } from "@/lib/cart";
 import { type Errors, focusFirstInvalid, isBlank, isValidEmail, isValidPhone } from "@/lib/validation";
 import { MethodIcon } from "@/features/payments/method-icon";
-import { OrderingClosedNotice } from "@/features/reservations/ordering";
 import { PickupInfo, SectionCard } from "@/features/reservations/shared";
 import { Stepper } from "@/features/reservations/stepper";
 import { ChoiceCard } from "./choice-card";
@@ -54,7 +53,6 @@ const PAYMENT_CODES = new Set(["payment_method_required", "payment_method_unavai
 export function CheckoutFlow() {
   const t = useT();
   const locale = useLocale();
-  const lt = useLText();
   const router = useAppRouter();
   const cart = useCart();
   const online = useOnline();
@@ -88,7 +86,7 @@ export function CheckoutFlow() {
 
   const pickupOpen = pickup.view?.status === "available";
   const deliveryOpen = delivery.info?.enabled === true;
-  // "Loading" means no answer yet. A background refresh keeps the last one on screen: swapping it for a placeholder remounts the closed-store notice, which asks again, without end.
+  // "Loading" means no answer yet. A background refresh keeps the last one on screen: swapping it for a placeholder would remount the step and ask again, without end.
   const pickupUnknown = pickup.loading && !pickup.view;
   const deliveryUnknown = delivery.loading && !delivery.info;
   const fulfillment: FulfillmentMethod | null =
@@ -260,7 +258,6 @@ export function CheckoutFlow() {
           {step === "contact" && (
             <form method="post" ref={formRef} onSubmit={continueContact} noValidate className="space-y-6">
               <h2 ref={headingRef} tabIndex={-1} className={heading}>{t("reserve.contact.title")}</h2>
-              <OrderingClosedNotice />
               <p className="text-label font-normal text-ink-soft">
                 {t("reserve.contact.intro")}{" "}
                 {!session && <>{t("reserve.contact.haveAccount")} <Link href={loginPath("/reserve")} className="font-semibold text-brand-700 underline underline-offset-2">{t("reserve.contact.signIn")}</Link></>}
@@ -290,7 +287,13 @@ export function CheckoutFlow() {
               {pickup.error != null && <ApiErrorState className="py-4" error={pickup.error} onRetry={pickup.reload} />}
               {delivery.error != null && <ApiErrorState className="py-4" error={delivery.error} onRetry={delivery.reload} />}
               {choosing && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-24 w-full" /></div>}
-              {!choosing && !pickupOpen && !deliveryOpen && pickup.error == null && delivery.error == null && <OrderingClosedNotice />}
+              {/* No way to receive this order is offered: said here, at the one step it matters, in a neutral voice (no store-wide banner); nothing can be chosen, so nothing is sent. */}
+              {!choosing && !pickupOpen && !deliveryOpen && pickup.error == null && delivery.error == null && (
+                <p data-testid="fulfillment-none" className="text-body text-ink-soft">
+                  {t("reserve.fulfillment.noneOffered")}{" "}
+                  <Link href="/info/contact" className="font-semibold text-brand-700 underline underline-offset-2">{t("product.closedContact")}</Link>
+                </p>
+              )}
               {!choosing && (pickupOpen || deliveryOpen) && (
                 <fieldset className="grid gap-3 sm:grid-cols-2">
                   <legend className="sr-only">{t("reserve.fulfillment.title")}</legend>
@@ -306,7 +309,6 @@ export function CheckoutFlow() {
                   )}
                 </fieldset>
               )}
-              {!choosing && !pickupOpen && deliveryOpen && view?.status === "disabled" && <Alert tone="info" title={t("reserve.fulfillment.pickupClosedTitle")}>{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
 
               {fulfillment === "delivery" && (
                 <section ref={addressRef} aria-labelledby="address-title" className="space-y-4 border-t border-ink pt-5">

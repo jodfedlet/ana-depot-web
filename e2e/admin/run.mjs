@@ -89,7 +89,7 @@ await run("dashboard", async () => {
 });
 
 const stamp = Date.now().toString(36);
-const E2E = { catFr: `Catégorie E2E ${stamp}`, catHt: `Kategori E2E ${stamp}`, prodFr: `Produit E2E ${stamp}`, prodHt: `Pwodwi E2E ${stamp}`, sku: `E2E-${stamp}`.toUpperCase() };
+const E2E = { catFr: `Catégorie E2E ${stamp}`, catHt: `Kategori E2E ${stamp}`, prodFr: `Produit E2E ${stamp}`, prodHt: `Pwodwi E2E ${stamp}`, sku: `SKU-${stamp}`.toUpperCase() };
 const state = { catId: null, prodId: null, slug: null };
 const pngA = await makePng(`${os.tmpdir()}/e2e-a-${stamp}.png`, [200, 60, 50]);
 const pngB = await makePng(`${os.tmpdir()}/e2e-b-${stamp}.png`, [40, 90, 180]);
@@ -832,6 +832,8 @@ await run("responsive-i18n", async () => {
   const ht = await bodyText(hp);
   check("Haitian Creole admin dashboard is localized (Creole labels, data from the API)", /Tablo|Kòmand|Pwodwi|Peman/.test(ht));
   await shot(hp, "admin-60-dashboard-ht-1280");
+  // The language choice of a signed-in person is saved in the ACCOUNT (by design): put the shared staff account back on French so later suites, which assert French, start from the default.
+  await hp.goto(`${env.WEB}/admin?lang=fr`); await settle(hp, 800);
   await h.ctx.close();
 });
 

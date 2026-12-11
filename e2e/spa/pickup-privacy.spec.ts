@@ -18,7 +18,8 @@ test.beforeEach(async ({ page }) => stubBackend(page));
 
 test("F3: disabled pickup shows only the owner's message, never the address, phone or instructions (even if an older API still sends them)", async ({ page }) => {
   await pickup(page, { status: "disabled", unavailableMessage: { fr: "Retrait suspendu pour inventaire", ht: "Retrè sispann" }, location, instructions, openingHoursAreDefault: false });
-  await page.goto("/");
+  // The home page and footer no longer broadcast a pickup pause (owner decision 2026-12-11); the owner's message stays on the pickup page.
+  await page.goto("/info/pickup");
   await expect(page.getByText("Retrait suspendu pour inventaire").first()).toBeVisible();
   const body = await page.locator("body").innerText();
   for (const secret of ["12, rue Témoin", "+509 4444 5555", "interne@example.test", "Consigne interne témoin"]) expect(body).not.toContain(secret);

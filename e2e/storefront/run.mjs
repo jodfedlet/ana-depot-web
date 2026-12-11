@@ -248,6 +248,9 @@ async function fillContact(page, c) {
   if (c.email) await page.getByLabel("E-mail").fill(c.email);
   await page.getByRole("button", { name: "Continuer vers la réception" }).click();
   await page.getByRole("button", { name: "Continuer vers le paiement" }).waitFor();
+  // These journeys collect at the store. When the store also delivers, the customer has to choose (nothing is preselected between two open ways).
+  const pickupChoice = page.locator('label:has(input[name="fulfillment"])').filter({ hasText: "Retrait au magasin" });
+  if (await pickupChoice.count()) await pickupChoice.first().click();
   await page.getByRole("button", { name: "Continuer vers le paiement" }).click();
   await page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
   await page.getByRole("button", { name: "Vérifier ma commande" }).click();
@@ -507,7 +510,7 @@ await run("insufficient", async () => {
 
 // ================= 12. pickup disabled =================
 await run("pickup-disabled", async () => {
-  section("12. Pickup disabled by the owner: reservations are blocked and explained");
+  section("12. Pickup disabled by the owner: pickup is simply not offered, with no store-wide suspension notice, and the server still refuses a pickup order");
   const current = async () => (await admin("GET", "/admin/settings/pickup")).body;
   const put = async (patch) => { const cur = await current(); return admin("PUT", "/admin/settings/pickup", { ...cur, ...patch }); };
   const { page } = await newPage(browser);
@@ -522,17 +525,32 @@ await run("pickup-disabled", async () => {
       await page.getByRole("button", { name: "Continuer vers la réception" }).click();
       await settle(page);
       const body = await bodyText(page);
-      return /Les commandes en ligne sont suspendues/.test(body) ? body : null;
+      return (await page.getByRole("radio", { name: /Retrait au magasin/ }).count()) === 0 ? body : null;
     }, { timeout: 45000, interval: 2000 })) ?? await bodyText(page);
-    check("the owner's message is shown, no address is invented", /Les commandes en ligne sont suspendues/.test(t) && /Fermé pour inventaire/.test(t) && !t.includes("1, rue de l'Essai"));
+    // Owner decision 2026-12-11: no "online orders are suspended" notice anywhere; a way of receiving that is off is just not offered.
+    check("pickup is not offered, no suspension notice is shown and no address is invented", (await page.getByRole("radio", { name: /Retrait au magasin/ }).count()) === 0 && !/suspendu/i.test(t) && !t.includes("1, rue de l'Essai"));
     // Regression: the closed notice and a placeholder used to replace each other without end, asking the server again each time.
     let asked = 0;
     const count = (r) => { if (r.url().includes("/api/v1/store/pickup")) asked += 1; };
     page.on("request", count);
     await page.waitForTimeout(3000);
     page.off("request", count);
-    check("the closed notice stays on screen and the pickup answer is not asked again and again", asked <= 2 && /Fermé pour inventaire/.test(await bodyText(page)), `${asked} requests in 3 s`);
-    check("the customer cannot continue", await page.getByRole("button", { name: "Continuer vers le paiement" }).isDisabled());
+    check("the step stays stable and the pickup answer is not asked again and again", asked <= 2 && (await page.getByRole("radio", { name: /Retrait au magasin/ }).count()) === 0, `${asked} requests in 3 s`);
+    for (const path of ["/", `/products/${slugs.pot}`, "/cart"]) {
+      await page.goto(`${env.WEB}${path}`); await settle(page);
+      check(`${path}: browsing shows no suspension notice`, !/suspendu|Fermé pour inventaire/i.test(await bodyText(page)));
+    }
+    await page.goto(`${env.WEB}/info/pickup`); await settle(page);
+    check("the owner's own message is kept on the pickup information page", /Fermé pour inventaire/.test(await bodyText(page)));
+    await page.goto(`${env.WEB}/reserve`); await settle(page);
+    await page.getByLabel("Prénom").fill("A"); await page.getByLabel("Nom", { exact: true }).fill("B"); await page.getByLabel("Téléphone").fill(uniqPhone());
+    await page.getByRole("button", { name: "Continuer vers la réception" }).click();
+    await settle(page);
+    // With pickup off, the customer can continue only if the store delivers (then delivery is the one way offered, and the address step follows).
+    const delivers = (await publicApi("/store/delivery")).enabled === true;
+    const offered = (await page.locator('label:has(input[name="fulfillment"])').allInnerTexts()).join(" | ");
+    check(delivers ? "only home delivery is offered" : "the customer cannot continue",
+      delivers ? /Livraison à domicile/.test(offered) && !/Retrait au magasin/.test(offered) : await page.getByRole("button", { name: "Continuer vers le paiement" }).isDisabled(), offered);
     await shot(page, "13-pickup-disabled-1280");
     const direct = await fetch(`${env.API}/api/v1/reservations`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ lines: [{ productId: P.pot.id, quantity: 1, currency: "HTG" }], contact: { firstName: "A", lastName: "B", dialCode: "+509", phone: "37001234" }, locale: "fr", acknowledgedTerms: true }) });
     check("the server refuses too (422 pickup_disabled), the form is not the only guard", direct.status === 422 && (await direct.json()).code === "pickup_disabled");

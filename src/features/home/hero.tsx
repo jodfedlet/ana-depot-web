@@ -1,86 +1,90 @@
-import { ArrowDown, ArrowRight, Truck, UserRound, Wallet } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { MoneyText } from "@/components/ui/price";
 import Image from "@/components/ui/smart-image";
 import { Link } from "@/components/navigation/link";
-import { OrderingClosedNotice } from "@/features/reservations/ordering";
 import { useT } from "@/i18n/provider";
-import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
+import { useCatalogPage } from "@/lib/api/catalog-hooks";
 import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { HOME_QUERY } from "@/lib/catalog-query";
 import type { Product } from "@/lib/catalog-types";
 import { inCurrency } from "@/lib/catalog/offers";
 import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { useDisplayCurrency } from "@/lib/currency/display-currency";
-import { byPaymentTiming } from "@/lib/payments/methods";
 import { displayPrice } from "@/lib/product";
 import { EditorialPhoto } from "./editorial-photo";
+import type { EDITORIAL } from "./editorial";
 
-/** What the store does, where to start, and how paying and receiving work. It names no category and no trade: the store sells general merchandise. */
+/** A captioned window of the shop: the caption names a kind of goods, never a product or a price (those come from the API). */
+function Window({ name, caption, sizes, eager, className }: { name: keyof typeof EDITORIAL; caption: string; sizes: string; eager?: boolean; className?: string }) {
+  return (
+    <div className={`relative overflow-hidden bg-brand-800 ${className ?? ""}`}>
+      <EditorialPhoto name={name} sizes={sizes} eager={eager} className="transition-transform duration-[1.2s] ease-out hover:scale-[1.03]" />
+      {/* the one gradient of the system: the dark foot that carries the caption */}
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-ink/60 to-transparent" />
+      <span aria-hidden className="text-kicker absolute bottom-3 left-3 text-white sm:bottom-4 sm:left-4">{caption}</span>
+    </div>
+  );
+}
+
+/**
+ * The shop window. A deep-teal sign on the left says what the store is (general merchandise, by the unit or in quantity) and where to start; the right is a
+ * window onto four departments — home, kitchen, the workshop, plumbing and renovation — so no single trade is claimed. A real product of the store, with the price
+ * the API states, sits on the glass. Delivery is mentioned only while the store says it delivers.
+ */
 export function Hero() {
   const t = useT();
   const currency = useDisplayCurrency();
   const latest = useCatalogPage(HOME_QUERY);
-  const { categories } = useCategories();
-  const { deliveryOpen, methods } = usePaymentCapabilities();
-  const delivers = deliveryOpen === true; // delivery is announced only while the store says it delivers
-  const timings = byPaymentTiming(methods ?? []).map((g) => g.timing);
+  const { deliveryOpen } = usePaymentCapabilities();
+  const delivers = deliveryOpen === true;
   const featured = (latest.result?.products ?? []).map((p) => inCurrency(p, currency)).find((p): p is Product => p !== null && p.images[0].src !== PLACEHOLDER_IMAGE);
-  // Each sentence of the headline gets its own line. The text itself is the dictionary's, unchanged.
-  const [first, ...rest] = t(delivers ? "home.hero.titleDelivery" : "home.hero.title").split(". ");
-  const facts = [
-    timings.length ? { icon: Wallet, text: t(timings.length > 1 ? "home.points.payBoth" : timings[0] === "online" ? "home.points.payOnline" : "home.points.payLater") } : null,
-    { icon: Truck, text: t(delivers ? "home.points.delivery" : "home.points.pickup") },
-    { icon: UserRound, text: t("home.points.noAccount") },
-  ].filter((f) => f !== null);
+  const [first, ...rest] = t("home.hero.title").split(". ");
 
   return (
     <>
-      <section aria-labelledby="hero-title" className="overflow-hidden bg-sand-50">
-        <div className="container-page grid items-center gap-8 py-8 sm:py-12 lg:grid-cols-[minmax(0,10fr)_minmax(0,11fr)] lg:gap-16 lg:py-16">
-          <div className="min-w-0">
-            <p className="enter text-kicker text-accent-700">{t("home.hero.eyebrow")}</p>
-            <h1 id="hero-title" className="enter text-display mt-4 text-balance [animation-delay:60ms]">
-              {rest.length ? <><span className="inline-block">{first}.</span> <em className="inline-block font-normal text-brand-700">{rest.join(". ")}</em></> : first}
-            </h1>
-            <p className="enter text-body mt-5 max-w-lg text-pretty text-ink-soft [animation-delay:120ms] lg:text-lg">{t(delivers ? "home.hero.descriptionDelivery" : "home.hero.description")}</p>
-            <div className="enter mt-7 flex flex-col gap-2 [animation-delay:180ms] sm:flex-row sm:items-center sm:gap-7">
-              <ButtonLink href="/products" size="lg" className="sm:px-9">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
-              {categories.length > 1 && (
-                <a href="#categories" className="text-label inline-flex min-h-11 items-center justify-center gap-1.5 font-semibold underline decoration-line-strong decoration-2 underline-offset-8 hover:decoration-ink">
-                  {t("home.hero.secondary")}<ArrowDown aria-hidden className="size-4" />
-                </a>
-              )}
+      <section aria-labelledby="hero-title" className="container-page pt-3 sm:pt-5">
+        <div className="grid overflow-hidden rounded-panel bg-brand-900 lg:min-h-[31rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="on-deep flex flex-col justify-between gap-8 px-6 py-8 text-white sm:px-10 sm:py-12 lg:px-12 xl:px-14">
+            <div>
+              <p className="enter text-kicker text-ochre-300">{t("home.hero.eyebrow")}</p>
+              <h1 id="hero-title" className="enter font-display mt-4 text-balance text-[2.5rem] font-normal leading-[1.02] tracking-[-0.02em] [animation-delay:60ms] sm:text-[3.25rem] xl:text-[3.75rem]">
+                {first}{rest.length > 0 && <>. <em className="font-light text-ochre-100">{rest.join(". ")}</em></>}
+              </h1>
+              <p className="enter text-body mt-5 max-w-md text-pretty text-brand-100 [animation-delay:120ms]">{t(delivers ? "home.hero.descriptionDelivery" : "home.hero.description")}</p>
             </div>
-            <ul aria-label={t("home.points.label")} className="enter text-label mt-9 grid gap-3 border-t border-line-strong pt-5 font-medium [animation-delay:240ms] sm:grid-cols-3">
-              {facts.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-2.5"><Icon aria-hidden className="mt-px size-4.5 shrink-0 text-brand-700" />{text}</li>
-              ))}
-            </ul>
-          </div>
-
-          {/* One tall picture, two stacked beside it: three different shelves, so no single trade is claimed. */}
-          <div className="enter relative min-w-0 [animation-delay:200ms]">
-            <div aria-hidden className="grid h-56 grid-cols-[6fr_5fr] grid-rows-2 gap-2 sm:h-80 sm:gap-3 lg:h-[34rem]">
-              <div className="relative row-span-2 overflow-hidden rounded-tl-[9rem] rounded-tr-card rounded-b-card bg-sand-100"><EditorialPhoto name="shelf" eager sizes="(min-width:1024px) 28vw, 55vw" /></div>
-              <div className="relative overflow-hidden rounded-card bg-sand-100"><EditorialPhoto name="textiles" sizes="(min-width:1024px) 22vw, 45vw" /></div>
-              <div className="relative overflow-hidden rounded-card bg-sand-100"><EditorialPhoto name="workshop" sizes="(min-width:1024px) 22vw, 45vw" /></div>
+            <div className="enter [animation-delay:180ms]">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <ButtonLink href="/products" size="lg" variant="inverse" className="sm:px-8">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+              <Link href="/products?wholesale=1" className="text-label inline-flex min-h-11 items-center justify-center gap-1.5 font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-8 hover:decoration-white">
+                {t("home.hero.secondary")}
+              </Link>
             </div>
             {featured && (
               // A real product of the store, with the price the API states
-              <Link href={`/products/${featured.slug}`} className="group absolute -bottom-3 right-2 flex max-w-[17rem] items-center gap-3 rounded-card bg-surface p-2.5 pr-4 shadow-float sm:right-auto sm:-left-4 lg:bottom-8 lg:-left-8">
-                <span className="relative block size-14 shrink-0 overflow-hidden rounded-control bg-sand-50"><Image src={featured.images[0].src} alt="" fill sizes="56px" className="object-cover" /></span>
-                <span className="min-w-0">
-                  <span className="text-kicker block text-ink-muted">{t("nav.newArrivals")}</span>
-                  <span className="text-label block truncate underline-offset-2 group-hover:underline">{featured.name}</span>
-                  <MoneyText value={displayPrice(featured).price} className="text-label text-price" />
+              <Link href={`/products/${featured.slug}`} className="group mt-8 flex items-center gap-3 border-t border-white/15 pt-5">
+                <span className="relative block size-14 shrink-0 overflow-hidden rounded-control bg-brand-800"><Image src={featured.images[0].src} alt="" fill sizes="56px" className="object-cover" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-kicker block text-ochre-300">{t("nav.newArrivals")}</span>
+                  <span className="text-label block truncate text-white underline-offset-2 group-hover:underline">{featured.name}</span>
+                  <MoneyText value={displayPrice(featured).price} className="text-label text-brand-100" />
                 </span>
+                <ArrowRight aria-hidden className="size-4 shrink-0 text-white transition-transform group-hover:translate-x-0.5" />
               </Link>
             )}
+            </div>
+          </div>
+
+          {/* four departments, one window each — the home, the kitchen, the workshop, plumbing and renovation — so no single trade is claimed. Captions are
+              decorative (the departments are listed, with links, right below). On a phone the windows are a short strip so the products come quickly. */}
+          <div aria-hidden className="relative grid h-44 grid-cols-[3fr_2fr_2fr] gap-px bg-brand-900 sm:h-80 sm:grid-cols-[3fr_2fr] sm:grid-rows-2 lg:h-auto lg:grid-cols-[5fr_3fr_3fr]">
+            <Window name="livingTall" caption={t("home.hero.windows.home")} eager sizes="(min-width:1024px) 26vw, (min-width:640px) 60vw, 43vw" className="sm:row-span-2" />
+            <Window name="kitchen" caption={t("home.hero.windows.kitchen")} sizes="(min-width:1024px) 16vw, (min-width:640px) 40vw, 29vw" />
+            <Window name="workshop" caption={t("home.hero.windows.tools")} sizes="(min-width:1024px) 16vw, (min-width:640px) 40vw, 29vw" />
+            <Window name="supplies" caption={t("home.hero.windows.supplies")} sizes="(min-width:1024px) 16vw, 40vw" className="hidden lg:block lg:row-span-2 lg:col-start-3 lg:row-start-1" />
           </div>
         </div>
       </section>
-      <div className="container-page"><OrderingClosedNotice className="mt-8" /></div>
     </>
   );
 }

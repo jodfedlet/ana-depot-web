@@ -13,3 +13,9 @@ All are CC0 / public domain (found through Openverse). Replace them with the sto
 | cartons | Products being kept boxes warehouse | unknown | https://www.rawpixel.com/image/5904462/photo-image-public-domain-office-free | CC0 |
 | supplies | Drainage Pipes | Tim Sullivan | https://stocksnap.io/photo/drainage-pipes-J7GDUQ3PHC | CC0 |
 | paint | Painting Paintroller | Krzysztof Puszczyński | https://stocksnap.io/photo/painting-paintroller-CMUNDXFEWK | CC0 |
+| living | Free cozy living room interior | unknown | https://www.rawpixel.com/image/5915185/photo-image-light-public-domain-art | CC0 |
+| livingTall | Free cozy living room interior | unknown | https://www.rawpixel.com/image/5915185/photo-image-light-public-domain-art | CC0 |
+| kitchen | Kitchen counter with plants | unknown | https://www.rawpixel.com/image/5958829/free-public-domain-cc0-photo | CC0 |
+| electronics | Headphones Audio | Daria Nepriakhina | https://stocksnap.io/photo/headphones-audio-16FDCF0DFC | CC0 |
+| essentials | Cleaning glass surface sponge | unknown | https://www.rawpixel.com/image/5919950/photo-image-public-domain-hand-glass | CC0 |
+| devices | Smartphone on a wireless charger | unknown | https://www.rawpixel.com/image/5953187/free-public-domain-cc0-photo | CC0 |

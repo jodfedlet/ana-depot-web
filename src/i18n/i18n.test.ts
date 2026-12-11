@@ -145,7 +145,7 @@ describe("date formatting", () => {
 
 describe("payment messaging: a way to pay is named only when the backend lists it, and no sentence presents the store as pay-at-pickup only", () => {
   // Sentences shown whatever the store has enabled: they must be true with any set of methods, so they name none. The enabled ones are listed at run time (payNotice.online / later / orLater).
-  const GENERAL = /^(announcement\.message|site\.description|payNotice\.generic|seo\.|home\.(hero|points|strip|receiving|delivery|pickup)\.|info\.howSteps\.|cart\.(note|reserve|guest)|product\.(buyNow|closedTitle|closedText|deliveryInfo|pickupAndPayment)|reserve\.confirmation\.|reserve\.review\.t)/;
+  const GENERAL = /^(announcement\.message|site\.description|payNotice\.generic|seo\.|home\.(hero|points|strip|receiving|delivery|pickup)\.|info\.howSteps\.|cart\.(note|reserve|guest)|product\.(buyNow|deliveryInfo|pickupAndPayment)|reserve\.confirmation\.|reserve\.review\.t)/;
   const METHOD = { fr: /\bcarte\b|Stripe|MonCash|NatCash|espèces/i, ht: /\bkat\b|Stripe|MonCash|NatCash|lajan kach/i, en: /\bcard\b|Stripe|MonCash|NatCash|\bcash\b/i };
 
   for (const [lang, flat] of [["fr", frFlat], ["ht", htFlat], ["en", enFlat]] as const) {
@@ -175,5 +175,26 @@ describe("payment messaging: a way to pay is named only when the backend lists i
         /Vous payez au magasin, au moment du retrait/i, /Aucun paiement (n'est demandé )?à la commande/i, /Rien n'est payé maintenant/i, /Retirez au magasin\./i,
       ]) expect(v, k).not.toMatch(gone);
     }
+  });
+});
+
+// Owner decision 2026-12-11: the storefront never broadcasts that online ordering or payment is suspended. Only the checkout says, at the step concerned and in a
+// neutral voice, that no way to receive an order is offered. What may still say "paused": a customer's own suspended account and one delivery zone at checkout.
+describe("store availability: no customer-facing suspension notice", () => {
+  const ALLOWED = /^(apiErrors\.(account_suspended|delivery_zone_paused)|account\.suspended\.|reserve\.fulfillment\.status\.ZONE_PAUSED)/;
+  const SUSPENDED = {
+    fr: /suspendu|ne (peut|pouvons) pas (prendre|accepter) (de |votre )?commande|commandes? en ligne (sont |est )?(ferm|indisponible|arr[êe]t)|r[ée]servation uniquement/i,
+    ht: /sispann|pa ka pran k[òo]mand|k[òo]mand sou ent[èe]n[èe]t (f[èe]men|pa disponib)/i,
+    en: /suspended|paused|cannot (take|accept) (your )?orders?|online order(s|ing)? (is |are )?(closed|unavailable|paused)|reservations? only/i,
+  };
+  for (const [lang, flat] of [["fr", frFlat], ["ht", htFlat], ["en", enFlat]] as const) {
+    it(`${lang}: no customer message says ordering, payment or the store is suspended`, () => {
+      const found = Object.entries(flat).filter(([k, v]) => !k.startsWith("admin") && !ALLOWED.test(k) && SUSPENDED[lang].test(v)).map(([k]) => k);
+      expect(found).toEqual([]);
+    });
+  }
+  it("the checkout's 'nothing offered' line is neutral and exists in every language", () => {
+    for (const flat of [frFlat, htFlat, enFlat]) expect(flat["reserve.fulfillment.noneOffered"]).toBeTruthy();
+    expect(frFlat["reserve.fulfillment.noneOffered"]).not.toMatch(SUSPENDED.fr);
   });
 });
