@@ -113,6 +113,9 @@ export const adminLive = {
     empty: "Aucune donnée pour cette période.",
   },
   adminCat: {
+    image: "Photo de la catégorie (adresse web)",
+    imageHint: "Une adresse https:// sur le domaine d'images du magasin. Sans photo, la boutique montre un produit de la catégorie.",
+    imagePreview: "Aperçu de la photo",
     slug: "Adresse (identifiant web)",
     slugHint: "Lettres minuscules, chiffres et tirets. Proposée à partir du nom.",
     key: "Clé",

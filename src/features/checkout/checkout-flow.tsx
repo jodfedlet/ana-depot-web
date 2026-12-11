@@ -1,6 +1,5 @@
 import { ChevronDown, ShoppingBag, Store, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -28,7 +27,6 @@ import { byPaymentTiming, isPayLater, methodLabelKey, offeredMethods, orderPayme
 import { useOnline } from "@/lib/pwa/store";
 import { rememberAccess, rememberSubmitted } from "@/lib/reservations/access-store";
 import { clearPending, keyFor } from "@/lib/reservations/pending-submit";
-import { setBuyNow, useBuyNow } from "@/lib/stores/buy-now";
 import { useCart } from "@/lib/stores/cart-store";
 import { cartSubtotals } from "@/lib/cart";
 import { type Errors, focusFirstInvalid, isBlank, isValidEmail, isValidPhone } from "@/lib/validation";
@@ -61,10 +59,7 @@ export function CheckoutFlow() {
   const cart = useCart();
   const online = useOnline();
   const { session } = useSession();
-  const buyNow = useBuyNow();
-  const wantsBuyNow = useSearchParams()[0].get("buy") === "now";
-  const direct = wantsBuyNow && !!buyNow;
-  const lines = direct ? [buyNow] : cart.lines;
+  const lines = cart.lines; // "Buy now" puts the article in the cart first: checkout always orders the cart
   const pickup = usePickupView();
   const delivery = useDeliveryInfo();
   const check = useCartCheck(lines);
@@ -199,8 +194,7 @@ export function CheckoutFlow() {
       rememberAccess(dto.reference, body.contact.phone);
       rememberSubmitted(dto, dto.reference);
       setPlaced(true);
-      if (direct) setBuyNow(null);
-      else cart.clear();
+      cart.clear();
       // The order exists. A card is paid on Stripe's page right away; if that page cannot be opened the confirmation says the order is unpaid and offers it again.
       if (method === "STRIPE_CHECKOUT" && (await startCardPayment(dto.reference, quote.total.currency, { kind: "guest", phone: body.contact.phone })).ok) return;
       router.push(`/reserve/confirmation/${encodeURIComponent(dto.reference)}`);
@@ -246,7 +240,6 @@ export function CheckoutFlow() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-16">
       <div className="min-w-0">
         <Stepper steps={stepIds.map((s) => t(`reserve.steps.${s}`))} current={stepIndex} onJump={(i) => setStep(stepIds[i])} />
-        {direct && <p className="text-caption mt-3 text-ink-soft">{t("reserve.buyNowNote")} <Link href="/cart" className="font-semibold text-brand-700 underline underline-offset-2">{t("product.viewCart")}</Link></p>}
 
         {/* Compact summary on small screens */}
         <details className="group mt-4 rounded-card bg-sand-50 lg:hidden">
@@ -261,9 +254,7 @@ export function CheckoutFlow() {
           {mixedCurrency && <Alert tone="warning" className="mb-6" title={t("cart.mixedTitle")}>{t("cart.mixedText")} <Link href="/cart" className="font-semibold underline underline-offset-2">{t("reserve.review.backToCart")}</Link></Alert>}
           {issues && <Alert tone="warning" live="polite" className="mb-6" title={t("cart.issuesTitle")}>
             {t("reserve.review.cartChanged")}{" "}
-            {direct
-              ? <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setBuyNow(check.refreshed[0])}>{t("cart.updatePrices")}</button>
-              : <Link href="/cart" className="font-semibold underline underline-offset-2">{t("reserve.review.backToCart")}</Link>}
+            <Link href="/cart" className="font-semibold underline underline-offset-2">{t("reserve.review.backToCart")}</Link>
           </Alert>}
 
           {step === "contact" && (
@@ -324,7 +315,7 @@ export function CheckoutFlow() {
                     <p className="text-caption mt-1 text-ink-soft">{t("reserve.fulfillment.recipient", { name: `${contact.firstName} ${contact.lastName}`.trim(), phone: `${contact.dialCode} ${contact.phone}` })}</p>
                   </div>
                   <DeliveryForm address={address} errors={addressErrors} onChange={editAddress} zones={delivery.info?.zones ?? []} />
-                  <DeliveryVerdict quote={quote} loading={priced.loading} error={priced.error} reload={priced.reload} ready={placeKnown} onUsePickup={pickupOpen ? () => setFulfillmentChoice("pickup") : undefined} />
+                  <DeliveryVerdict quote={quote} loading={priced.loading} error={priced.error} reload={priced.reload} ready={placeKnown} zones={delivery.info?.zones ?? []} onUsePickup={pickupOpen ? () => setFulfillmentChoice("pickup") : undefined} />
                 </section>
               )}
 

@@ -37,12 +37,14 @@ export function DeliveryForm({ address, errors, onChange, zones }: { address: Ad
 }
 
 /** What the store answered about this destination: the fee and estimate, or why it cannot deliver there, with pickup offered instead. */
-export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePickup }: {
+export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePickup, zones = [] }: {
   quote: CheckoutQuote | undefined; loading: boolean; error: unknown; reload: () => void;
   /** Department and commune are filled in, so the question can be asked. */
   ready: boolean;
   /** Absent when pickup is not open. */
   onUsePickup?: () => void;
+  /** The store's published zones: the days a zone delivers on are theirs to state (the quote answers with the fee and the estimate only). */
+  zones?: DeliveryZoneView[];
 }) {
   const t = useT();
   const locale = useLocale();
@@ -52,6 +54,7 @@ export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePic
   if (loading || !quote || !answer) return <p role="status" className="text-label font-normal text-ink-soft">{t("reserve.fulfillment.checking")}</p>;
   if (answer.status === "AVAILABLE") {
     const days = dayRange(answer.minDays, answer.maxDays);
+    const weekdays = zones.find((z) => z.name === answer.zoneName)?.deliveryDays ?? [];
     return (
       <div role="status" data-testid="delivery-available" className="flex gap-3 rounded-card bg-success-bg p-4">
         <Truck aria-hidden className="mt-0.5 size-5 shrink-0 text-success-fg" />
@@ -59,6 +62,7 @@ export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePic
           <p className="font-semibold text-success-fg">{t("reserve.fulfillment.available", { zone: answer.zoneName ?? "" })}</p>
           <p className="mt-1 text-ink">{t("reserve.fulfillment.fee", { fee: formatMoney(answer.fee!, locale) })}</p>
           {days && <p className="text-ink-soft">{t("reserve.fulfillment.eta", { days })}</p>}
+          {weekdays.length > 0 && <p className="text-ink-soft">{t("delivery.schedule")} : {weekdays.map((d) => t(`delivery.weekday.${d}`)).join(", ")}</p>}
         </div>
       </div>
     );

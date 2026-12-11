@@ -53,6 +53,7 @@ export function Price({
   from = false,
   unit,
   className,
+  badge = true,
 }: {
   price: Money;
   compareAt?: Money;
@@ -62,6 +63,8 @@ export function Price({
   /** Selling unit shown after the price ("/ pair"). */
   unit?: UnitId;
   className?: string;
+  /** false where the discount is already marked beside the price (a card's picture): it is then only spoken. */
+  badge?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -83,9 +86,9 @@ export function Price({
             <span className="sr-only">{t("product.previousPrice")}</span>
             {formatMoney(compareAt, locale)}
           </span>
-          <span className="text-caption rounded-[0.1875rem] bg-accent-600 px-1.5 font-semibold text-white">
+          <span className={badge ? "text-caption rounded-[0.1875rem] bg-accent-600 px-1.5 font-semibold text-white" : "sr-only"}>
             <span className="sr-only">{t("product.discount", { pct })}</span>
-            <span aria-hidden>{t("product.off", { pct })}</span>
+            {badge && <span aria-hidden>{t("product.off", { pct })}</span>}
           </span>
         </>
       )}

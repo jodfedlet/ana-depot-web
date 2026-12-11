@@ -21,7 +21,7 @@ import { OrderingClosedNotice, useOrdering } from "@/features/reservations/order
 import type { Product } from "@/lib/catalog-types";
 import { availabilityTone, findVariant, hasVariants } from "@/lib/product";
 import { useCart } from "@/lib/stores/cart-store";
-import { setBuyNow } from "@/lib/stores/buy-now";
+import { cn } from "@/lib/cn";
 import { useDeliveryInfo } from "@/lib/api/delivery-hooks";
 import { OptionPicker } from "./option-picker";
 import { ProductGallery } from "./product-gallery";
@@ -93,11 +93,10 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const addAndNotify = () => {
     if (add()) toast.show({ tone: "success", message: t("product.addedQty", { qty: quantity, unit: unitLabel(allOffers.unit, quantity), name: allOffers.name }), action: { label: t("product.viewCart"), href: "/cart" } });
   };
-  // Buy now: this article and quantity go straight to checkout; the cart is left as it is. The checkout re-reads price and stock like any other order.
+  // Buy now: the chosen variant and quantity join the cart, then the customer goes straight to checkout, which re-reads price and stock like any other order.
   const buyNow = () => {
-    if (!canBuy || !product) return;
-    setBuyNow(buildCartLine(product, variant, quantity));
-    router.push("/reserve?buy=now");
+    if (!add()) return;
+    router.push("/reserve");
   };
   /** What the cart already holds of this exact article (this variant, any currency): said here so nobody adds it twice by doubt. */
   const inCart = cart.lines.filter((l) => l.productId === allOffers.id && l.variantId === variant?.id).reduce((n, l) => n + l.quantity, 0);
@@ -167,7 +166,7 @@ export function ProductExperience({ product: allOffers, children }: { product: P
                 <ShoppingBag aria-hidden className="size-5" />
                 {addLabel}
               </Button>
-              <Button size="lg" full variant="outline" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>
+              <Button size="lg" full variant="ink" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>
             </div>
             {availability === "out_of_stock" && allOffers.categorySlug && (
               <p className="text-label">
@@ -201,12 +200,15 @@ export function ProductExperience({ product: allOffers, children }: { product: P
         className={`fixed inset-x-0 bottom-0 z-30 border-t border-ink bg-surface px-4 py-3 shadow-float transition-transform lg:hidden ${stickyVisible ? "translate-y-0" : "translate-y-full"}`}
         inert={!stickyVisible}
       >
-        <div className="mx-auto flex max-w-xl items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-label truncate">{allOffers.name}</p>
-            {product && total && <p className="text-caption text-ink-soft">{quantity} × <MoneyText value={{ amount: up.unitPrice, currency: product.price.currency }} /> = <MoneyText value={total} /></p>}
+        <div className="mx-auto max-w-xl">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-label min-w-0 truncate">{allOffers.name}</p>
+            {product && total && <p className="text-caption shrink-0 text-ink-soft">{quantity} × <MoneyText value={{ amount: up.unitPrice, currency: product.price.currency }} /> = <MoneyText value={total} /></p>}
           </div>
-          <Button disabled={!canBuy} onClick={addAndNotify}>{addLabel}</Button>
+          <div className={cn("mt-2 grid gap-2", availability !== "out_of_stock" && product && "grid-cols-2")}>
+            <Button full disabled={!canBuy} onClick={addAndNotify}>{addLabel}</Button>
+            {availability !== "out_of_stock" && product && <Button full variant="ink" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>}
+          </div>
         </div>
       </div>
     </div>

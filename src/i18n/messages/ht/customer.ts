@@ -128,7 +128,6 @@ export const customer: typeof frCustomer = {
   countries: { HT: "Ayiti", DO: "Repiblik Dominikèn", US: "Etazini", CA: "Kanada", FR: "Frans" },
   reserve: {
     title: "Fini kòmand mwen",
-    buyNowNote: "Acha dirèk : se atik sa a sèlman w ap kòmande, panyen w rete jan l te ye.",
     progress: "Etap kòmand lan",
     steps: {
       contact: "Enfòmasyon",

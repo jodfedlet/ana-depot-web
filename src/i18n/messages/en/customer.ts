@@ -127,7 +127,6 @@ export const customer: typeof fr = {
   countries: { HT: "Haiti", DO: "Dominican Republic", US: "United States", CA: "Canada", FR: "France" },
   reserve: {
     title: "Checkout",
-    buyNowNote: "Buy now: only this item is being ordered; your cart stays as it is.",
     progress: "Checkout progress",
     steps: {
       contact: "Details",

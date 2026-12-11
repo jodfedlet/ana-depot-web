@@ -6,6 +6,7 @@ import { ActionError, AdminErrorState } from "@/components/ui/admin-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
+import Image from "@/components/ui/smart-image";
 import { Checkbox, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
@@ -147,6 +148,11 @@ function CategoryFormView({ initial, saved, categories, onReload }: { initial: C
             <TextAreaField label={t("admin.categories.form.descFr")} lang="fr" optional rows={3} value={f.descFr} onChange={(e) => setF({ ...f, descFr: e.target.value })} />
             <TextAreaField label={t("admin.categories.form.descHt")} lang="ht" optional rows={3} value={f.descHt} onChange={(e) => setF({ ...f, descHt: e.target.value })} />
           </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            {/* The store shows a department by its photograph; without one it borrows the newest of its products'. */}
+            <TextField className="min-w-0 flex-1" label={t("adminCat.image")} type="url" inputMode="url" optional hint={t("adminCat.imageHint")} value={f.imageUrl ?? ""} onChange={(e) => setF({ ...f, imageUrl: e.target.value || null })} error={fe("imageUrl")} />
+            {f.imageUrl?.startsWith("https://") && <span className="relative block aspect-[4/3] w-40 shrink-0 overflow-hidden rounded-control border border-line bg-sand-100"><Image src={f.imageUrl} alt={t("adminCat.imagePreview")} fill sizes="160px" className="object-cover" /></span>}
+          </div>
           <Checkbox label={t("admin.categories.form.activeToggle")} description={t("admin.categories.inactiveNote")} checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
         </section>
 
@@ -178,7 +184,7 @@ function fieldLabel(t: ReturnType<typeof useT>, field: string): string {
   if (attr) return t("adminCat.optionPath", { n: Number(attr[1]) + 1, m: Number(attr[2]) + 1, field: attr[3] });
   const a = /^attributes\[(\d+)\]\.(.+)$/.exec(field);
   if (a) return t("adminCat.attrPath", { n: Number(a[1]) + 1, field: a[2] });
-  return field === "slug" ? t("adminCat.fields.slug") : field === "name.fr" ? t("adminCat.fields.name.fr" as never) : field === "name.ht" ? t("adminCat.fields.name.ht" as never) : field;
+  return field === "imageUrl" ? t("adminCat.image") : field === "slug" ? t("adminCat.fields.slug") : field === "name.fr" ? t("adminCat.fields.name.fr" as never) : field === "name.ht" ? t("adminCat.fields.name.ht" as never) : field;
 }
 
 /** Products of the category (every status) with selection and an all-or-nothing move to another category. */

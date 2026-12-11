@@ -14,6 +14,7 @@ export function PageHeader({
   children,
   className,
   size = "md",
+  media,
 }: {
   title: ReactNode;
   eyebrow?: ReactNode;
@@ -23,7 +24,25 @@ export function PageHeader({
   children?: ReactNode;
   className?: string;
   size?: "sm" | "md";
+  /** A photograph that opens a collection or a category: the header then becomes a banner with the title beside it. */
+  media?: ReactNode;
 }) {
+  if (media) {
+    return (
+      <header className={cn("container-page pt-5 sm:pt-8", className)}>
+        {crumbs && <Breadcrumbs items={crumbs} />}
+        <div className={cn("grid overflow-hidden rounded-card bg-sand-50 sm:grid-cols-2", crumbs && "mt-4")}>
+          <div className="relative h-28 sm:order-last sm:h-auto sm:min-h-56">{media}</div>
+          <div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
+            {eyebrow && <p className="text-kicker mb-3 text-accent-700">{eyebrow}</p>}
+            <h1 className="text-h1 text-balance break-words">{title}</h1>
+            {description && <div className="text-body mt-3 max-w-xl text-pretty text-ink-soft">{description}</div>}
+            {children && <div className="mt-3 flex flex-wrap items-center gap-3">{children}</div>}
+          </div>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className={cn("container-page", size === "md" ? "pt-5 sm:pt-8" : "pt-4 sm:pt-6", className)}>
       {crumbs && <Breadcrumbs items={crumbs} />}

@@ -1,4 +1,4 @@
-import { Clock, MapPin, Phone } from "lucide-react";
+import { Check, Clock, MapPin, Phone } from "lucide-react";
 import { infoPages, siteConfig } from "@/config/site";
 import { LanguageSelector } from "@/i18n/language-selector";
 import { Link } from "@/components/navigation/link";
@@ -6,6 +6,7 @@ import { useT } from "@/i18n/provider";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { useSession } from "@/lib/auth/use-session";
 import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
+import { byPaymentTiming } from "@/lib/payments/methods";
 import { useNavItems } from "./use-nav-items";
 import { Wordmark } from "./wordmark";
 
@@ -21,7 +22,8 @@ export function Footer() {
   const nav = useNavItems();
   const { status } = useSession();
   const signedIn = status === "signed_in";
-  const { deliveryOpen } = usePaymentCapabilities();
+  const { deliveryOpen, methods } = usePaymentCapabilities();
+  const payments = byPaymentTiming(methods ?? []);
   const { view, loading, error: pickupError } = usePickupView();
   const loc = view?.location?.addressLine ? view.location : null;
   return (
@@ -45,6 +47,24 @@ export function Footer() {
           ) : (
             <p className="text-label mt-3 font-normal text-brand-100">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.paused") : t("home.pickup.addressMissing")}</p>
           )}
+        </div>
+      </div>
+
+      {/* How an order is paid and received: only what the server currently offers is named. */}
+      <div className="container-page text-label grid gap-6 border-b border-white/15 py-8 font-normal md:grid-cols-2 lg:gap-16">
+        <div data-testid="footer-payment">
+          <h2 className={heading}>{t("footer.payment")}</h2>
+          {payments.length ? (
+            <ul className="mt-3 grid gap-1.5">
+              {payments.map((group) => <li key={group.timing} className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-200" />{t(group.timing === "online" ? "footer.payOnline" : "footer.payLater")}</li>)}
+            </ul>
+          ) : (
+            <p className="mt-3">{t("payNotice.generic")}</p>
+          )}
+        </div>
+        <div>
+          <h2 className={heading}>{t("footer.receiving")}</h2>
+          <p className="mt-3">{t(deliveryOpen === true ? "footer.deliveryAndPickup" : "footer.pickupOnly")}</p>
         </div>
       </div>
 

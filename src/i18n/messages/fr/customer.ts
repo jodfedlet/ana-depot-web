@@ -125,7 +125,6 @@ export const customer = {
   countries: { HT: "Haïti", DO: "République dominicaine", US: "États-Unis", CA: "Canada", FR: "France" },
   reserve: {
     title: "Finaliser ma commande",
-    buyNowNote: "Achat direct : seul cet article est commandé, votre panier reste inchangé.",
     progress: "Progression de la commande",
     steps: {
       contact: "Coordonnées",

@@ -114,6 +114,9 @@ export const adminLive: typeof frAdminLive = {
     empty: "Pa gen done pou peryòd sa a.",
   },
   adminCat: {
+    image: "Foto kategori a (adrès sou entènèt)",
+    imageHint: "Yon adrès https:// sou domèn imaj magazen an. San foto, boutik la montre yon pwodwi ki nan kategori a.",
+    imagePreview: "Apèsi foto a",
     slug: "Adrès (idantifyan wèb)",
     slugHint: "Lèt miniskil, chif ak tirè. Nou pwopoze l dapre non an.",
     key: "Kle",

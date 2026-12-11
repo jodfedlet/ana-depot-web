@@ -109,7 +109,7 @@ export interface AdminCustomer {
 // ---- reports ----
 export interface ReportPeriod { from: string; to: string; timezone: string }
 export interface StockCounts { ok: number; low: number; out: number; untracked: number; activeProductsWithoutStockRecord: number }
-export interface OverviewReport { period: ReportPeriod; reservationsCreated: Record<string, number>; openNow: Record<string, number>; collected: CurrencyMap; paymentsNet: CurrencyMap; stock: StockCounts; activeProducts: number; newCustomers: number }
+export interface OverviewReport { /** What open orders wait for (payment, collection, dispatch, delivery, a new attempt); absent on an older API. */ openWork?: Record<string, number>; period: ReportPeriod; reservationsCreated: Record<string, number>; openNow: Record<string, number>; collected: CurrencyMap; paymentsNet: CurrencyMap; stock: StockCounts; activeProducts: number; newCustomers: number }
 export interface SalesReport { period: ReportPeriod; groupBy: string; buckets: { start: string; collected: CurrencyMap; reservations: number }[]; totals: CurrencyMap; reservations: number }
 export interface PaymentBucket { start?: string; received: CurrencyMap; reversed: CurrencyMap; adjustments: CurrencyMap; net: CurrencyMap }
 /** `receivedByMethod`: money received in the period by how it was paid ("CASH_AT_PICKUP", "STRIPE_CHECKOUT"), per currency. */

@@ -40,10 +40,10 @@ export function ProductList() {
   const hasFilters = !!(q || status || categoryId || currency || stock);
 
   const priceLines = (p: AdminProductSummary) => p.prices.filter((x) => x.active).map((x) => (
-    <p key={x.currency} className="text-caption">
+    <p key={x.currency} className="text-caption flex flex-wrap items-baseline gap-x-1">
       <span className="font-semibold text-ink">{money(x.sale ?? x.retail, x.currency)}</span>
-      {x.sale && <span className="ml-1 text-ink-muted line-through">{money(x.retail, x.currency)}</span>}
-      {x.wholesaleEnabled && x.tiers.length > 0 && <span className="ml-1 font-semibold text-ochre-800">· {t("admin.products.wholesaleFrom", { qty: x.tiers[0].minQuantity })}</span>}
+      {x.sale && <span className="text-ink-muted line-through">{money(x.retail, x.currency)}</span>}
+      {x.wholesaleEnabled && x.tiers.length > 0 && <span className="font-semibold text-ochre-800">· {t("admin.products.wholesaleFrom", { qty: x.tiers[0].minQuantity })}</span>}
     </p>
   ));
   const stockKey = (state: string): "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "NO_STOCK_RECORD" =>
