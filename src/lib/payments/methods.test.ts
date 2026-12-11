@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toCapabilities } from "./capabilities";
-import { methodLabelKey, offeredMethods, orderPaymentField, selectedMethod } from "./methods";
+import { byPaymentTiming, methodLabelKey, offeredMethods, orderPaymentField, selectedMethod } from "./methods";
 
 describe("checkout payment methods: only what the server lists", () => {
   it("shows nothing the server did not list, and drops unknown names", () => {
@@ -33,5 +33,19 @@ describe("payment capabilities with home delivery", () => {
   });
   it("is closed, and lists nothing, when neither way of receiving is open", () => {
     expect(toCapabilities({ ...base, summary: "NONE", fulfillment: { pickup: false, delivery: false }, methods: [{ method: "MONCASH" }] })).toMatchObject({ mode: "closed", deliveryOpen: false, methods: [] });
+  });
+});
+
+describe("paying online and paying later are two choices side by side", () => {
+  it("groups what the server offers, online first, and keeps both", () => {
+    expect(byPaymentTiming(["STRIPE_CHECKOUT", "MONCASH", "CASH_AT_PICKUP"])).toEqual([
+      { timing: "online", methods: ["STRIPE_CHECKOUT", "MONCASH"] },
+      { timing: "later", methods: ["CASH_AT_PICKUP"] },
+    ]);
+  });
+  it("shows only the way that exists, and nothing when there is none", () => {
+    expect(byPaymentTiming(["CASH_ON_DELIVERY"])).toEqual([{ timing: "later", methods: ["CASH_ON_DELIVERY"] }]);
+    expect(byPaymentTiming(["NATCASH"])).toEqual([{ timing: "online", methods: ["NATCASH"] }]);
+    expect(byPaymentTiming([])).toEqual([]);
   });
 });

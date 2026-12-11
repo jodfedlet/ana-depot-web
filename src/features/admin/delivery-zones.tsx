@@ -100,7 +100,7 @@ function Service({ data, manage, onChanged }: { data: AdminZones; manage: boolea
   const toggle = async () => {
     const current = settings.data;
     if (!current) return;
-    const result = await save.run(() => saveCheckoutSettings({ deliveryEnabled: !on, cashAtPickup: current.cashAtPickup, cashOnDelivery: current.cashOnDelivery, version: current.version }));
+    const result = await save.run(() => saveCheckoutSettings({ deliveryEnabled: !on, cashAtPickup: current.cashAtPickup, cashOnDelivery: current.cashOnDelivery, cardPayments: current.cardPayments, version: current.version }));
     setConfirm(false);
     if (!result.ok) return;
     toast.show({ tone: "success", message: t("adminDelivery.service.saved") });

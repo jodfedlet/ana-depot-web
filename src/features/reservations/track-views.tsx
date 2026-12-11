@@ -189,7 +189,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
         <div className="space-y-6">
           <SectionCard title={t("track.detail.payment")}>
             <dl className="text-label space-y-2 font-normal">
-              <div className="flex items-center justify-between gap-3"><dt className="text-ink-soft">{t("track.detail.paymentStatus")}</dt><dd><PaymentStatusBadge status={view.payment.status} /></dd></div>
+              <div className="flex items-center justify-between gap-3"><dt className="text-ink-soft">{t("track.detail.paymentStatus")}</dt><dd><PaymentStatusBadge status={view.payment.status} due={{ method: view.order?.paymentMethod, order: view.status }} /></dd></div>
             </dl>
             <div className="mt-3 border-t border-line pt-3"><PaymentBalances balances={view.balances} /></div>
             <div className="mt-3 border-t border-line pt-3">

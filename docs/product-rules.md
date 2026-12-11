@@ -22,6 +22,8 @@ An order (the code says *reservation*) buys products to be delivered or picked u
 1. The customer chooses products in one currency, HTG or USD.
 2. They choose home delivery (only where an active zone covers the address; the server gives the fee) or store pickup.
 3. They choose a payment method the server offers: card (Stripe, only when configured), MonCash or NatCash (receipt checked by staff), cash on delivery, or cash at pickup. A redirect back from a payment page is not proof of payment.
+
+   Paying online and ordering now to pay later (cash on delivery or at pickup) exist side by side: neither replaces the other, and cash orders need no online provider. Staff switch card, cash on delivery and cash at pickup (and MonCash/NatCash) each on its own. With every method off the shop takes no orders and says so.
 4. The server checks stock, prices, the fee and guest limits, then holds the units. The order is `PENDING_REVIEW` until the shop confirms or refuses it.
 5. After confirmation it is prepared, then picked up, or sent out and delivered. It is completed only once paid in full.
 

@@ -24,7 +24,7 @@ import { useTermsPolicy } from "@/lib/api/terms-hooks";
 import { loginPath } from "@/lib/auth/paths";
 import { useSession } from "@/lib/auth/use-session";
 import { departmentNames, type FulfillmentMethod } from "@/lib/delivery/types";
-import { methodLabelKey, offeredMethods, orderPaymentField, selectedMethod, type CheckoutMethod } from "@/lib/payments/methods";
+import { byPaymentTiming, isPayLater, methodLabelKey, offeredMethods, orderPaymentField, selectedMethod, type CheckoutMethod } from "@/lib/payments/methods";
 import { useOnline } from "@/lib/pwa/store";
 import { rememberAccess, rememberSubmitted } from "@/lib/reservations/access-store";
 import { clearPending, keyFor } from "@/lib/reservations/pending-submit";
@@ -349,16 +349,17 @@ export function CheckoutFlow() {
               {priced.error != null && <ApiErrorState className="py-4" error={priced.error} onRetry={priced.reload} />}
               {priced.loading && <div role="status" aria-label={t("common.loading")}><Skeleton className="h-24 w-full" /></div>}
               {quote && methods.length === 0 && <Alert tone="warning" live="polite">{t("reserve.pay.none")} <Link href="/info/contact" className="font-semibold underline underline-offset-2">{t("product.closedContact")}</Link></Alert>}
-              {methods.length > 0 && (
-                <fieldset className="grid gap-3">
-                  <legend className="sr-only">{t("reserve.pay.title")}</legend>
-                  {methods.map((m) => (
+              {byPaymentTiming(methods).map((group) => (
+                <fieldset key={group.timing} data-testid={`pay-${group.timing}`} className="grid gap-3">
+                  <legend className="text-h3 mb-1">{t(`reserve.pay.${group.timing}Title`)}</legend>
+                  <p className="text-label font-normal text-ink-soft">{t(`reserve.pay.${group.timing}Text`)}</p>
+                  {group.methods.map((m) => (
                     <ChoiceCard key={m} name="payment-method" checked={method === m} onSelect={() => { setMethodChoice(m); setMethodError(false); }} icon={<MethodIcon method={m} />} title={t(methodLabelKey(m))}>
                       {t(`reserve.pay.desc.${m}`)}
                     </ChoiceCard>
                   ))}
                 </fieldset>
-              )}
+              ))}
               {methodError && !method && <p role="alert" className="text-caption font-medium text-danger-fg">{t("reserve.pay.required")}</p>}
               <div className="flex flex-wrap gap-3">
                 <Button size="lg" disabled={!quote || methods.length === 0} onClick={() => { if (!method) { setMethodError(true); return; } setSubmitError(undefined); setStep("review"); }}>{t("reserve.pay.continue")}</Button>
@@ -395,6 +396,7 @@ export function CheckoutFlow() {
                   <>
                     <p className="text-label flex items-center gap-2 font-semibold"><MethodIcon method={method} className="size-4 text-brand-700" />{t(methodLabelKey(method))}</p>
                     <p className="text-label mt-1 font-normal text-ink-soft">{t(`reserve.pay.desc.${method}`)}</p>
+                    {isPayLater(method) && <p className="text-label mt-1 font-semibold">{t("reserve.pay.laterReview")}</p>}
                   </>
                 )}
               </SectionCard>

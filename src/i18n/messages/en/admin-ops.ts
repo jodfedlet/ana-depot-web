@@ -83,7 +83,7 @@ export const adminOps: typeof fr = {
     currenciesTitle: "Currencies",
     currenciesText: "HTG and USD are sold from launch. Each product has its price in each currency; there is no exchange rate.",
     paymentsTitle: "Payment methods",
-    paymentsText: "Choose the methods offered to customers: cash at pickup or on delivery, MonCash and NatCash (offered only with a valid Haitian number). Card payment depends on the Stripe account configured on the server.",
+    paymentsText: "Choose the methods offered to customers: cash at pickup or on delivery, MonCash and NatCash (offered only with a valid Haitian number). Card is offered from here too, once the Stripe account is configured on the server.",
     notificationsTitle: "Customer notifications",
     notificationsStatus: "Email configured by default",
     notificationsText: "Order confirmations and updates are sent by email when the customer's address is available.",

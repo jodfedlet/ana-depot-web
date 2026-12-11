@@ -372,7 +372,7 @@ await run("tracking", async () => {
   const t = await bodyText(page);
   check("digits-only phone matching + case/space-insensitive reference opens the reservation", t.includes(guestRef) && /Reçue/.test(t));
   check("tracking shows products, quantities and amounts in the order's currency", t.includes("Casserole en aluminium") && t.includes("T-shirt en coton") && t.includes(money(2800, "HTG")) && t.includes(money(5800, "HTG")));
-  check("tracking shows balances per currency (nothing paid yet)", /Reste à payer/.test(t) && t.includes(money(0, "HTG")) && /Non payée/.test(t));
+  check("tracking shows balances per currency (nothing paid yet)", /Reste à payer/.test(t) && t.includes(money(0, "HTG")) && /À payer au retrait/.test(t));
   check("tracking shows the pickup promised at submission", t.includes("1, rue de l'Essai") && /Horaires/.test(t));
   // Changed expectation (F4): the old check ("no customer cancellation policy") looked for a label that is not the button's, so it passed vacuously. Customer
   // cancellation of a pending/confirmed order is decided and implemented (CLAUDE.md, customer-cancellation suite): a pending order offers it.
@@ -418,7 +418,7 @@ await run("lifecycle", async () => {
   const apiOnly = ['"author"', '"actor"', '"visibility"', '"ledger', '"customerId"', '"reasonNote"'];
   const leaked = [...bad.filter((b) => fullDom.includes(b)), ...[...bad, ...apiOnly].filter((b) => lookupBodies.some((x) => x.includes(b)))];
   check("internal notes, staff identity and ids are absent from the page AND from the API response", lookupBodies.length > 0 && leaked.length === 0, leaked.join(","));
-  check("payments are not shown as made because the reservation was accepted", /Non payée/.test(t));
+  check("payments are not shown as made because the reservation was accepted", /À payer au retrait/.test(t) && /Reste à payer/.test(t));
   check("staff marks it ready", (await admin("POST", `/admin/reservations/${id}/ready`, {}, key())).status === 200);
   t = await open();
   check("customer sees 'Prête à retirer' with the pickup instructions of the snapshot", /Prête à retirer/.test(t) && /Vos produits sont prêts/.test(t));

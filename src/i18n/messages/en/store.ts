@@ -31,7 +31,9 @@ export const store: typeof fr = {
     label: "Displayed currency",
   },
   payNotice: {
-    methods: "Payment methods offered: {list}.",
+    online: "Pay online: {list}.",
+    later: "Order now, pay later: {list}.",
+    orLater: "Or order now and pay later: {list}.",
     generic: "The payment methods offered are shown when you order.",
   },
   site: {

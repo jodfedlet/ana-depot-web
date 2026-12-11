@@ -14,7 +14,7 @@ export const customer: typeof fr = {
     cancelled: "Cancelled",
     expired: "Expired",
   },
-  paymentStatus: { unpaid: "Unpaid", partial: "Partly paid", paid: "Paid" },
+  paymentStatus: { unpaid: "Unpaid", partial: "Partly paid", paid: "Paid", dueOnDelivery: "To pay on delivery", dueAtPickup: "To pay at pickup" },
   paymentMethod: { cash_at_pickup: "Cash on pickup", stripe_checkout: "Card online (Stripe)", moncash: "MonCash", natcash: "NatCash", other: "Other method", cash_on_delivery: "Cash on delivery" },
   manualPay: {
     method: { MONCASH: "MonCash", NATCASH: "NatCash" },
@@ -191,7 +191,12 @@ export const customer: typeof fr = {
     pay: {
       title: "How would you like to pay?",
       required: "Choose a payment method.",
-      none: "No payment method is available for this order.",
+      onlineTitle: "Pay online now",
+      onlineText: "You pay as soon as the order is placed.",
+      laterTitle: "Order now, pay later",
+      laterText: "Nothing is paid online: you pay when you receive or collect the order.",
+      laterReview: "Nothing to pay now.",
+      none: "No payment method is available for this order right now: nothing has been sent. Change how you receive the order or contact the store.",
       desc: {
         STRIPE_CHECKOUT: "Right after ordering, on Stripe's secure page.",
         MONCASH: "In the MonCash app after ordering, then you send the receipt. The store checks the payment.",
