@@ -1,7 +1,7 @@
 /**
  * Online store journeys in a real browser, customer AND staff screens: home delivery and store pickup, card (LOCAL FAKE gateway), cash on delivery, cash at pickup,
- * an address outside every zone, a disabled payment method, a failed card payment, a zone created by staff showing its fee at checkout, and tracking that follows
- * what staff do.
+ * an address outside every zone, a disabled payment method, a failed card payment, a zone created by staff showing its fee at checkout, tracking that follows what
+ * staff do, ordering with online payment switched off, and the shop with every payment method switched off.
  *
  * Needs the disposable stack (e2e/stack/up.sh) seeded with seed.py, plus `ana-depot-api/dev/fake-stripe.mjs` wired to the API (api.override.env) and a web build with
  * VITE_CHECKOUT_TEST_ORIGIN. FAKE_STRIPE_URL names the fake (default http://127.0.0.1:9199). It proves nothing about real Stripe.
@@ -111,7 +111,7 @@ await scenario("H. Staff creates a zone and opens delivery", async () => {
   await snap(staff, "admin-delivery-on");
   await go(staff, "/admin/settings");
   await staff.getByRole("checkbox", { name: "Accepter les espèces à la livraison" }).check();
-  await click(staff, "Enregistrer les espèces");
+  await click(staff, "Enregistrer les paiements");
   await snap(staff, "admin-settings-payments");
   const info = await (await fetch(`${env.API}/api/v1/store/delivery`)).json();
   check("the public store lists the new zone with its fees", info.enabled === true && info.zones.some((z) => z.name === "Port-au-Prince centre" && z.rates.length === 2), JSON.stringify(info).slice(0, 160));
@@ -137,6 +137,8 @@ await scenario("A. Online payment (fake gateway) and home delivery, to Delivered
   await click(page, "Continuer vers le paiement");
   const offered = await methodsShown(page);
   check("delivery in USD offers card and cash on delivery, not cash at pickup", /Carte/.test(offered) && /à la livraison/.test(offered) && !/au retrait/.test(offered), offered);
+  check("both ways are offered side by side: pay online now, or order now and pay later",
+    /Payer en ligne maintenant/.test(await page.getByTestId("pay-online").innerText()) && /Commander maintenant, payer plus tard/.test(await page.getByTestId("pay-later").innerText()));
   await choose(page, "payment-method", "Carte");
   await snap(page, "checkout-payment-desktop");
   await click(page, "Vérifier ma commande");
@@ -314,7 +316,7 @@ await scenario("F. A disabled payment method is neither shown nor accepted", asy
   await go(staff, "/admin/settings");
   const box = staff.getByRole("checkbox", { name: "Accepter les espèces au retrait" });
   await box.uncheck();
-  await click(staff, "Enregistrer les espèces");
+  await click(staff, "Enregistrer les paiements");
   const { ctx, page } = await newPage(browser);
   const last = `Foxtrot${run}`;
   await buy(page, "tapis-de-sol", { direct: true });
@@ -335,7 +337,69 @@ await scenario("F. A disabled payment method is neither shown nor accepted", asy
   await ctx.close();
   await go(staff, "/admin/settings");
   await staff.getByRole("checkbox", { name: "Accepter les espèces au retrait" }).check();
-  await click(staff, "Enregistrer les espèces");
+  await click(staff, "Enregistrer les paiements");
+});
+
+// ------------------------------------------------------------------ J + K: the switches staff have over how orders are paid
+/** Sets payment switches on the settings screen; the others stay as they are. */
+const paymentSwitches = async (wanted) => {
+  await go(staff, "/admin/settings");
+  for (const [name, on] of Object.entries(wanted)) await staff.getByRole("checkbox", { name }).setChecked(on);
+  await click(staff, "Enregistrer les paiements");
+};
+const CARD = "Proposer la carte en ligne", AT_PICKUP = "Accepter les espèces au retrait", ON_DELIVERY = "Accepter les espèces à la livraison";
+
+await scenario("J. Online payment switched off: orders are still placed and paid on receipt", async () => {
+  await paymentSwitches({ [CARD]: false });
+  await snap(staff, "admin-settings-card-off");
+  for (const [last, receive, cash, method, due] of [[`Juliet${run}`, "Livraison à domicile", "à la livraison", "CASH_ON_DELIVERY", "À payer à la livraison"], [`Kilo${run}`, "Retrait au magasin", "au retrait", "CASH_AT_PICKUP", "À payer au retrait"]]) {
+    const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+    await buy(page, "marteau-de-menuisier", { currency: "USD", direct: true });   // the currency card could charge
+    await contact(page, last, uniqPhone());
+    await choose(page, "fulfillment", receive);
+    if (method === "CASH_ON_DELIVERY") await address(page, "Ouest", "Port-au-Prince");
+    await click(page, "Continuer vers le paiement");
+    await methodsShown(page);
+    check(`${method}: only "order now, pay later" is shown`, (await page.getByTestId("pay-online").count()) === 0 && (await page.getByTestId("pay-later").count()) === 1);
+    await choose(page, "payment-method", cash);
+    await snap(page, `checkout-pay-later-${method.toLowerCase()}-phone`);
+    await click(page, "Vérifier ma commande");
+    await accept(page);
+    check(`${method}: the review says nothing is paid now`, /Rien à payer maintenant/.test(await bodyText(page)));
+    await click(page, "Passer la commande");
+    const reference = await confirmationReference(page);
+    const placed = await order(reference);
+    const attempts = (await admin("GET", `/admin/payment-attempts?reservationId=${placed.id}`)).body.items;
+    check(`${method}: the order is unpaid and no online payment was started`, placed.paymentStatus === "UNPAID" && placed.paymentMethod === method && attempts.length === 0, `${placed.paymentStatus} ${placed.paymentMethod} ${attempts.length}`);
+    const text = await tracking(page, reference);
+    check(`${method}: tracking says when it is paid, not that a payment failed`, text.includes(due) && !/Non payée|échoué/.test(text));
+    await snap(page, `tracking-pay-later-${method.toLowerCase()}-phone`);
+    await ctx.close();
+  }
+  await paymentSwitches({ [CARD]: true });
+});
+
+await scenario("K. Every payment method off: the shop says it takes no orders, and takes none", async () => {
+  await paymentSwitches({ [CARD]: false, [AT_PICKUP]: false, [ON_DELIVERY]: false });
+  const before = (await admin("GET", "/admin/reservations?size=1")).body.totalItems;
+  const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+  await buy(page, "tapis-de-sol");   // browsing and the cart still work
+  await go(page, "/cart");
+  await page.getByTestId("ordering-closed").waitFor();
+  check("the cart says online orders are suspended", /suspendues/.test(await page.getByTestId("ordering-closed").innerText()));
+  check("checkout cannot be started from the cart", await page.getByRole("button", { name: "Passer à la caisse" }).isDisabled());
+  await snap(page, "cart-no-payment-method-phone");
+  await go(page, "/reserve");
+  await contact(page, `Lima${run}`, uniqPhone());
+  await choose(page, "fulfillment", "Retrait au magasin");
+  await click(page, "Continuer vers le paiement");
+  await until(async () => /rien n'a été envoyé/.test(await bodyText(page)), { timeout: 10000 });
+  check("a direct visit to checkout cannot place the order either", await page.getByRole("button", { name: "Vérifier ma commande" }).isDisabled());
+  await snap(page, "checkout-no-payment-method-phone");
+  const after = (await admin("GET", "/admin/reservations?size=1")).body.totalItems;
+  check("no order was created", typeof before === "number" && after === before, `${before} -> ${after}`);
+  await ctx.close();
+  await paymentSwitches({ [CARD]: true, [AT_PICKUP]: true, [ON_DELIVERY]: true });
 });
 
 // ------------------------------------------------------------------ the administration screens, desktop and phone

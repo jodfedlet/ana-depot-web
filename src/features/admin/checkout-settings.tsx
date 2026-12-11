@@ -12,10 +12,10 @@ import { getCheckoutSettings, saveCheckoutSettings } from "@/lib/api/admin/endpo
 import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { announceAdminChange } from "@/lib/api/admin/signals";
 
-/** Home delivery on or off, and the cash the store accepts. One record on the server: each screen changes its own fields and sends back the others as read. */
+/** Home delivery on or off, the cash the store accepts and whether card is offered. One record on the server: each screen changes its own fields and sends back the others as read. */
 export const useCheckoutSettings = (enabled = true) => useAdminResource(enabled ? "checkout-settings" : null, (signal) => getCheckoutSettings({ signal }));
 
-/** Cash at pickup, cash on delivery and the (read-only) state of card payment. For people who may change store settings. */
+/** Cash at pickup, cash on delivery and the card switch, each on its own, with the state of the card provider. For people who may change store settings. */
 export function CashSettings() {
   const t = useT();
   const res = useCheckoutSettings();
@@ -30,13 +30,14 @@ function CashForm({ settings, reload }: { settings: CheckoutSettingsDto; reload:
   const save = useAction();
   const [atPickup, setAtPickup] = useState(settings.cashAtPickup);
   const [onDelivery, setOnDelivery] = useState(settings.cashOnDelivery);
-  const dirty = atPickup !== settings.cashAtPickup || onDelivery !== settings.cashOnDelivery;
+  const [cardOn, setCardOn] = useState(settings.cardPayments);
+  const dirty = atPickup !== settings.cashAtPickup || onDelivery !== settings.cashOnDelivery || cardOn !== settings.cardPayments;
   const card = settings.card.status === "AVAILABLE" ? t("adminDelivery.checkout.cardAvailable", { currencies: settings.card.currencies.join(", ") })
     : t(settings.card.status === "DISABLED" ? "adminDelivery.checkout.cardDisabled" : "adminDelivery.checkout.cardUnavailable");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = await save.run(() => saveCheckoutSettings({ deliveryEnabled: settings.deliveryEnabled, cashAtPickup: atPickup, cashOnDelivery: onDelivery, version: settings.version }));
+    const result = await save.run(() => saveCheckoutSettings({ deliveryEnabled: settings.deliveryEnabled, cashAtPickup: atPickup, cashOnDelivery: onDelivery, cardPayments: cardOn, version: settings.version }));
     if (!result.ok) return;
     toast.show({ tone: "success", message: t("adminDelivery.checkout.saved") });
     announceAdminChange();
@@ -50,7 +51,8 @@ function CashForm({ settings, reload }: { settings: CheckoutSettingsDto; reload:
       <Checkbox label={t("adminDelivery.checkout.cashOnDelivery")} description={t("adminDelivery.checkout.cashOnDeliveryHint")} checked={onDelivery} onChange={(e) => setOnDelivery(e.target.checked)} />
       {!atPickup && !onDelivery && <Alert tone="warning">{t("adminDelivery.checkout.noneWarning")}</Alert>}
       <div className="border-t border-line pt-4">
-        <p className="text-label flex flex-wrap items-center gap-2 font-semibold">{t("adminDelivery.checkout.card")}<Badge tone={settings.card.status === "AVAILABLE" ? "success" : "neutral"}>{card}</Badge></p>
+        <Checkbox label={t("adminDelivery.checkout.cardOffer")} checked={cardOn} onChange={(e) => setCardOn(e.target.checked)} />
+        <p className="text-label mt-2 flex flex-wrap items-center gap-2 font-semibold">{t("adminDelivery.checkout.card")}<Badge tone={settings.card.status === "AVAILABLE" ? "success" : "neutral"}>{card}</Badge></p>
         <p className="text-caption mt-1 text-ink-muted">{t("adminDelivery.checkout.cardNote")}</p>
       </div>
       <ActionError error={save.error} onReload={reload} />

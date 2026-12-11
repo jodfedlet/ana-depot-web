@@ -15,7 +15,7 @@ export const customer: typeof frCustomer = {
     cancelled: "Anile",
     expired: "Ekspire",
   },
-  paymentStatus: { unpaid: "Pa peye", partial: "Peye yon pati", paid: "Peye nèt" },
+  paymentStatus: { unpaid: "Pa peye", partial: "Peye yon pati", paid: "Peye nèt", dueOnDelivery: "Pou peye nan livrezon", dueAtPickup: "Pou peye lè w vin pran l" },
   paymentMethod: { cash_at_pickup: "Lajan kach le w vin pran l", stripe_checkout: "Kat sou entènèt (Stripe)", moncash: "MonCash", natcash: "NatCash", other: "Lòt fason", cash_on_delivery: "Lajan kach nan livrezon" },
   manualPay: {
     method: { MONCASH: "MonCash", NATCASH: "NatCash" },
@@ -192,7 +192,12 @@ export const customer: typeof frCustomer = {
     pay: {
       title: "Kòman ou vle peye ?",
       required: "Chwazi yon mwayen pou peye.",
-      none: "Pa gen mwayen pou peye ki disponib pou kòmand sa a.",
+      onlineTitle: "Peye sou entènèt kounye a",
+      onlineText: "Ou peye kòmand lan touswit apre w fin pase l.",
+      laterTitle: "Kòmande kounye a, peye pita",
+      laterText: "Ou pa peye anyen sou entènèt : w ap peye lè w resevwa kòmand lan oswa lè w vin pran l.",
+      laterReview: "Pa gen anyen pou peye kounye a.",
+      none: "Pa gen mwayen pou peye ki disponib pou kòmand sa a kounye a : nou pa voye anyen. Chanje fason w ap resevwa kòmand lan oswa kontakte magazen an.",
       desc: {
         STRIPE_CHECKOUT: "Touswit apre kòmand lan, sou paj sekirize Stripe la.",
         MONCASH: "Nan aplikasyon MonCash apre kòmand lan, epi w voye resi a. Magazen an verifye peman an.",

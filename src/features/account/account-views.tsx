@@ -143,7 +143,7 @@ function ReservationRow({ r }: { r: CustomerReservation }) {
           <p className="text-caption text-ink-soft">{fmt.date(r.createdAt, "short")} · {t("account.reservations.items", { count: itemCount(r) })}</p>
           <p className="text-caption mt-1 text-ink-soft">{t(`statusPanel.nextText.${r.status}` as MessageKey)}</p>
         </div>
-        <div className="hidden sm:block"><PaymentStatusBadge status={r.payment.status} /></div>
+        <div className="hidden sm:block"><PaymentStatusBadge status={r.payment.status} due={{ method: r.order?.paymentMethod, order: r.status }} /></div>
         <ReservationStatusBadge status={r.status} order={r.order} />
         <p className="text-label hidden w-32 text-right sm:block"><MoneyTotals totals={r.totals} /></p>
         <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-ink-muted sm:ml-0" />

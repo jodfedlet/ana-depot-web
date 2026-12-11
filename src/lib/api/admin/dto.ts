@@ -164,6 +164,6 @@ export interface ZoneRateDto { currency: string; fee: string; minimumOrder: stri
 export interface ZoneRequest { version?: number; name: string; status: ZoneStatusDto; areas: ZoneAreaDto[]; rates: ZoneRateDto[]; minDays: number | null; maxDays: number | null; deliveryDays: string[]; notes: Record<string, string> }
 export interface AdminZone extends Omit<ZoneRequest, "version"> { id: string; version: number; createdAt: string; updatedAt: string; openOrders: number; totalOrders: number }
 export interface AdminZones { deliveryEnabled: boolean; zones: AdminZone[] }
-export interface CheckoutSettingsRequest { deliveryEnabled: boolean; cashAtPickup: boolean; cashOnDelivery: boolean; version: number | null }
+export interface CheckoutSettingsRequest { deliveryEnabled: boolean; cashAtPickup: boolean; cashOnDelivery: boolean; cardPayments: boolean; version: number | null }
 /** `card` is reported by the server's environment: it cannot be switched on from here. */
 export interface CheckoutSettingsDto extends CheckoutSettingsRequest { updatedAt: string | null; card: { status: "AVAILABLE" | "DISABLED" | "TEMPORARILY_UNAVAILABLE"; currencies: string[] } }

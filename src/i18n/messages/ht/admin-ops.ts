@@ -83,7 +83,7 @@ export const adminOps: typeof frAdminOps = {
     currenciesTitle: "Monnen",
     currenciesText: "Yo vann an HTG ak an USD depi lansman an. Chak pwodwi gen pri li nan chak monnen; pa gen okenn to chanj.",
     paymentsTitle: "Mòd peman",
-    paymentsText: "Chwazi fason kliyan yo ka peye: lajan kach nan retrè oswa nan livrezon, MonCash ak NatCash (sèlman ak yon nimewo ayisyen valab). Kat la depann de kont Stripe ki konfigire sou sèvè a.",
+    paymentsText: "Chwazi fason kliyan yo ka peye: lajan kach nan retrè oswa nan livrezon, MonCash ak NatCash (sèlman ak yon nimewo ayisyen valab). Ou ka ofri kat la isit la tou, depi kont Stripe la konfigire sou sèvè a.",
     notificationsTitle: "Notifikasyon pou kliyan yo",
     notificationsStatus: "Imèl konfigire pa defo",
     notificationsText: "Konfimasyon ak mizajou kòmand yo voye pa imèl lè adrès kliyan an disponib.",

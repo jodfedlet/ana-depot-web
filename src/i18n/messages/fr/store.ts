@@ -30,7 +30,9 @@ export const store = {
     label: "Devise affichée",
   },
   payNotice: {
-    methods: "Moyens de paiement proposés : {list}.",
+    online: "Paiement en ligne : {list}.",
+    later: "Commandez maintenant, payez plus tard : {list}.",
+    orLater: "Ou commandez maintenant et payez plus tard : {list}.",
     generic: "Les moyens de paiement proposés sont affichés au moment de commander.",
   },
   site: {

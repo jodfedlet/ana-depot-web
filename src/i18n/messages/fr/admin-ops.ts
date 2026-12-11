@@ -81,7 +81,7 @@ export const adminOps = {
     currenciesTitle: "Devises",
     currenciesText: "HTG et USD sont vendus dès le lancement. Chaque produit a son prix dans chaque devise ; il n'y a aucun taux de change.",
     paymentsTitle: "Modes de paiement",
-    paymentsText: "Choisissez les modes proposés aux clients : espèces au retrait ou à la livraison, MonCash et NatCash (proposés seulement avec un numéro haïtien valide). La carte dépend du compte Stripe configuré sur le serveur.",
+    paymentsText: "Choisissez les modes proposés aux clients : espèces au retrait ou à la livraison, MonCash et NatCash (proposés seulement avec un numéro haïtien valide). La carte se propose ici aussi, une fois le compte Stripe configuré sur le serveur.",
     notificationsTitle: "Notifications aux clients",
     notificationsStatus: "Email configuré par défaut",
     notificationsText: "Les confirmations et mises à jour des commandes sont envoyées par e-mail lorsque l'adresse du client est disponible.",

@@ -12,7 +12,7 @@ export const customer = {
     cancelled: "Annulée",
     expired: "Expirée",
   },
-  paymentStatus: { unpaid: "Non payée", partial: "Partiellement payée", paid: "Payée" },
+  paymentStatus: { unpaid: "Non payée", partial: "Partiellement payée", paid: "Payée", dueOnDelivery: "À payer à la livraison", dueAtPickup: "À payer au retrait" },
   paymentMethod: { cash_at_pickup: "Espèces au retrait", stripe_checkout: "Carte en ligne (Stripe)", moncash: "MonCash", natcash: "NatCash", other: "Autre mode", cash_on_delivery: "Espèces à la livraison" },
   manualPay: {
     method: { MONCASH: "MonCash", NATCASH: "NatCash" },
@@ -189,7 +189,12 @@ export const customer = {
     pay: {
       title: "Comment voulez-vous payer ?",
       required: "Choisissez un moyen de paiement.",
-      none: "Aucun moyen de paiement n'est disponible pour cette commande.",
+      onlineTitle: "Payer en ligne maintenant",
+      onlineText: "Vous réglez la commande dès qu'elle est passée.",
+      laterTitle: "Commander maintenant, payer plus tard",
+      laterText: "Aucun paiement en ligne : vous payez quand vous recevez ou retirez la commande.",
+      laterReview: "Rien à payer maintenant.",
+      none: "Aucun moyen de paiement n'est disponible pour cette commande pour le moment : rien n'a été envoyé. Changez la façon de recevoir la commande ou contactez le magasin.",
       desc: {
         STRIPE_CHECKOUT: "Juste après la commande, sur la page sécurisée de Stripe.",
         MONCASH: "Dans l'application MonCash après la commande, puis vous envoyez le reçu. Le magasin vérifie le paiement.",

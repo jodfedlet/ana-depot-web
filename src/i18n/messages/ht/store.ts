@@ -32,7 +32,9 @@ export const store: typeof frStore = {
     label: "Monnen ki parèt la",
   },
   payNotice: {
-    methods: "Mwayen pou peye yo : {list}.",
+    online: "Peman sou entènèt : {list}.",
+    later: "Kòmande kounye a, peye pita : {list}.",
+    orLater: "Oswa kòmande kounye a epi peye pita : {list}.",
     generic: "W ap wè mwayen pou peye yo lè w ap kòmande.",
   },
   site: {

@@ -144,7 +144,7 @@ describe("date formatting", () => {
 });
 
 describe("payment messaging: a way to pay is named only when the backend lists it, and no sentence presents the store as pay-at-pickup only", () => {
-  // Sentences shown whatever the store has enabled: they must be true with any set of methods, so they name none. The enabled ones are listed at run time (payNotice.methods).
+  // Sentences shown whatever the store has enabled: they must be true with any set of methods, so they name none. The enabled ones are listed at run time (payNotice.online / later / orLater).
   const GENERAL = /^(announcement\.message|site\.description|payNotice\.generic|seo\.|home\.(hero|points|strip|receiving|delivery|pickup)\.|info\.howSteps\.|cart\.(note|reserve|guest)|product\.(buyNow|closedTitle|closedText|deliveryInfo|pickupAndPayment)|reserve\.confirmation\.|reserve\.review\.t)/;
   const METHOD = { fr: /\bcarte\b|Stripe|MonCash|NatCash|espèces/i, ht: /\bkat\b|Stripe|MonCash|NatCash|lajan kach/i, en: /\bcard\b|Stripe|MonCash|NatCash|\bcash\b/i };
 
@@ -153,7 +153,7 @@ describe("payment messaging: a way to pay is named only when the backend lists i
       const keys = Object.keys(flat).filter((k) => GENERAL.test(k));
       expect(keys.length).toBeGreaterThan(30);
       for (const k of keys) expect(flat[k], `${lang} ${k}`).not.toMatch(METHOD[lang]);
-      expect(flat["payNotice.methods"]).toContain("{list}");
+      for (const k of ["payNotice.online", "payNotice.later", "payNotice.orLater"]) expect(flat[k], `${lang} ${k}`).toContain("{list}");
     });
     it(`${lang}: card, cash at pickup and cash on delivery are three different things`, () => {
       const card = flat["paymentMethod.stripe_checkout"];

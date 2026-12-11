@@ -13,7 +13,7 @@ import type { PickupInstructions, PickupLocation } from "@/lib/pickup/types";
 import type { DisplayLine } from "@/components/ui/order-lines";
 import type { CustomerEvent, CustomerOrderInfo, CustomerReservation } from "@/lib/reservations/customer-view";
 import { statusLabelKey } from "@/lib/reservations/stage";
-import { isCheckoutMethod, methodLabelKey } from "@/lib/payments/methods";
+import { isCheckoutMethod, isPayLater, methodLabelKey } from "@/lib/payments/methods";
 import type { EventType, PaymentStatus, ReservationStatus } from "@/lib/reservations/types";
 
 const statusTone: Record<ReservationStatus, Tone> = {
@@ -50,10 +50,13 @@ export function ReservationStatusBadge({ status, order, className }: { status: R
 
 const payTone: Record<PaymentStatus, Tone> = { unpaid: "neutral", partial: "warning", paid: "success" };
 const payIcon: Record<PaymentStatus, LucideIcon> = { unpaid: CircleDot, partial: Hourglass, paid: Check };
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+export function PaymentStatusBadge({ status, due }: { status: PaymentStatus; due?: { method: string | null | undefined; order: ReservationStatus } }) {
   const t = useT();
   const Icon = payIcon[status] ?? CircleDot;
-  return <Badge tone={payTone[status]}><Icon aria-hidden className="size-3.5 shrink-0" />{t(`paymentStatus.${status}`)}</Badge>;
+  // Nothing paid on an open cash order is what was agreed, so say when it is paid. A closed order is owed nothing and keeps the plain status.
+  const method = due && status === "unpaid" && !["rejected", "cancelled", "expired"].includes(due.order) ? due.method : null;
+  const label = isPayLater(method) ? t(method === "CASH_ON_DELIVERY" ? "paymentStatus.dueOnDelivery" : "paymentStatus.dueAtPickup") : t(`paymentStatus.${status}`);
+  return <Badge tone={payTone[status]}><Icon aria-hidden className="size-3.5 shrink-0" />{label}</Badge>;
 }
 
 /**
