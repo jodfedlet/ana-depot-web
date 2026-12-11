@@ -99,7 +99,7 @@ export function InfoBody({ slug }: { slug: InfoPageSlug }) {
   return (
     <div className="mt-6 space-y-6">
       <div className="text-body text-ink-soft"><PaymentNotice /></div>
-      {view.status === "disabled" && <Alert tone="warning">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
+      {view.status === "disabled" && <Alert tone="info">{lt(view.message) || t("pickup.unavailableDefault")}</Alert>}
       {view.status === "not_configured" && !loc?.addressLine && <Alert tone="info" title={t("pickup.notConfiguredTitle")}>{t("pickup.notConfiguredText")}</Alert>}
       {loc?.addressLine && instructions && (
         <div className="border-t border-ink pt-4">

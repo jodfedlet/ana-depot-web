@@ -6,7 +6,7 @@
  * Needs the disposable stack (e2e/stack/up.sh) seeded with seed.py, plus `ana-depot-api/dev/fake-stripe.mjs` wired to the API (api.override.env) and a web build with
  * VITE_CHECKOUT_TEST_ORIGIN. FAKE_STRIPE_URL names the fake (default http://127.0.0.1:9199). It proves nothing about real Stripe.
  */
-import { admin, bodyText, check, env, launch, newPage, overflow, pageErrors, results, section, settle, shot, until, uniqPhone } from "./lib.mjs";
+import { admin, bodyText, check, env, key, launch, newPage, overflow, pageErrors, results, section, settle, shot, until, uniqPhone } from "./lib.mjs";
 
 const FAKE = process.env.FAKE_STRIPE_URL ?? "http://127.0.0.1:9199";
 const run = Date.now().toString(36).slice(-5);
@@ -341,6 +341,79 @@ await scenario("F. A disabled payment method is neither shown nor accepted", asy
   await click(staff, "Enregistrer les paiements");
 });
 
+// ------------------------------------------------------------------ L + M: the shop changes while the customer is checking out
+/** The zone staff created in scenario H, read back through the staff API. */
+const theZone = async () => (await admin("GET", "/admin/delivery/zones")).body.zones.find((z) => z.name === "Port-au-Prince centre");
+const setZoneFee = async (currency, fee) => {
+  const zone = await theZone();
+  const body = { name: zone.name, status: zone.status, areas: zone.areas, rates: zone.rates.map((r) => (r.currency === currency ? { ...r, fee } : r)), minDays: zone.minDays, maxDays: zone.maxDays, deliveryDays: zone.deliveryDays, notes: zone.notes ?? {}, version: zone.version };
+  return admin("PUT", `/admin/delivery/zones/${zone.id}`, body);
+};
+
+await scenario("L. The delivery fee changes while the customer is at checkout: nothing is charged unseen", async () => {
+  const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+  const last = `Lima${run}`;
+  await buy(page, "casserole-en-aluminium");
+  await go(page, "/reserve");
+  await contact(page, last, uniqPhone());
+  await choose(page, "fulfillment", "Livraison à domicile");
+  await address(page, "Ouest", "Port-au-Prince");
+  const shown = await page.getByTestId("delivery-available").innerText();
+  check("the customer sees the zone's current fee", /250,00\s?HTG/.test(shown), shown);
+  await click(page, "Continuer vers le paiement");
+  await methodsShown(page);
+  await choose(page, "payment-method", "à la livraison");
+  await click(page, "Vérifier ma commande");
+  await accept(page);
+  const changed = await setZoneFee("HTG", "300.00");   // staff change the fee while the customer is on the last step
+  check("staff can change the zone's fee while orders are being placed", changed.status === 200, String(changed.status));
+  await click(page, "Passer la commande");
+  await until(async () => /frais de livraison ont changé/i.test(await bodyText(page)), { timeout: 15000 });
+  check("the customer is told the fee changed and no order was created", (await byName(last)).length === 0);
+  check("the new fee is shown before anything is confirmed", /300,00\s?HTG/.test(await page.getByTestId("delivery-available").innerText()));
+  await snap(page, "checkout-fee-changed-phone");
+  await click(page, "Continuer vers le paiement");
+  await methodsShown(page);
+  await choose(page, "payment-method", "à la livraison");
+  await click(page, "Vérifier ma commande");
+  await accept(page);
+  await click(page, "Passer la commande");
+  const reference = await confirmationReference(page);
+  const placed = await order(reference);
+  check("the order carries the fee the customer saw last", placed.delivery.fee === "300.00", JSON.stringify(placed.delivery ?? {}).slice(0, 120));
+  check("exactly one order exists for this customer", (await byName(last)).length === 1);
+  await setZoneFee("HTG", "250.00");
+  const later = await order(reference);
+  check("changing the fee afterwards does not touch the placed order", later.delivery.fee === placed.delivery.fee, `${placed.delivery.fee} -> ${later.delivery.fee}`);
+  await ctx.close();
+});
+
+await scenario("M. The last unit is sold while the customer is at checkout: no order, a clear message", async () => {
+  const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+  const last = `Mike${run}`;
+  const product = (await admin("GET", "/admin/products?q=casserole-en-aluminium")).body.items[0] ?? (await admin("GET", "/admin/products?q=Casserole")).body.items[0];
+  const position = (await admin("GET", `/admin/inventory?productId=${product.id}&size=50`)).body.items.find((i) => i.variantId == null);
+  const onHand = position.onHand;
+  await buy(page, "casserole-en-aluminium");
+  await go(page, "/reserve");
+  await contact(page, last, uniqPhone());
+  await choose(page, "fulfillment", "Retrait au magasin");
+  await click(page, "Continuer vers le paiement");
+  await methodsShown(page);
+  await choose(page, "payment-method", "au retrait");
+  await click(page, "Vérifier ma commande");
+  await accept(page);
+  const gone = await admin("POST", `/admin/inventory/${position.id}/adjustments`, { type: "RECOUNT", quantity: 0, reason: "COUNT", note: "e2e: the last unit was sold" }, key());
+  check("stock can be set to zero while the customer is on the last step", gone.status === 201, String(gone.status));
+  await click(page, "Passer la commande");
+  await until(async () => /stock ne suffit plus|n'est plus disponible/i.test(await bodyText(page)), { timeout: 15000 });
+  check("the customer is told nothing was ordered, and no order exists", /aucune commande n'a été créée/i.test(await bodyText(page)) && (await byName(last)).length === 0);
+  await snap(page, "checkout-stock-gone-phone");
+  const back = await admin("POST", `/admin/inventory/${position.id}/adjustments`, { type: "RECOUNT", quantity: onHand, reason: "COUNT", note: "e2e: stock restored" }, key());
+  check("the stock is restored for the other journeys", back.status === 201, String(back.status));
+  await ctx.close();
+});
+
 // ------------------------------------------------------------------ J + K: the switches staff have over how orders are paid
 /** Sets payment switches on the settings screen; the others stay as they are. */
 const paymentSwitches = async (wanted) => {
@@ -380,15 +453,15 @@ await scenario("J. Online payment switched off: orders are still placed and paid
   await paymentSwitches({ [CARD]: true });
 });
 
-await scenario("K. Every payment method off: the shop says it takes no orders, and takes none", async () => {
+await scenario("K. Every payment method off: no store-wide notice, checkout offers nothing to pay with, and no order is taken", async () => {
   await paymentSwitches({ [CARD]: false, [AT_PICKUP]: false, [ON_DELIVERY]: false });
   const before = (await admin("GET", "/admin/reservations?size=1")).body.totalItems;
   const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
   await buy(page, "tapis-de-sol");   // browsing and the cart still work
   await go(page, "/cart");
-  await page.getByTestId("ordering-closed").waitFor();
-  check("the cart says online orders are suspended", /suspendues/.test(await page.getByTestId("ordering-closed").innerText()));
-  check("checkout cannot be started from the cart", await page.getByRole("button", { name: "Passer à la caisse" }).isDisabled());
+  // Owner decision 2026-12-11: the storefront never broadcasts a suspension; the customer reaches checkout and the payment step says no method is offered.
+  check("the cart shows no suspension notice", (await page.getByTestId("ordering-closed").count()) === 0 && !/suspendu/i.test(await bodyText(page)));
+  check("checkout can be reached from the cart", await page.getByRole("link", { name: "Passer à la caisse" }).isVisible());
   await snap(page, "cart-no-payment-method-phone");
   await go(page, "/reserve");
   await contact(page, `Lima${run}`, uniqPhone());

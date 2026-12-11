@@ -105,7 +105,7 @@ export function ConfirmationView({ reference }: { reference: string }) {
         </ol>
       </section>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <SectionCard title={t("reserve.review.items")}>
           <OrderLines lines={orderLinesOf(view)} />
           <OrderSummary className="mt-4 border-t border-line pt-3" subtotal={subtotal} fee={view.order?.delivery?.fee ?? null} total={view.totals[0]} />

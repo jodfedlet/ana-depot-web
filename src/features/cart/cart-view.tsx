@@ -18,7 +18,6 @@ import { formatMoney } from "@/lib/money";
 import { useCart } from "@/lib/stores/cart-store";
 import { useOnline } from "@/lib/pwa/store";
 import { PaymentNotice } from "@/features/reservations/payment-notice";
-import { OrderingClosedNotice, useOrdering } from "@/features/reservations/ordering";
 
 export function CartView() {
   const t = useT();
@@ -28,7 +27,6 @@ export function CartView() {
   const toast = useToast();
   const check = useCartCheck(cart.lines);
   const online = useOnline();
-  const ordering = useOrdering();
   const issues = check.issues;
 
   if (!cart.ready) return <CartSkeleton />;
@@ -41,7 +39,7 @@ export function CartView() {
     );
   }
 
-  const blocked = Object.keys(issues).length > 0 || cart.mixedCurrency || ordering.closed;
+  const blocked = Object.keys(issues).length > 0 || cart.mixedCurrency;
   const currencies = [...new Set(cart.lines.map((line) => line.unitPrice.currency))];
   const changed = Object.values(issues).some((i) => i.kind === "changed");
   const shortage = Object.values(issues).some((i) => i.kind === "unavailable" || i.kind === "insufficient");
@@ -115,7 +113,6 @@ export function CartView() {
           <h2 id="summary-title" className="text-h2 mb-5">{t("cart.summary")}</h2>
           {cart.subtotals.length > 0 && <MoneyRows label={t("cart.subtotal")} totals={cart.subtotals} className="text-label gap-3 font-normal text-ink-soft" valueClassName="text-figure text-2xl text-ink" />}
           <p className="text-caption mt-4 text-ink-muted">{t("cart.note")}</p>
-          <OrderingClosedNotice className="mt-4" />
           {blocked || !online ? <Button size="lg" full className="mt-5" disabled>{t("cart.reserve")}</Button> : <ButtonLink href="/reserve" size="lg" full className="mt-5">{t("cart.reserve")}</ButtonLink>}
           {!online && <p className="text-caption mt-2 text-center font-medium text-warning-fg">{t("pwa.reserveOffline")}</p>}
         </div>

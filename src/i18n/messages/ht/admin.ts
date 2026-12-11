@@ -321,7 +321,7 @@ export const admin: typeof frAdmin = {
     hold: {
       title: "Ekspirasyon kòmand yo",
       label: "Konbyen jou yo kenbe kòmand lan apre « pare pou pran » (jou)",
-      hint: "Kite l vid pou itilize dire pa defo a. Yon kòmand ki pare ekspire otomatikman a lafen dire sa a ; yo fikse delè a le kòmand lan vin pare.",
+      hint: "Kite l vid pou itilize dire pa defo a. Yon kòmand ki pare ekspire otomatikman a lafen dire sa a ; yo fikse delè a lè kòmand lan vin pare.",
     },
     preview: { title: "Apèsi kliyan an ap wè", language: "Lang apèsi a" },
     history: {

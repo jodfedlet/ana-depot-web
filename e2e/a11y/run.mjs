@@ -61,7 +61,8 @@ if (SK) {
   }
 } else console.log("SKIP  account pages (set E2E_SUPABASE_SECRET_KEY)");
 
-for (const [lang, width, device] of [["fr", 1280, "desktop"], ["fr", 390, "mobile"], ["ht", 1280, "desktop"], ["ht", 390, "mobile"]]) {
+// The language a signed-in person picks is saved in their ACCOUNT (by design), and this is the shared staff account: French goes LAST so later suites, which assert French, start from the default.
+for (const [lang, width, device] of [["ht", 1280, "desktop"], ["ht", 390, "mobile"], ["fr", 1280, "desktop"], ["fr", 390, "mobile"]]) {
   section(`Administration — ${lang}, ${device}`);
   const { ctx, page } = await newPage(browser, { width, height: width > 600 ? 900 : 844 });
   await page.goto(`${env.WEB}/auth/login?next=%2Fadmin&lang=${lang}`); await settle(page);

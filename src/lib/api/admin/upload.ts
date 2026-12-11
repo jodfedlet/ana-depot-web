@@ -22,8 +22,10 @@ export const putWithXhr: PutFn = (ticket, file, onProgress, signal) =>
     xhr.open(ticket.upload.method || "PUT", ticket.upload.url);
     for (const [k, v] of Object.entries(ticket.upload.headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError({ status: xhr.status, code: "upload_put_failed" })));
-    xhr.onerror = () => reject(new ApiError({ status: 0, code: "network_error" }));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError({ status: xhr.status, code: xhr.status === 403 ? "upload_storage_denied" : "upload_put_failed" })));
+    // A browser reports a refused CORS preflight (the store's address is not allowed by the bucket; R2 answers 403 "CORS not configured for this bucket") only as a
+    // network error, never as a status. The API call before this PUT succeeded, so this is the storage rule, not the customer's Internet connection.
+    xhr.onerror = () => reject(new ApiError({ status: 0, code: "upload_storage_unreachable" }));
     xhr.ontimeout = () => reject(new ApiError({ status: 0, code: "timeout" }));
     xhr.onabort = () => reject(new ApiError({ status: 0, code: "upload_aborted" }));
     signal?.addEventListener("abort", () => xhr.abort(), { once: true });

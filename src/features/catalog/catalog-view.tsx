@@ -110,7 +110,7 @@ export function CatalogView({ query, mode, basePath }: { query: CatalogQuery; mo
             {result.products.length > 0 ? (
               <>
                 <h2 className="sr-only">{t("catalog.productsHeading")}</h2>
-                <ProductGrid products={result.products} priorityCount={4} />
+                <ProductGrid products={result.products} priorityCount={4} density="aside" />
                 <Pagination page={result.page} pageCount={result.pageCount} hrefs={Array.from({ length: result.pageCount }, (_, i) => catalogHref(basePath, query, { page: i + 1 }, digits))} />
               </>
             ) : searching && !query.q ? (

@@ -53,6 +53,8 @@ export const api: typeof frApi = {
     generic: "Yon erè rive. Eseye ankò.",
     upload_put_failed: "Voye fichye a nan depo a echwe. Eseye ankò.",
     upload_aborted: "Voye anile.",
+    upload_storage_unreachable: "Depo imaj yo refize koneksyon an depi adrès sa a (règ CORS depo a). Pwodwi a pa afekte: mande moun ki jere ebèjman an pou l otorize adrès magazen sa a.",
+    upload_storage_denied: "Depo a refize voye a (lyen an ekspire oswa aksè refize). Eseye ankò; si sa kontinye, kontakte moun ki jere ebèjman an.",
     busy: "Gen yon operasyon k ap fèt deja.",
     online_payment_unavailable: "Peman ak kat pa disponib pou kounye a. Chwazi yon lòt mwayen.",
     currency_not_available_online: "Nou pa pran kat nan lajan sa a. Chwazi yon lòt mwayen.",

@@ -53,6 +53,8 @@ export const api: typeof fr = {
     generic: "Something went wrong. Please try again.",
     upload_put_failed: "Sending the file to storage failed. Please try again.",
     upload_aborted: "Upload cancelled.",
+    upload_storage_unreachable: "Image storage refused the connection from this address (the storage's CORS rule). The product is not affected: ask whoever manages hosting to allow this store's address.",
+    upload_storage_denied: "Storage refused the upload (expired link or access denied). Try again; if it keeps happening, contact whoever manages hosting.",
     busy: "An operation is already in progress.",
     online_payment_unavailable: "Card payment is not available at the moment. Choose another payment method.",
     currency_not_available_online: "Card payment is not offered in this currency. Choose another payment method.",

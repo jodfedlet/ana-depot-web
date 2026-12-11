@@ -51,6 +51,8 @@ export const api = {
     generic: "Une erreur est survenue. Réessayez.",
     upload_put_failed: "L'envoi du fichier vers le stockage a échoué. Réessayez.",
     upload_aborted: "Envoi annulé.",
+    upload_storage_unreachable: "Le stockage des images a refusé la connexion depuis cette adresse (règle CORS du stockage). Le produit n'est pas affecté : demandez à la personne qui gère l'hébergement d'autoriser l'adresse de cette boutique.",
+    upload_storage_denied: "Le stockage a refusé l'envoi (lien expiré ou accès refusé). Réessayez ; si cela continue, contactez la personne qui gère l'hébergement.",
     busy: "Une opération est déjà en cours.",
     online_payment_unavailable: "Le paiement par carte n'est pas disponible pour le moment. Choisissez un autre moyen de paiement.",
     currency_not_available_online: "Le paiement par carte n'est pas proposé dans cette devise. Choisissez un autre moyen de paiement.",

@@ -51,13 +51,14 @@ console.log(`\nA. READ LOAD (${SECONDS} s per level; mix of ${mix.length} routes
 console.log("users   req/s     p50     p95     p99     max   errors(non-2xx/3xx)  5xx");
 const levels = {};
 for (const users of [10, 25, 50]) {
-  const lat = []; let bad = 0; const e5 = serverErrors; const stop = performance.now() + SECONDS * 1000; let n = 0; const by = new Map();
+  const lat = []; let bad = 0; const e5 = serverErrors; const stop = performance.now() + SECONDS * 1000; let n = 0; const by = new Map(); const statuses = new Map();
   await Promise.all(Array.from({ length: users }, async (_, u) => {
-    for (let i = u; performance.now() < stop; i++) { const [label, f] = mix[i % mix.length]; const r = await f(); n++; lat.push(r.ms); if (r.status >= 400) bad++; if (!by.has(label)) by.set(label, []); by.get(label).push(r.ms); }
+    for (let i = u; performance.now() < stop; i++) { const [label, f] = mix[i % mix.length]; const r = await f(); n++; lat.push(r.ms); if (r.status >= 400) { bad++; statuses.set(r.status, (statuses.get(r.status) ?? 0) + 1); } if (!by.has(label)) by.set(label, []); by.get(label).push(r.ms); }
   }));
   lat.sort((a, b) => a - b);
   levels[users] = { p95: pct(lat, 95), by: new Map([...by].map(([k, v]) => [k, v.sort((a, b) => a - b)])) };
   console.log(`${String(users).padStart(5)} ${(n / SECONDS).toFixed(0).padStart(7)} ${pct(lat, 50).toFixed(0).padStart(7)} ${pct(lat, 95).toFixed(0).padStart(7)} ${pct(lat, 99).toFixed(0).padStart(7)} ${lat[lat.length - 1].toFixed(0).padStart(7)} ${String(bad).padStart(10)} ${String(serverErrors - e5).padStart(17)}`);
+  if (statuses.size) console.log(`        statuses >= 400 at ${users} users: ${[...statuses].map(([k, v]) => `${k} x${v}`).join(", ")}`);
 }
 console.log("\nper route at 25 users (ms):          n     p50     p95     p99");
 for (const [label, v] of levels[25].by) console.log(`  ${label.padEnd(30)} ${String(v.length).padStart(5)} ${pct(v, 50).toFixed(0).padStart(7)} ${pct(v, 95).toFixed(0).padStart(7)} ${pct(v, 99).toFixed(0).padStart(7)}`);
@@ -65,8 +66,14 @@ if (levels[25].p95 <= TARGET) ok(`read p95 at 25 concurrent users <= ${TARGET} m
 
 // ---------------------------------------------------------------------------------------------- B. contention
 console.log("\nB. CONTENTION INVARIANTS");
-const target = products.find((p) => !(p.variants ?? []).length && (p.prices ?? []).some((x) => x.currency === "HTG")) ?? products[0];
 const positionOf = async (id) => (await staff("GET", `/admin/inventory?productId=${id}&size=50`)).body.items.find((i) => i.variantId == null);
+// The product under contention must have a TRACKED stock position (a store may list products whose stock was never registered): take the first that does.
+let target = null;
+for (const p of products.filter((x) => !(x.variants ?? []).length && (x.prices ?? []).some((y) => y.currency === "HTG"))) {
+  const pos = await positionOf(p.id);
+  if (pos && typeof pos.onHand === "number") { target = p; break; }
+}
+if (!target) { fail("no listed product without variants has a tracked HTG stock position to contend for: register stock for one"); console.log(`\n${failures.length} failed`); process.exit(1); }
 const reserve = (qty, phone, key = uuid()) => call("POST", "/api/v1/reservations", { lines: [{ productId: target.id, quantity: qty, currency: "HTG" }], contact: { firstName: "Charge", lastName: "Test", dialCode: "+509", phone, email: `load-${uuid()}@example.test` }, locale: "fr", acknowledgedTerms: true }, { "Idempotency-Key": key });
 const phone = () => `39${String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}`;
 const created = [];

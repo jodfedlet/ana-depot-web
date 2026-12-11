@@ -38,11 +38,11 @@ async function stub(page, state) {
 /** Every name a way to pay is shown under; `listed` states which of them the stubbed server offers. */
 const NAMES = {
   fr: { card: /carte en ligne|par carte|Stripe/i, moncash: /MonCash/, natcash: /NatCash/, delivery: /Espèces à la livraison/, pickup: /Espèces au retrait/ },
-  ht: { card: /kat sou entènèt|ak kat\b|Stripe/i, moncash: /MonCash/, natcash: /NatCash/, delivery: /Lajan kach nan livrezon/, pickup: /Lajan kach le w vin pran l/ },
+  ht: { card: /kat sou entènèt|ak kat\b|Stripe/i, moncash: /MonCash/, natcash: /NatCash/, delivery: /Lajan kach nan livrezon/, pickup: /Lajan kach lè w vin pran l/ },
 };
 const NOTICE = {
   fr: { all: "Paiement en ligne : Carte en ligne (Stripe) · USD, MonCash. Ou commandez maintenant et payez plus tard : Espèces à la livraison, Espèces au retrait.", cash: "Commandez maintenant, payez plus tard : Espèces au retrait.", generic: "Les moyens de paiement proposés sont affichés au moment de commander." },
-  ht: { all: "Peman sou entènèt : Kat sou entènèt (Stripe) · USD, MonCash. Oswa kòmande kounye a epi peye pita : Lajan kach nan livrezon, Lajan kach le w vin pran l.", cash: "Kòmande kounye a, peye pita : Lajan kach le w vin pran l.", generic: "W ap wè mwayen pou peye yo lè w ap kòmande." },
+  ht: { all: "Peman sou entènèt : Kat sou entènèt (Stripe) · USD, MonCash. Oswa kòmande kounye a epi peye pita : Lajan kach nan livrezon, Lajan kach lè w vin pran l.", cash: "Kòmande kounye a, peye pita : Lajan kach lè w vin pran l.", generic: "W ap wè mwayen pou peye yo lè w ap kòmande." },
 };
 const LISTED = { all: ["card", "moncash", "delivery", "pickup"], cash: ["pickup"], down: ["pickup"], closed: [], unreachable: [] };
 const expectedNotice = (lang, state) => NOTICE[lang][state === "all" ? "all" : state === "cash" || state === "down" ? "cash" : "generic"];

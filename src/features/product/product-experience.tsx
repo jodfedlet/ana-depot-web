@@ -2,7 +2,7 @@
 import { ArrowRight, Banknote, Check, MapPin, ShoppingBag, Truck, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/navigation/link";
 import { MoneyText, Price, useUnitLabel } from "@/components/ui/price";
 import { PriceTiersTable } from "@/components/ui/price-tiers";
@@ -17,7 +17,6 @@ import { inCurrency } from "@/lib/catalog/offers";
 import { setDisplayCurrency, useDisplayCurrency } from "@/lib/currency/display-currency";
 import { isSupportedCurrency } from "@/lib/money";
 import { usePickupView } from "@/lib/api/pickup-hooks";
-import { OrderingClosedNotice, useOrdering } from "@/features/reservations/ordering";
 import type { Product } from "@/lib/catalog-types";
 import { availabilityTone, findVariant, hasVariants } from "@/lib/product";
 import { useCart } from "@/lib/stores/cart-store";
@@ -46,7 +45,6 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const cart = useCart();
   const toast = useToast();
   const currency = useDisplayCurrency();
-  const ordering = useOrdering();
   const { view: pickup } = usePickupView();
   const delivers = useDeliveryInfo().info?.enabled === true;
   const place = pickup?.status === "available" && pickup.location.addressLine ? pickup.location : null;
@@ -104,18 +102,33 @@ export function ProductExperience({ product: allOffers, children }: { product: P
   const addLabel = availability === "out_of_stock" ? t("product.outOfStock") : t("product.addToCart");
   const showCompare = product && (up.kind === "sale" ? snap.retail : up.kind === "wholesale" && snap.retail > up.unitPrice ? snap.retail : undefined);
 
+  const intro = allOffers.description[0];
+
   return (
     <div className="grid gap-x-8 gap-y-6 md:grid-cols-2 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-x-12 xl:gap-x-16">
-      <ProductGallery images={allOffers.images} index={imageIndex} onIndexChange={setImageIndex} />
+      <ProductGallery images={allOffers.images} index={imageIndex} onIndexChange={setImageIndex} name={allOffers.name} />
 
-      <div className="min-w-0">
-        {allOffers.brand && <p className="text-label font-semibold text-ink-soft">{allOffers.brand}</p>}
-        <h1 className="text-h1 mt-1 text-balance break-words">{allOffers.name}</h1>
-        {(variant?.sku || allOffers.sku) && <p className="text-caption mt-2 text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</p>}
+      {/* the purchase column stays beside the pictures while they are scrolled on a large screen */}
+      <div className="min-w-0 lg:sticky lg:top-32 lg:self-start">
+        {/* identity: department, name, reference — compact, so the price and the purchase stay in the first screen */}
+        <p className="text-kicker text-ink-muted">
+          {allOffers.categorySlug ? <Link href={`/products?category=${allOffers.categorySlug}`} className="hover:text-ink hover:underline underline-offset-4">{allOffers.categoryName}</Link> : allOffers.categoryName}
+          {allOffers.brand && <span className="normal-case tracking-normal"> · {allOffers.brand}</span>}
+        </p>
+        <h1 className="font-display mt-2 text-balance break-words text-[1.875rem] font-normal leading-[1.08] tracking-[-0.015em] sm:text-[2.25rem] xl:text-[2.5rem]">{allOffers.name}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
+          {catalogLive
+            ? <Badge tone={availabilityTone[availability]}>{t(`availability.${availability}`)}</Badge>
+            : <span data-testid="availability-unchecked"><Badge tone="neutral">{t("pwa.availabilityUnchecked")}</Badge></span>}
+          {(variant?.sku || allOffers.sku) && <span className="text-caption text-ink-muted">{t("product.sku", { sku: variant?.sku || allOffers.sku })}</span>}
+        </div>
 
-        <div className="mt-4 border-t border-ink pt-4 sm:mt-6 sm:pt-5">
+        <div className="mt-5 border-t border-line-strong pt-5">
           {product && total ? (
-            <Price price={{ amount: up.unitPrice, currency: product.price.currency }} compareAt={showCompare ? { amount: showCompare, currency: product.price.currency } : undefined} unit={product.unit} size="lg" />
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <Price price={{ amount: up.unitPrice, currency: product.price.currency }} compareAt={showCompare ? { amount: showCompare, currency: product.price.currency } : undefined} unit={product.unit} size="lg" />
+              {up.kind === "wholesale" && <Badge tone="wholesale">{t("pricing.wholesaleApplied")}</Badge>}
+            </div>
           ) : (
             <div className="space-y-1">
               <p className="text-body text-ink">{t("pricing.noPrice", { currency })}</p>
@@ -130,72 +143,73 @@ export function ProductExperience({ product: allOffers, children }: { product: P
             </div>
           )}
           {allOffers.unitNote && <p className="text-caption mt-1 text-ink-soft">{allOffers.unitNote}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-2" aria-live="polite">
-            {catalogLive
-              ? <Badge tone={availabilityTone[availability]}>{t(`availability.${availability}`)}</Badge>
-              : <span data-testid="availability-unchecked"><Badge tone="neutral">{t("pwa.availabilityUnchecked")}</Badge></span>}
-            {product && up.kind === "wholesale" && <Badge tone="wholesale">{t("pricing.wholesaleApplied")}</Badge>}
-          </div>
           {availability === "preorder" && <p className="text-caption mt-2 text-ink-soft">{t("product.preorderNote")}</p>}
+          {intro && (
+            <p className="text-body mt-4 line-clamp-3 text-ink-soft">
+              {intro} {allOffers.description.length > 0 && <a href="#product-details" className="text-label whitespace-nowrap font-semibold text-brand-700 underline underline-offset-4">{t("product.readMore")}</a>}
+            </p>
+          )}
         </div>
 
         {product && hasVariants(product) && <div className="mt-5 border-t border-line pt-5"><OptionPicker product={product} selection={selection} onSelect={select} /></div>}
-
-        {product && snap.tiers.length > 0 && (
-          <div className="mt-5 border-t border-line pt-5">
-            <PriceTiersTable snapshot={snap} unit={product.unit} quantity={quantity} />
-          </div>
-        )}
-        {product && snap.minQty > 1 && <p className="text-label mt-3 text-ink">{t("pricing.minOrder", { qty: snap.minQty, unit: unitLabel(product.unit, snap.minQty) })}</p>}
+        {product && snap.minQty > 1 && <p className="text-label mt-4 text-ink">{t("pricing.minOrder", { qty: snap.minQty, unit: unitLabel(product.unit, snap.minQty) })}</p>}
 
         {product && total && (
-          <div ref={addRef} className="mt-5 space-y-3 border-t border-line pt-5">
+          <div ref={addRef} className="mt-5 rounded-panel bg-sand-50 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <QuantityStepper value={quantity} onChange={setQuantity} min={snap.minQty} />
               <p className="text-label text-right font-normal text-ink-soft" aria-live="polite">
-                {t("pricing.total")} : <span className="text-h3 ml-1 text-ink"><MoneyText value={total} /></span>
+                {t("pricing.total")} <span className="text-h3 ml-1.5 text-ink"><MoneyText value={total} /></span>
               </p>
             </div>
             {up.next && up.next.saving > 0 && (
-              <p role="status" className="text-label border-l-3 border-ochre-800 bg-ochre-50 px-3 py-2 font-medium text-ochre-800">
+              <p role="status" className="text-caption mt-3 font-semibold text-ochre-800">
                 {t("pricing.addMore", { more: up.next.moreNeeded, unit: unitLabel(product.unit, up.next.moreNeeded), price: formatMoney({ amount: up.next.unitPrice, currency: product.price.currency }, locale) })}
               </p>
             )}
-            <div className="grid gap-2">
+            <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))] gap-2">
               <Button size="lg" full disabled={!canBuy} onClick={addAndNotify}>
                 <ShoppingBag aria-hidden className="size-5" />
                 {addLabel}
               </Button>
-              <Button size="lg" full variant="ink" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>
+              <Button size="lg" full variant="ink" disabled={!canBuy} onClick={buyNow}>{t("product.buyNow")}<ArrowRight aria-hidden className="size-4" /></Button>
             </div>
-            {availability === "out_of_stock" && allOffers.categorySlug && (
-              <p className="text-label">
-                <Link href={`/products?category=${allOffers.categorySlug}`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-700 underline underline-offset-4">{t("product.seeCategory")}<ArrowRight aria-hidden className="size-4" /></Link>
+            {canBuy && <p className="text-caption mt-3 text-ink-soft">{t("product.nextStep")}</p>}
+            {availability === "out_of_stock" && (
+              <p className="text-label mt-3 text-ink-soft">
+                {t("product.outOfStockText")}{" "}
+                {allOffers.categorySlug && <Link href={`/products?category=${allOffers.categorySlug}`} className="inline-flex items-center gap-1 font-semibold text-brand-700 underline underline-offset-4">{t("product.seeCategory")}<ArrowRight aria-hidden className="size-4" /></Link>}
               </p>
             )}
             {inCart > 0 && (
-              <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-success-bg px-4 py-3">
+              <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3">
                 <p className="text-label inline-flex items-center gap-2 font-semibold text-success-fg"><Check aria-hidden className="size-4" />{t("product.inCart", { qty: `${inCart} ${unitLabel(allOffers.unit, inCart)}` })}</p>
-                <ButtonLink href="/cart" variant="ghost">{t("product.viewCart")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+                <Link href="/cart" className="text-label inline-flex min-h-9 items-center gap-1 font-semibold text-brand-700 underline underline-offset-4">{t("product.viewCart")}<ArrowRight aria-hidden className="size-4" /></Link>
               </div>
             )}
           </div>
         )}
 
-        <OrderingClosedNotice className="mt-5" />
 
-        <ul className="text-label mt-5 grid gap-2.5 rounded-card bg-sand-50 p-4 font-normal text-ink-soft" data-testid="purchase-info">
-          {delivers && <li className="flex gap-2.5"><Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("product.deliveryInfo")} <Link href="/info/delivery" className="font-semibold text-brand-700 underline underline-offset-2">{t("product.deliveryZones")}</Link></span></li>}
-          {place && <li className="flex gap-2.5"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span><span className="font-semibold text-ink">{t("product.pickupAt", { store: place.storeName })}</span> — {place.addressLine}, {place.city}</span></li>}
-          <li className="flex gap-2.5"><Banknote aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
-          <li className="flex gap-2.5"><UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("cart.guest")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></span></li>
+        {product && snap.tiers.length > 0 && (
+          <div className="mt-6">
+            <PriceTiersTable snapshot={snap} unit={product.unit} quantity={quantity} />
+          </div>
+        )}
+
+        {/* How it reaches the customer and how it can be paid: chosen at checkout, from what the store offers — never forced here, never promised for an address */}
+        <ul className="text-label mt-6 divide-y divide-line border-y border-line font-normal text-ink-soft" data-testid="purchase-info">
+          {delivers && <li className="flex gap-3 py-3"><Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("product.deliveryInfo")} <Link href="/info/delivery" className="font-semibold text-brand-700 underline underline-offset-2">{t("product.deliveryZones")}</Link></span></li>}
+          {place && <li className="flex gap-3 py-3"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span><span className="font-semibold text-ink">{t("product.pickupAt", { store: place.storeName })}</span> — {place.addressLine}, {place.city}</span></li>}
+          <li className="flex gap-3 py-3"><Banknote aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><PaymentNotice /></li>
+          <li className="flex gap-3 py-3"><UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-700" /><span>{t("cart.guest")} <Link href="/info/how-it-works" className="font-semibold text-brand-700 underline underline-offset-2">{t("announcement.link")}</Link></span></li>
         </ul>
       </div>
 
-      <div className="mt-8 md:col-span-2 lg:mt-14">{children}</div>
+      <div id="product-details" className="mt-8 scroll-mt-32 md:col-span-2 lg:mt-14">{children}</div>
 
-      {/* Mobile sticky purchase bar */}
-      <div
+      {/* Mobile sticky purchase bar: only for something that can be bought (a sold-out article keeps its in-page message and category link) */}
+      {availability !== "out_of_stock" && <div
         aria-hidden={!stickyVisible}
         className={`fixed inset-x-0 bottom-0 z-30 border-t border-ink bg-surface px-4 py-3 shadow-float transition-transform lg:hidden ${stickyVisible ? "translate-y-0" : "translate-y-full"}`}
         inert={!stickyVisible}
@@ -205,12 +219,12 @@ export function ProductExperience({ product: allOffers, children }: { product: P
             <p className="text-label min-w-0 truncate">{allOffers.name}</p>
             {product && total && <p className="text-caption shrink-0 text-ink-soft">{quantity} × <MoneyText value={{ amount: up.unitPrice, currency: product.price.currency }} /> = <MoneyText value={total} /></p>}
           </div>
-          <div className={cn("mt-2 grid gap-2", availability !== "out_of_stock" && product && "grid-cols-2")}>
+          <div className={cn("mt-2 grid gap-2", product && "grid-cols-2")}>
             <Button full disabled={!canBuy} onClick={addAndNotify}>{addLabel}</Button>
-            {availability !== "out_of_stock" && product && <Button full variant="ink" disabled={!canBuy || ordering.closed} onClick={buyNow}>{t("product.buyNow")}</Button>}
+            {product && <Button full variant="ink" disabled={!canBuy} onClick={buyNow}>{t("product.buyNow")}</Button>}
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

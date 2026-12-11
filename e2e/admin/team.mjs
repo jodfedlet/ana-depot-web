@@ -284,6 +284,8 @@ await run("layout", async () => {
   await m.page.goto(`${env.WEB}/admin/team?lang=ht`); await settle(m.page, 1200);
   const t = await bodyText(m.page);
   check("the Team page is available in Haitian Creole", /Ekip la/.test(t) && /Envite/.test(t) && /Manm yo/.test(t));
+  // The language choice of a signed-in person is saved in the ACCOUNT (by design): put the shared staff account back on French so later suites, which assert French, start from the default.
+  await m.page.goto(`${env.WEB}/admin/team?lang=fr`); await settle(m.page, 800);
   await settleAll();
   await m.ctx.close();
   check("no browser errors during the run", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));

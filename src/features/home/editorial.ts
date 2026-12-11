@@ -18,6 +18,18 @@ import supplies480 from "@/assets/editorial/supplies-480.webp";
 import supplies960 from "@/assets/editorial/supplies-960.webp";
 import workshop480 from "@/assets/editorial/workshop-480.webp";
 import workshop960 from "@/assets/editorial/workshop-960.webp";
+import living480 from "@/assets/editorial/living-480.webp";
+import living960 from "@/assets/editorial/living-960.webp";
+import livingTall480 from "@/assets/editorial/livingTall-480.webp";
+import livingTall960 from "@/assets/editorial/livingTall-960.webp";
+import kitchen480 from "@/assets/editorial/kitchen-480.webp";
+import kitchen960 from "@/assets/editorial/kitchen-960.webp";
+import electronics480 from "@/assets/editorial/electronics-480.webp";
+import electronics960 from "@/assets/editorial/electronics-960.webp";
+import essentials480 from "@/assets/editorial/essentials-480.webp";
+import essentials960 from "@/assets/editorial/essentials-960.webp";
+import devices480 from "@/assets/editorial/devices-480.webp";
+import devices960 from "@/assets/editorial/devices-960.webp";
 
 const photo = (small: string, large: string, width: number, height: number) => ({ src: large, srcSet: `${small} 480w, ${large} 960w`, width, height });
 
@@ -30,4 +42,10 @@ export const EDITORIAL = {
   cartons: photo(cartons480, cartons960, 960, 640),
   supplies: photo(supplies480, supplies960, 960, 640),
   paint: photo(paint480, paint960, 960, 640),
+  living: photo(living480, living960, 960, 640),
+  livingTall: photo(livingTall480, livingTall960, 960, 1200),
+  kitchen: photo(kitchen480, kitchen960, 960, 1200),
+  electronics: photo(electronics480, electronics960, 960, 1200),
+  essentials: photo(essentials480, essentials960, 960, 960),
+  devices: photo(devices480, devices960, 960, 960),
 } as const;

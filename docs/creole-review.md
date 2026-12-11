@@ -1,5 +1,12 @@
 # Haitian Creole strings awaiting native-speaker review
 
+**Status 2026-12-11 (no native speaker has reviewed anything yet; nothing below is approved).** An editorial check by the developer (not a substitute for a native reviewer) of every Creole string added or changed since the order model:
+* One word for each thing, everywhere in the interface (counted over `src/i18n/messages/ht`): order = **kòmand** (452 uses; the older spellings *kòmann* and *rezèvasyon/rezève* no longer occur in the application, so the "kòmann vs kòmand" and "rezèvasyon vs kòmand" questions below are closed in the code and remain only for the reviewer to confirm), payment = **peman** / pay = **peye**, delivery = **livrezon**, pickup = **retrè** / "vin pran", cart = **panye**, product = **pwodwi**.
+* Fixed in this pass: "le" written for "lè" (when) in five strings (the cash-at-pickup method name, the admin hold-period hint, the empty product list, two e-mail lines).
+* The e-mail file still uses "rezève" in the sense of *set aside / held for you* ("pwodwi w yo pa rezève pou ou ankò" = the goods are no longer held for you). That is stock language, not the old "reservation" product wording; the reviewer should say whether a plainer phrase reads better.
+* Distinctions the interface relies on, to be confirmed: **pending payment** ("Pa peye" / "Pou peye lè w resevwa kòmand lan"), **paid** ("Peye nèt"), **partly paid** ("Peye yon pati"), **payment failed** ("Peman an echwe"; and "Kòmand anrejistre, peman an pa fèt" when the order exists but nothing was paid), **order received** ("Resevwa"), **order placed** ("Kòmand pase" in the history — could read as "order past"; the confirmation page says "Kòmand ou anrejistre"), **ready** ("pare"), **out for delivery** ("sou wout"), **delivered** ("livre"), **delivery failed** ("Livrezon an pa reyisi").
+* Formal/familiar address ("ou" throughout) and "disponib" vs "ki disponib" are still open questions for the reviewer.
+
 Every `ht` string is written carefully but **no native speaker has reviewed them yet** (README, "Decisions needed"). Strings below were supplied as an *initial translation* and are
 specifically flagged in code with `NATIVE REVIEW REQUIRED`. Review before production.
 
@@ -32,7 +39,7 @@ NATIVE REVIEW REQUIRED. Written by the assistant from the agreed French wording:
 Points for the reviewer: formal vs familiar address ("ou" throughout), "rezèvasyon" vs "kòmand", the three payment method names ("kat sou entènèt", "lajan kach nan magazen an"), the phrase for "balance still to pay" ("sa ki rete pou peye"), "pare pou pran" for "ready for pickup", and whether the greeting "Bonjou {name}," suits a formal transactional message.
 
 ## Review pack for the native reviewer (generated, complete)
-`docs/creole-review-pack.csv` lists **every** Creole string of the application and of the customer e-mails (2,117 strings: store, customer, admin, API messages, PWA, SEO, and the
+`docs/creole-review-pack.csv` lists **every** Creole string of the application and of the customer e-mails (2,886 strings on 2026-12-11: store, customer, admin, API messages, PWA, SEO, and the
 e-mail bundles) next to its French source, with empty columns `creole_correction`, `status` (OK / CHANGE / QUESTION) and `reviewer_note`. It is generated, not hand-written:
 `npx tsx scripts/creole-review-pack.ts > docs/creole-review-pack.csv` (re-run after any wording change). No string is missing a Creole text.
 

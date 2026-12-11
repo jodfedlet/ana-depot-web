@@ -130,6 +130,8 @@ try {
     await settle(page, 1200);
     check("Haitian Creole settings say Mòd peman", /Mòd peman/.test(await bodyText(page)));
     await shot(page, "manual-03-settings-ht-390");
+    // The language choice of a signed-in person is saved in the ACCOUNT (by design): put the shared staff account back on French so later suites, which assert French, start from the default.
+    await page.goto(`${env.WEB}/admin/settings?lang=fr`); await settle(page, 800);
     await ctx.close();
   });
 

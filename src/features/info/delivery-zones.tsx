@@ -12,9 +12,11 @@ import { formatMoney } from "@/lib/money";
 export function DeliveryZones() {
   const t = useT();
   const { info, loading, error, reload } = useDeliveryInfo();
+  // A paused zone is not offered, so it is not listed (as on the home page); an address in it gets the server's own answer at checkout.
+  const zones = info?.enabled ? info.zones.filter((z) => !z.paused) : [];
   if (error != null) return <div className="mt-6"><ApiErrorState error={error} onRetry={reload} /></div>;
   if (loading && !info) return <div className="mt-6" role="status" aria-label={t("common.loading")}><Skeleton className="h-48 w-full" /></div>;
-  if (!info?.enabled || info.zones.length === 0) {
+  if (zones.length === 0) {
     return (
       <div className="mt-6 space-y-4">
         <Alert tone="info">{t("delivery.none")}</Alert>
@@ -25,7 +27,7 @@ export function DeliveryZones() {
   return (
     <div className="mt-6 space-y-6">
       <p className="text-body text-ink-soft">{t("delivery.intro")}</p>
-      <ul className="space-y-4">{info.zones.map((z) => <Zone key={z.name} zone={z} />)}</ul>
+      <ul className="space-y-4">{zones.map((z) => <Zone key={z.name} zone={z} />)}</ul>
       <p className="text-label font-normal text-ink-soft">{t("delivery.outside")}</p>
       <ButtonLink href="/products">{t("home.hero.primary")}</ButtonLink>
     </div>
@@ -43,7 +45,6 @@ function Zone({ zone }: { zone: DeliveryZoneView }) {
   return (
     <li className="rounded-card border border-line bg-surface p-5">
       <h2 className="text-h3">{zone.name}</h2>
-      {zone.paused && <p className="text-label mt-1 font-semibold text-warning-fg">{t("delivery.paused")}</p>}
       <p className="text-label mt-2 font-normal text-ink-soft">{zone.areas.map(place).join(" · ")}</p>
       <dl className="text-label mt-3 grid gap-x-6 gap-y-1 font-normal sm:grid-cols-[auto_1fr]">
         {zone.rates.map((r) => (

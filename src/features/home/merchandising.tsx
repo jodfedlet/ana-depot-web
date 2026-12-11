@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+import { ProductImage, hasPhoto } from "@/components/ui/product-image";
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { PriceTiersTable } from "@/components/ui/price-tiers";
@@ -17,37 +19,50 @@ import { EditorialPhoto } from "./editorial-photo";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
-/** The latest published products, in the API's own `newest` order. */
+/**
+ * The latest published products, in the API's own `newest` order. A small catalog (one to three products) gets its own composition — the heading, a line and
+ * the way to the whole catalog in a column beside large cards — instead of a heading over a mostly empty row; a larger one is the usual shelf.
+ */
 export function NewArrivals({ products }: { products: Product[] }) {
   const t = useT();
+  if (products.length <= 3) {
+    return (
+      <section aria-labelledby="featured-title" className="container-page mt-16 sm:mt-24">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
+          <div className="lg:sticky lg:top-36 lg:self-start lg:pt-6">
+            <p className="text-kicker text-accent-700">{t("nav.newArrivals")}</p>
+            <h2 id="featured-title" className="text-display mt-3 text-balance">{t("home.featured")}</h2>
+            <p className="text-body mt-4 max-w-sm text-ink-soft">{t("home.featuredText")}</p>
+            <ButtonLink href="/products?sort=newest" size="lg" variant="outline" className="mt-7">{t("home.allProducts")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+          </div>
+          <ProductGrid products={products} priorityCount={3} capped={false} />
+        </div>
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby="featured-title" className="container-page mt-20 sm:mt-28">
+    <section aria-labelledby="featured-title" className="container-page mt-16 sm:mt-24">
       <SectionHeading id="featured-title" kicker={t("nav.newArrivals")} title={t("home.featured")} description={t("home.featuredText")} link={{ label: t("home.viewAll"), href: "/products?sort=newest" }} />
-      <ProductGrid products={products} />
+      <ProductGrid products={products} variant="rail" priorityCount={4} />
     </section>
   );
 }
 
 /**
  * The most ordered products: the API's own `popular` order, which lists only products somebody ordered in the last 90 days. Products already shown above are not
- * repeated, and fewer than two left means nothing is shown (a shelf of "most ordered" with nothing ordered would be a claim without data).
+ * repeated, and a shelf needs at least four (a "most ordered" shelf of one or two reads as empty and claims little).
  */
 export function Popular({ shown }: { shown: Product[] }) {
   const t = useT();
-  const page = useCatalogPage({ sort: "popular", pageSize: 8 });
+  const page = useCatalogPage({ sort: "popular", pageSize: 12 });
   const seen = new Set(shown.map((p) => p.id));
   const items = (page.result?.products ?? []).filter((p) => !seen.has(p.id)).slice(0, 4);
-  if (items.length < 2) return null;
+  if (items.length < 4) return null;
   return (
-    <section aria-labelledby="popular-title" className="mt-20 bg-sand-50 sm:mt-28">
-      <Reveal className="container-page grid gap-8 py-12 sm:py-16 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
-        <div className="lg:pt-2">
-          <p className="text-kicker text-accent-700">{t("home.popular.kicker")}</p>
-          <h2 id="popular-title" className="text-h1 mt-3 text-balance">{t("home.popular.title")}</h2>
-          <p className="text-body mt-3 text-ink-soft">{t("home.popular.text")}</p>
-          <ButtonLink href="/products?sort=popular" variant="outline" className="mt-6">{t("home.viewAll")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
-        </div>
-        <ProductGrid products={items} />
+    <section aria-labelledby="popular-title" className="container-page mt-20 sm:mt-24">
+      <Reveal>
+        <SectionHeading id="popular-title" kicker={t("home.popular.kicker")} title={t("home.popular.title")} description={t("home.popular.text")} link={{ label: t("home.viewAll"), href: "/products?sort=popular" }} />
+        <ProductGrid products={items} variant="rail" />
       </Reveal>
     </section>
   );
@@ -65,25 +80,24 @@ export function Offers({ products }: { products: Product[] }) {
     .filter((p): p is Product => p !== null && !hasVariants(p) && discountPercent(p.price, p.compareAtPrice) > 0)
     .slice(0, 3);
   if (!reduced.length) return null;
-  const [lead, ...others] = reduced;
+  // the large picture is a real product photograph or nothing: a sale product without one is listed, never blown up as a placeholder
+  const lead = reduced.find((p) => hasPhoto(p.images[0]));
   return (
     <section aria-labelledby="offers-title" className="mt-20 bg-accent-50 sm:mt-28">
-      <Reveal className="container-page grid items-stretch gap-8 py-10 sm:py-14 lg:grid-cols-2 lg:gap-16">
-        {/* the lead picture repeats the first link below, so it is skipped by keyboard and screen readers */}
-        <Link href={`/products/${lead.slug}`} tabIndex={-1} aria-hidden="true" className="group relative block aspect-[4/3] overflow-hidden rounded-card bg-surface lg:aspect-auto lg:min-h-96">
+      <Reveal className={cn("container-page grid items-stretch gap-8 py-10 sm:py-14 lg:gap-16", lead && "lg:grid-cols-2")}>
+        {/* the lead picture repeats its link below, so it is skipped by keyboard and screen readers */}
+        {lead && <Link href={`/products/${lead.slug}`} tabIndex={-1} aria-hidden="true" className="group relative block aspect-[4/3] overflow-hidden rounded-card bg-surface lg:aspect-auto lg:min-h-96">
           <Image src={lead.images[0].src} alt="" fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
-        </Link>
+        </Link>}
         <div className="flex flex-col justify-center">
           <p className="text-kicker text-accent-700">{t("home.offers.eyebrow")}</p>
           <h2 id="offers-title" className="text-h1 mt-3 text-balance">{t("home.offers.title")}</h2>
           <p className="text-body mt-3 max-w-md text-ink-soft">{t("home.offers.text")}</p>
           <ul className="mt-7 border-t border-accent-600/40">
-            {[lead, ...others].map((p) => (
+            {reduced.map((p) => (
               <li key={p.id} className="border-b border-accent-600/40">
                 <Link href={`/products/${p.slug}`} className="group flex items-center gap-4 py-4">
-                  <span className="relative block size-16 shrink-0 overflow-hidden rounded-control bg-surface">
-                    <Image src={p.images[0].src} alt="" fill sizes="64px" className="object-cover" />
-                  </span>
+                  <ProductImage image={{ ...p.images[0], alt: "" }} sizes="64px" className="size-16 shrink-0 rounded-control" />
                   <span className="min-w-0 flex-1">
                     <span className="font-display block text-lg leading-tight underline-offset-4 group-hover:underline sm:text-xl">{p.name}</span>
                     <Price price={p.price} compareAt={p.compareAtPrice} unit={p.unit} className="mt-1" />
@@ -104,7 +118,8 @@ const WHOLESALE_QUERY: CatalogQuery = { wholesaleOnly: true, sort: "newest", pag
 
 /**
  * Buying in quantity: the explanation, one real price table and the products with quantity pricing, in ONE section. Hidden when there are none or when the call
- * fails. A product already shown in "latest products" is not listed a second time (its prices still serve as the example).
+ * fails. A product already shown in "latest products" is not listed a second time (its prices still serve as the example), and fewer than three others are
+ * not listed at all: a lone card under a dark band reads as an empty shelf, and the button leads to them.
  */
 export function Wholesale({ shown }: { shown: Product[] }) {
   const t = useT();
@@ -134,7 +149,7 @@ export function Wholesale({ shown }: { shown: Product[] }) {
           </div>
         </div>
       </Reveal>
-      {others.length > 0 && (
+      {others.length >= 3 && (
         <Reveal className="container-page mt-10 sm:mt-14">
           <ProductGrid products={others} />
         </Reveal>

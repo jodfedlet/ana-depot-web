@@ -20,9 +20,10 @@ import { useAction, useAdminResource } from "@/lib/api/admin/hooks";
 import { announceAdminChange } from "@/lib/api/admin/signals";
 import { fieldProblems, isTransientError } from "@/lib/api/errors";
 import { attemptKey, endAttempt } from "@/lib/api/idempotency";
+import { uploadProductImage } from "@/lib/api/admin/upload";
 import { cn } from "@/lib/cn";
 import { useUnsavedChanges } from "../admin-shell";
-import { AttributesFields, ImagesPanel, PricesEditor, Section, StockCard, VariantsEditor, enabledCurrencies, productAttributesOf } from "./product-form-parts";
+import { AttributesFields, ImagesPanel, PricesEditor, SectionNav, StagedImages, Section, StockCard, VariantsEditor, enabledCurrencies, productAttributesOf } from "./product-form-parts";
 
 export function ProductEditor({ id }: { id?: string }) {
   const res = useAdminResource(id ? `product:${id}` : null, (signal) => getProduct(id as string, { signal }));
@@ -45,7 +46,8 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
   const [confirm, setConfirm] = useState<"publish" | "activate" | "deactivate" | "delete" | null>(null);
   const [showGaps, setShowGaps] = useState(false);
-  const dirty = JSON.stringify(form) !== baseline;
+  const [staged, setStaged] = useState<File[]>([]);
+  const dirty = JSON.stringify(form) !== baseline || staged.length > 0;
   useUnsavedChanges(dirty);
   const setForm = (fn: (f: Form) => Form) => setFormState(fn);
   const problems = fieldProblems(save.error);
@@ -87,7 +89,16 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
     setBaseline(JSON.stringify(form));
     announceAdminChange();
     if (form.id) { toast.show({ tone: "success", message: t("adminProd.saved") }); onReload(); }
-    else { toast.show({ tone: "success", message: t(status === "ACTIVE" ? "adminProd.published" : "adminProd.createdDraft") }); router.replace(`/admin/products/${r.value.id}`); }
+    else {
+      // pictures chosen before the first save: now that the product has an id, send them in order (the first becomes the primary image)
+      let failed = 0;
+      for (const file of staged) {
+        try { await uploadProductImage(r.value.id, file); } catch { failed += 1; }
+      }
+      setStaged([]);
+      toast.show({ tone: failed ? "error" : "success", message: failed ? t("admin.products.form.images.partial", { count: failed }) : t(status === "ACTIVE" ? "adminProd.published" : "adminProd.createdDraft") });
+      router.replace(`/admin/products/${r.value.id}`);
+    }
   };
 
   const lifecycle = async () => {
@@ -140,6 +151,16 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
         {product && status === "ACTIVE" && <Link href={`/products/${product.slug}`} className="text-caption mt-2 inline-flex items-center gap-1 font-semibold text-brand-700 underline"><ExternalLink aria-hidden className="size-3.5" />{t("adminProd.viewInStore")}</Link>}
       </header>
 
+      <SectionNav label={t("admin.products.form.sectionsNav")} items={[
+        { id: "sec-category", label: t("admin.products.form.steps.category"), done: !!form.categoryId },
+        { id: "sec-basics", label: t("admin.products.form.steps.basics"), done: form.nameFr.trim() !== "" && form.nameHt.trim() !== "" },
+        { id: "sec-images", label: t("admin.products.form.steps.images"), done: (product ? product.images.length : staged.length) > 0, note: String(product ? product.images.length : staged.length) },
+        { id: "sec-attributes", label: t("admin.products.form.steps.attributes") },
+        { id: "sec-variants", label: t("admin.products.form.steps.variants") },
+        { id: "sec-pricing", label: t("admin.products.form.steps.pricing"), done: enabled.some((c) => form.prices[c].retail.trim() !== "") },
+        ...(product ? [{ id: "sec-stock", label: t("admin.products.form.steps.stock"), done: product.stock.positions.length > 0 }] : []),
+      ]} />
+
       <div className="max-w-5xl space-y-6">
         {/* A product without a stock record is not sellable yet: say it where the product was just saved, with the way to finish. */}
         {product && product.stock.positions.length < Math.max(1, product.variants.length) && (
@@ -190,7 +211,7 @@ function ProductFormView({ product, initial, onReload }: { product: AdminProduct
         </Section>
 
         <Section id="sec-images" title={t("admin.products.form.steps.images")}>
-          {product ? <ImagesPanel product={product} onChanged={onReload} /> : <Alert tone="info">{t("adminProd.saveFirst")}</Alert>}
+          {product ? <ImagesPanel product={product} onChanged={onReload} /> : <StagedImages files={staged} setFiles={(fn) => setStaged(fn)} />}
         </Section>
 
         <Section id="sec-attributes" title={t("admin.products.form.steps.attributes")} hint={loaded ? t("admin.products.form.attributes.hint", { category: lt({ fr: loaded.name.fr ?? "", ht: loaded.name.ht ?? "" }) }) : undefined}>

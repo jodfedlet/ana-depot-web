@@ -70,9 +70,10 @@ only single-object pages (ticket, account, confirmation) are centred.
 
 ## Imagery
 - **Products are shown by their own photographs, always.** A product card, a product page, a category tile and an offer use the store's pictures from the
-  API; a category without its own picture borrows the newest picture of one of its products. A product without a picture shows the depot door with its initial
-  (`NoPhoto` in `components/ui/product-image.tsx`); a photograph that fails to load, and the small thumbnails (search, order lines, admin lists), show the plain door
-  (`public/sample/placeholder.svg`) with no claim that a photograph is on its way.
+  API; a category without its own picture borrows the newest picture of one of its products. A product without a picture, or whose photograph fails to load, shows `NoPhoto` (`components/ui/product-image.tsx`): the product's initial in
+  the display serif inside the arched door of the brand mark, on warm sand — a deliberate label, sized by container units so it works from a 64 px order line to a
+  product page, never a "photo coming soon" promise and never a borrowed picture. On the product page a picture-less article gets a short frame (`stage`: a 16:9
+  band on phones, 5:4 beside the purchase column), not a portrait-sized empty rectangle.
 - **Editorial photographs** (`src/assets/editorial/`, named only in `src/features/home/editorial.ts`, credits in `CREDITS.md`) are lifestyle and place pictures for the
   hero, "how ordering works", wholesale (`supplies`, drainage pipes), pickup and the banners of the new-arrivals and wholesale collections. They are decorative (`alt=""`), never stand for a
   product and never appear where a product is expected. A small share shows building and home-improvement supplies (`supplies`, `paint`, `workshop`):
@@ -97,7 +98,7 @@ only single-object pages (ticket, account, confirmation) are centred.
 | Dropdown / popover | admin top bar; no tooltip component: labels are visible, `title` only repeats an accessible name |
 | `useToast` | polite live region |
 | `Breadcrumbs`, pagination, filters | `PageHeader` + `Breadcrumbs`; numbered pagination; ruled filter sidebar on `lg`, drawer below; active filters as removable chips |
-| `ProductCard` | borderless: picture, badges flush left, quick add on the picture, name, price, ochre wholesale tag, availability dot. Every optional field may be absent; the whole card is one stretched link |
+| `ProductCard` | photo-first, borderless: a 4:5 portrait photograph (second photo on hover when there is one, gentle zoom), badges top-left (sale %, new, sold out), ONE action chip on the photo (add, choose options, or "buy in USD/HTG" when the selected currency has no price; none when sold out), then category kicker, name (stretched link), price, ochre wholesale line, low-stock dot. `ProductGrid` is always a grid, never wide rows, and its columns follow the NUMBER of products as well as the width: 1–2 → two generous columns capped at `max-w-3xl` (`capped={false}` when the page already sizes the column), 3 → three, more → up to four full-width or three beside the catalog filters (`density="aside"`); `variant="rail"` scrolls sideways on phones from four products |
 | Product gallery | thumbnails beside the picture on `lg`, below it otherwise; full width on phones |
 | `Price`, `MoneyText` `MoneyTotals` `MoneyRows` | always an ISO code; one line per currency, never a sum or a conversion |
 | `PriceTiersTable`, `QuantityStepper`, `OrderLines` | quantity pricing with the active row marked |
@@ -106,18 +107,18 @@ only single-object pages (ticket, account, confirmation) are centred.
 ## Page anatomy
 - **Header**: optional announcement · utility strip on `lg` (order tracking, currency, language; kept before the brand row so language is reached early by
   keyboard) · mark, wide search, account, cart · departments row (all, new, wholesale in ochre, categories). Phones: brand row scrolls away; menu, search and cart stay.
-- **Home**: editorial hero on ivory (headline, "Voir les produits", facts about paying online or on receipt and about delivery/pickup, a photo collage with a real
-  product card) → ordering-closed notice when orders are off → category mosaic (from two categories) → newest products → reductions (only when some product on
-  the page is reduced; a feature layout with a large photograph) → how shopping works (choose, pay online or on receipt, receive or collect) → one collection per
-  category (only with three or more products not already shown) → wholesale on deep teal with the store's real quantity prices → delivery and pickup panels.
-  Payment and fulfilment wording comes from what the server offers; nothing is named that it did not list.
+- **Home** (a shop, not an explainer): deep-teal hero beside four department windows (home, kitchen, workshop, plumbing and renovation; a short strip on phones)
+  with one real new product → departments in arches → newest products (a sideways rail on phones; one to three products get their own composition: the heading and "all products" in a column beside large cards) → reductions (a real product photograph or none) → most
+  ordered (only with four or more) → wholesale on deep teal with real quantity prices → the editorial department wall → one collection per category → one slim
+  store band (pickup address, delivery zones, how to pay — each only while the server offers it). No ordering explainer and no availability notice on the home
+  page: a way of receiving or paying that is off is simply not presented, and the checkout offers what is available.
 - **Footer**: brand and store address → payment methods (online / on receipt, as offered) and delivery/pickup → shop, orders, help links → language.
 - **Collections** (`/products?sort=newest`, `/products?wholesale=1`, `/products?sort=popular`) and a category open on a banner (photograph beside the title).
   "Most ordered" is the API's `popular` sort (only products ordered in the last 90 days in orders that stood, most units first); the home "Popular" band hides
-  itself when fewer than two such products are left after "newest".
-- **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; "Add to cart" (primary) and "Buy now" (`ink`) together, repeated in the sticky bar on phones; a block saying how to pay
+  itself when fewer than four such products are left after "newest".
+- **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; "Add to cart" (primary) and "Buy now" (`ink`) together, repeated in the sticky bar on phones (not for a sold-out article); a product without a photograph gets a short frame on phones (`stage` ratio); a block saying how to pay
   and how to receive (only what the server offers); description and specifications below.
-- **Cart / reservation**: ledger lines or form steps beside a ticket summary. **Account**: one column with tabs; orders show their progress.
+- **Cart / checkout**: ledger lines or form steps beside a ticket summary; the cart never carries a store-availability notice and leads to checkout. Checkout offers only the ways of receiving and paying the server lists (one way is preselected); with none, the receiving step says so in one neutral line and nothing can be sent. **Account**: one column with tabs; orders show their progress.
 - **Auth**: `AuthShell` = deep panel + the Supabase card without a box (see `docs/authentication.md`); the card comes first on phones.
 
 ## Administration

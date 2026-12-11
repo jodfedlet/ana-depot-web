@@ -158,7 +158,7 @@ export const customer: typeof fr = {
       deliveryDesc: "In the areas served. The fee depends on your address.",
       pickup: "Pickup at the store",
       pickupDesc: "No delivery fee. The store tells you when it is ready.",
-      pickupClosedTitle: "Pickup temporarily unavailable",
+      noneOffered: "No way to receive this order is offered right now, so nothing will be sent. Your cart stays saved.",
       pickupPlace: "Pickup location",
       addressTitle: "Delivery address",
       recipient: "Recipient: {name} · {phone}",

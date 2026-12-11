@@ -17,6 +17,24 @@ describe("toCapabilities: what the customer may be told, decided by the backend'
   it("no payment method available (reservations closed) -> closed, whatever Stripe says", () => {
     expect(toCapabilities({ ...both, atPickup: { available: false }, summary: "NONE" }).mode).toBe("closed");
   });
+  // Owner decision 2026-12-11: online ordering, pickup, delivery, online payment and paying on receipt are separate capabilities, never one global switch.
+  it("online payment off never closes ordering: pickup stays open and cash at pickup stays offered", () => {
+    const c = toCapabilities({ online: null, onlineStatus: "DISABLED", atPickup: { available: true }, summary: "PICKUP_ONLY", methods: [{ method: "CASH_AT_PICKUP" }], fulfillment: { pickup: true, delivery: false } });
+    expect(c).toMatchObject({ mode: "pickup", online: "disabled", currencies: [], pickupOpen: true, deliveryOpen: false, methods: ["CASH_AT_PICKUP"] });
+  });
+  it("delivery off never closes pickup", () => {
+    const c = toCapabilities({ ...both, methods: [{ method: "STRIPE_CHECKOUT" }, { method: "CASH_AT_PICKUP" }], fulfillment: { pickup: true, delivery: false } });
+    expect(c.mode).toBe("both");
+    expect(c).toMatchObject({ pickupOpen: true, deliveryOpen: false, methods: ["STRIPE_CHECKOUT", "CASH_AT_PICKUP"] });
+  });
+  it("pickup off with delivery on still takes orders, paid as the server lists", () => {
+    const c = toCapabilities({ online: null, onlineStatus: "DISABLED", atPickup: { available: false }, summary: "PICKUP_ONLY", methods: [{ method: "CASH_ON_DELIVERY" }], fulfillment: { pickup: false, delivery: true } });
+    expect(c).toMatchObject({ mode: "pickup", pickupOpen: false, deliveryOpen: true, methods: ["CASH_ON_DELIVERY"] });
+  });
+  it("online payment is offered only when the server says it is available", () => {
+    expect(toCapabilities({ ...both, methods: [{ method: "STRIPE_CHECKOUT" }, { method: "CASH_AT_PICKUP" }] }).currencies).toEqual(["USD"]);
+    expect(toCapabilities({ ...both, onlineStatus: "DISABLED", methods: [{ method: "CASH_AT_PICKUP" }] }).currencies).toEqual([]);
+  });
   it("never claims a card because a status says available while no currency is covered", () => {
     expect(toCapabilities({ online: { currencies: [] }, onlineStatus: "AVAILABLE", atPickup: { available: true }, summary: "PICKUP_ONLY" })).toMatchObject({ mode: "pickup", currencies: [] });
   });
