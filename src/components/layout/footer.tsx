@@ -5,6 +5,7 @@ import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { usePickupView } from "@/lib/api/pickup-hooks";
 import { useSession } from "@/lib/auth/use-session";
+import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { useNavItems } from "./use-nav-items";
 import { Wordmark } from "./wordmark";
 
@@ -20,6 +21,7 @@ export function Footer() {
   const nav = useNavItems();
   const { status } = useSession();
   const signedIn = status === "signed_in";
+  const { deliveryOpen } = usePaymentCapabilities();
   const { view, loading, error: pickupError } = usePickupView();
   const loc = view?.location?.addressLine ? view.location : null;
   return (
@@ -41,7 +43,7 @@ export function Footer() {
           ) : loading ? (
             <p className="text-label mt-3 font-normal text-brand-100" role="status">{t("common.loading")}</p>
           ) : (
-            <p className="text-label mt-3 font-normal text-brand-100">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.reservationsPaused") : t("home.pickup.addressMissing")}</p>
+            <p className="text-label mt-3 font-normal text-brand-100">{pickupError != null && !view ? t("home.pickup.unavailable") : view?.status === "disabled" ? t("home.pickup.paused") : t("home.pickup.addressMissing")}</p>
           )}
         </div>
       </div>
@@ -72,7 +74,8 @@ export function Footer() {
         <nav aria-label={t("footer.help")} className="col-span-2 md:col-span-1">
           <h2 className={heading}>{t("footer.help")}</h2>
           <ul className="mt-2 grid grid-cols-2 gap-x-6 md:block">
-            {Object.entries(infoPages).map(([slug, page]) => <li key={slug}><Link className={linkCls} href={`/info/${slug}`}>{t(page.key)}</Link></li>)}
+            {/* Home delivery is only advertised while the store delivers; the page itself stays reachable. */}
+            {Object.entries(infoPages).filter(([slug]) => slug !== "delivery" || deliveryOpen === true).map(([slug, page]) => <li key={slug}><Link className={linkCls} href={`/info/${slug}`}>{t(page.key)}</Link></li>)}
           </ul>
         </nav>
       </div>

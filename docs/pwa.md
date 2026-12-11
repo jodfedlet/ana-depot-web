@@ -1,7 +1,7 @@
 # Installable app (PWA) and offline behaviour
 
 Ana Dépôt is installable (Android/desktop Chromium: install card; iPhone Safari: "Add to Home Screen" hint) and keeps a small, deliberate offline experience.
-It is a **reservation-first** shop: offline never means "pretend". Nothing is queued, replayed or faked, and prices/availability read offline are always labelled as possibly old.
+It is an online shop whose orders only exist on the server: offline never means "pretend". Nothing is queued, replayed or faked, and prices/availability read offline are always labelled as possibly old.
 
 ## Parts
 | Piece | File |

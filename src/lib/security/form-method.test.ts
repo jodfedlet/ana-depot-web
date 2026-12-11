@@ -12,7 +12,7 @@ const SENSITIVE_FORM_FILES = [
   "src/components/auth-block/forgot-password-form.tsx",
   "src/features/account/account-views.tsx",
   "src/features/payments/payment-return.tsx",
-  "src/features/reservations/reserve-flow.tsx",
+  "src/features/checkout/checkout-flow.tsx",
   "src/features/reservations/track-views.tsx",
 ];
 

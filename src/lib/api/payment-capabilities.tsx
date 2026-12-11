@@ -27,11 +27,6 @@ export function PaymentCapabilitiesProvider({ children }: { children: ReactNode 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-/** True only when the backend says card payment is available AND reservations are open: the one condition under which a card may be mentioned. */
-export function useCardOffered(): boolean {
-  return usePaymentCapabilities().mode === "both";
-}
-
 /** Outside the provider (an isolated test render) nothing is claimed: pay at pickup only. */
 export function usePaymentCapabilities(): Value {
   return useContext(Context) ?? { ...UNKNOWN_CAPABILITIES, loading: false };

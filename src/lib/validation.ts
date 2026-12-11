@@ -13,6 +13,6 @@ export function isValidPhone(v: string): boolean {
 export type Errors<T extends string> = Partial<Record<T, string>>;
 
 /** Focus the first invalid control after a failed submit (a11y). */
-export function focusFirstInvalid(form: HTMLFormElement | null) {
+export function focusFirstInvalid(form: HTMLElement | null) {
   form?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
 }

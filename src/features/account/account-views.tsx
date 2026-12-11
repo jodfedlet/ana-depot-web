@@ -144,7 +144,7 @@ function ReservationRow({ r }: { r: CustomerReservation }) {
           <p className="text-caption mt-1 text-ink-soft">{t(`statusPanel.nextText.${r.status}` as MessageKey)}</p>
         </div>
         <div className="hidden sm:block"><PaymentStatusBadge status={r.payment.status} /></div>
-        <ReservationStatusBadge status={r.status} />
+        <ReservationStatusBadge status={r.status} order={r.order} />
         <p className="text-label hidden w-32 text-right sm:block"><MoneyTotals totals={r.totals} /></p>
         <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-ink-muted sm:ml-0" />
       </Link>
@@ -180,7 +180,7 @@ function OverviewBody() {
             {/* The latest one is the one people come for: its stages are drawn out. */}
             <div className="ticket">
               <ReservationRow r={recent.items[0]} />
-              <ReservationProgress status={recent.items[0].status} className="border-t border-dashed border-line-strong px-3 py-5 sm:px-6" />
+              <ReservationProgress status={recent.items[0].status} order={recent.items[0].order} className="border-t border-dashed border-line-strong px-3 py-5 sm:px-6" />
             </div>
             {recent.items.length > 1 && <ul className="mt-3 divide-y divide-line border-b border-line">{recent.items.slice(1).map((r) => <li key={r.id}><ReservationRow r={r} /></li>)}</ul>}
           </>
@@ -232,7 +232,7 @@ function ReservationsBody() {
           <ul className="mt-6 space-y-4">{mine.items.map((r) => (
             <li key={r.id} className="overflow-hidden rounded-panel border border-line bg-surface">
               <ReservationRow r={r} />
-              <ReservationProgress status={r.status} className="border-t border-dashed border-line-strong px-3 py-5" />
+              <ReservationProgress status={r.status} order={r.order} className="border-t border-dashed border-line-strong px-3 py-5" />
             </li>
           ))}</ul>
           {mine.totalPages > 1 && (

@@ -15,17 +15,19 @@ The application does not contain a cloud provider's SDK or deployment scripts. C
 
 See the web `README.md` for Node, Supabase, and environment variables, and `ana-depot-api/README.md` for the API. The API needs JDK 25 and Docker (tests use Testcontainers). Do not point a non-production profile at a remote database: startup refuses a JDBC URL that is not localhost unless the `prod` profile is active.
 
-## Reservation
+## Orders
 
-A reservation is a request to hold products for pickup. Sending it does not take payment and does not complete a sale.
+An order (the code says *reservation*) buys products to be delivered or picked up.
 
 1. The customer chooses products in one currency, HTG or USD.
-2. The server checks stock, prices, and guest limits, then holds the units.
-3. The reservation is `PENDING_REVIEW` until the shop accepts or rejects it.
-4. After acceptance it can move to ready for pickup, then collected.
-5. The customer pays at the shop when they collect the goods. Stripe stays off unless `ANA_STRIPE_ENABLED` is set. MonCash and NatCash are not payment methods. There is no delivery.
+2. They choose home delivery (only where an active zone covers the address; the server gives the fee) or store pickup.
+3. They choose a payment method the server offers: card (Stripe, only when configured), MonCash or NatCash (receipt checked by staff), cash on delivery, or cash at pickup. A redirect back from a payment page is not proof of payment.
+4. The server checks stock, prices, the fee and guest limits, then holds the units. The order is `PENDING_REVIEW` until the shop confirms or refuses it.
+5. After confirmation it is prepared, then picked up, or sent out and delivered. It is completed only once paid in full.
 
-Pending reservations expire **48 hours** after they are created (`ana.reservation.pending-review-ttl`). Expiration releases the held stock, is safe to run twice, and sends an email when the reservation has an address. The shop does not promise a review time. A ready reservation still expires on its own pickup deadline (default three days) if it is not collected.
+Delivery and cash on delivery are off until staff switch them on.
+
+Pending orders with nothing paid expire **48 hours** after they are created (`ana.reservation.pending-review-ttl`). Expiration releases the held stock, is safe to run twice, and sends an email when the reservation has an address. The shop does not promise a review time. An unpaid pickup order that is ready expires on its pickup deadline (default three days); delivery orders and fully paid orders have none.
 
 References look like `ANA-` plus 10 characters from an alphabet without `0`, `O`, `1`, or `I`. Older 6-character references still resolve.
 

@@ -96,15 +96,14 @@ and navigates the browser to the URL the backend returns. The backend is the onl
 | Staff | `features/admin/payment-attempts.tsx`, payment panel and payments list (method badge + filter) |
 
 Behaviour:
-* Pay at pickup is always the first, default way and needs no card. The reservation flow is unchanged.
-* The backend accepts payments only while a reservation is READY_FOR_PICKUP, so before that the online option is only *announced* (review step, confirmation page); the button appears once ready.
+* The customer chooses a method at checkout among those the SERVER offers for the way of receiving and the currency. An order that chose the card is paid right after it is created (and can be retried from its tracking page); other open orders can still pay online once READY. The API decides in both cases.
+* A failed or abandoned card payment leaves ONE unpaid order: the tracking page offers to pay again or to change the method. No second order is created.
 * One button per currency still owed, only for currencies listed by `payment-options` (HTG is offered only if the merchant account can really process it). Nothing is combined or converted.
 * The session is created on click only. The `Idempotency-Key` is reused for an uncertain retry of the same reference + currency and renewed after any definite answer.
 * Before `window.location.assign`, the URL must be `https` on `stripe.com` or a subdomain (defence in depth).
 * The return page asks the backend (guest: reference + the phone remembered for this tab, otherwise a small phone form; signed-in: token) and shows pending / processing / confirmed / failed / expired.
   It polls at 2 s, 4 s, 8 s then 15 s (about two minutes), stops at a final answer, then offers "Vérifier à nouveau".
-* Stripe off or no eligible currency ⇒ no online option anywhere; reservations and pay-at-pickup are unaffected.
-* Static copy that used to say "no online payment" now says "you are not asked to pay now / pay at pickup", which stays true with Stripe on.
+* Stripe off or no eligible currency ⇒ no online option anywhere; the other methods the store offers are unaffected.
 
 Verification: `npm run e2e:stripe` (e2e/storefront/stripe.mjs) is **MOCKED** (Playwright route handlers replace the API and the Stripe page): it proves what the web side shows and requests, not the backend nor Stripe.
 
@@ -115,6 +114,8 @@ never cached by the service worker, `noindex`.
 ## Hosted staging
 Environment template and the readiness audit live in the API repository: `../ana-depot-api/docs/staging/` (`web.staging.env.template`, `dev/staging/check-env.mjs` checks that the web and API terms versions, CORS origin and asset origin agree).
 
-## Payment wording follows the backend (card online vs pay at pickup)
-Every customer sentence about paying comes in two variants (plain = pay at the store; `...Both` = card online or at the store) and the storefront picks one from the BACKEND's `GET /api/v1/store/payment-options` (`onlineStatus`, `atPickup`, `summary`; `ana-depot-api/docs/payments-stripe.md`), fetched once by `PaymentCapabilitiesProvider` (`src/lib/api/payment-capabilities.tsx`) and mapped by the pure `src/lib/payments/capabilities.ts`. A card is mentioned only when the backend says it is AVAILABLE and reservations are open; loading, failure, an unknown answer, a disabled provider and a temporarily unreachable provider all show the wording that is true whatever the provider does. Nothing reads a frontend flag. Reservations never depend on it (pay at pickup is always possible while pickup is open) and a success redirect never marks anything paid (the status call is the proof).
-Screens: header announcement, home benefits, product page, cart, reservation flow (the card option is listed, not selectable, with "available when your reservation is ready"), confirmation, tracking (payment history + online pay panel, including "temporarily unavailable"), How-it-works, admin settings text. Tests: `i18n.test.ts` (wording rules in fr+ht), `lib/payments/capabilities.test.ts`, `npm run e2e:payment-messaging` (every state x fr/ht, stubbed capability response = MOCK), `e2e:stripe-real` (real BOTH answer against the fake Stripe).
+## Payment wording follows the backend
+Sentences about paying are built from the BACKEND's `GET /api/v1/store/payment-options` (the methods it lists, with their fulfillments and currencies), fetched by `PaymentCapabilitiesProvider` (`src/lib/api/payment-capabilities.tsx`). A method is named only when the server lists it; while loading or after a failure the wording promises none. A success redirect never marks anything paid (the status call is the proof).
+
+## Delivery and checkout
+`features/checkout/*` (contact → receiving → payment → review), `lib/delivery/*`, `lib/payments/methods.ts`. Zones come from `GET /store/delivery`, the fee, total and offered methods from `POST /store/checkout-quote`; the browser computes none of them and sends `expectedFee` only so the server can refuse a changed fee. Contract: `../ana-depot-api/docs/api.md` ("Orders: delivery, pickup and payment choice"). Browser journeys: `e2e/storefront/delivery-journeys.mjs`.

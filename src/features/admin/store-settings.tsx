@@ -12,6 +12,7 @@ import { useAdminResource } from "@/lib/api/admin/hooks";
 import { isConfigured } from "@/lib/admin/pickup-form";
 import { PaymentMethodsSettings } from "./payment-methods";
 import { OrderTermsSettings } from "./order-terms";
+import { CashSettings } from "./checkout-settings";
 
 type State = "configured" | "notConfigured" | "fixed";
 
@@ -71,6 +72,7 @@ export function StoreSettings() {
           <h2 id="payment-methods-title" className="text-h2">{t("admin.settings.paymentsTitle")}</h2>
           <p className="text-label mt-1 font-normal text-ink-soft">{t("admin.settings.paymentsText")}</p>
         </div>
+        <CashSettings />
         <PaymentMethodsSettings />
       </section>
     </div>

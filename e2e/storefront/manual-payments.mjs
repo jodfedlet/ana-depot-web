@@ -88,14 +88,17 @@ async function reserveInBrowser(page, who, _method) {
   await page.getByLabel("Nom", { exact: true }).fill(who.last);
   await page.getByLabel("Téléphone").fill(who.phone);
   await page.getByLabel("E-mail").fill(who.email);
-  await page.getByRole("button", { name: "Continuer vers le retrait" }).click();
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).waitFor();
+  await page.getByRole("button", { name: "Continuer vers la réception" }).click();
+  await page.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await page.locator('input[name="payment-method"]').first().waitFor();
   return who;
 }
 
 async function sendReservation(page) {
-  await page.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await page.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
+  // cash at pickup unless the journey already chose a method
+  if ((await page.locator('input[name="payment-method"]:checked').count()) === 0) await page.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await page.getByRole("checkbox", { name: /lu et j.accepte/ }).check();
   await page.getByRole("button", { name: "Passer la commande" }).click();
   await page.waitForURL(/\/reserve\/confirmation\/ANA-/, { timeout: 20000 });
   await settle(page, 1200);
@@ -138,10 +141,10 @@ try {
     const { page, ctx } = await newPage(browser);
     const who = person("later");
     await reserveInBrowser(page, who, null);
-    const choice = await page.getByRole("group", { name: "Comment souhaitez-vous payer ?" }).count();
-    check("checkout does not ask for a payment method", choice === 0);
+    // Changed expectation (online store): checkout always states the way to pay; with neither number saved the only one is cash at pickup, already selected.
+    check("checkout offers cash at pickup only: no MonCash or NatCash choice", (await page.locator('input[name="payment-method"]').count()) === 1 && (await page.getByRole("radio", { name: /Espèces au retrait/ }).isChecked()) && (await page.getByRole("radio", { name: /MonCash|NatCash/ }).count()) === 0);
     const reference = await sendReservation(page);
-    check("reservation-only confirmation keeps pay-at-pickup and has no MonCash instructions", !!reference && !!(await until(async () => { const text = await bodyText(page); return /Espèces au retrait/.test(text) && !/Comment payer/.test(text); }, { timeout: 10000 })), reference);
+    check("reservation-only confirmation keeps pay-at-pickup and has no MonCash instructions", !!reference && !!(await until(async () => { const text = await bodyText(page); return /à payer au magasin lors du retrait, en espèces/.test(text) && !/Comment payer/.test(text); }, { timeout: 10000 })), reference);
     await shot(page, "manual-04-reservation-only");
     const status = await customerStatus(reference, who.phone);
     check("the server reports no manual payment", status.status === 200 && status.body.payment === null);
@@ -170,7 +173,7 @@ try {
       const reserved = await reservationOf(reference);
       const instructions = await notification(reserved.id, "MANUAL_PAYMENT_INSTRUCTIONS");
       const newReservation = await alertOf(reference, "PAYMENT_REQUIRED");
-      check("instructions e-mail and staff payment alert exist", !!instructions && (instructions.status === "CAPTURED" || instructions.status === "SENT" || instructions.status === "PENDING") && !!newReservation, instructions?.status);
+      check("instructions e-mail and staff payment alert exist", !!instructions && (instructions.status === "CAPTURED" || instructions.status === "SENT" || instructions.status === "PENDING" || instructions.status === "PROCESSING" /* being sent: between pending and sent */) && !!newReservation, instructions?.status);
       await page.getByLabel("Envoyer le reçu").setInputFiles(await png("moncash"));
       await page.getByRole("button", { name: "Envoyer le reçu pour vérification" }).click();
       check("the customer is told the receipt is waiting and the payment is not confirmed", !!(await until(async () => /Reçu envoyé/.test(await bodyText(page)) && /en attente de vérification/.test(await bodyText(page)), { timeout: 15000 })));

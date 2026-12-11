@@ -1,4 +1,5 @@
 
+import { useStatusName } from "./order-labels";
 import { useT } from "@/i18n/provider";
 import type { ReservationsReport, SalesReport } from "@/lib/api/admin/dto";
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
@@ -91,6 +92,7 @@ export function RevenueTrend({ sales }: { sales: SalesReport | null }) {
 /** Status mix for reservations created in the period. */
 export function StatusDonut({ report }: { report: ReservationsReport | null }) {
   const t = useT();
+  const statusName = useStatusName();
   const entries = Object.entries(report?.byStatus ?? {}).filter(([, n]) => n > 0);
   const total = entries.reduce((sum, [, n]) => sum + n, 0);
   if (!total) return <p className="text-label px-5 py-6 font-normal text-ink-soft">{t("adminDash.chartEmpty")}</p>;
@@ -98,7 +100,7 @@ export function StatusDonut({ report }: { report: ReservationsReport | null }) {
   const slices = entries.map(([status, count], i) => {
     const start = cursor;
     cursor += count / total;
-    return { status, count, label: t(`status.${status.toLowerCase() as "confirmed"}`), start, end: cursor, color: COLORS[i % COLORS.length] };
+    return { status, count, label: statusName(status.toLowerCase() as "confirmed"), start, end: cursor, color: COLORS[i % COLORS.length] };
   });
   const arc = (start: number, end: number) => {
     const a0 = start * Math.PI * 2 - Math.PI / 2;

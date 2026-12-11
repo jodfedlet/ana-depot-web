@@ -2,7 +2,7 @@ import { type CatalogQuery, type SortKey } from "../catalog-types";
 import { currencyDigits } from "../money";
 import { anonymousApiClient } from "./client";
 import { apiNotConfigured } from "./base-url";
-import type { CategoryDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
+import type { CategoryDto, CheckoutQuoteDto, DeliveryDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
 import { ApiError, newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
 
@@ -79,9 +79,23 @@ export interface ReservationRequest {
   contact: { firstName: string; lastName: string; dialCode: string; phone: string; email?: string };
   locale: string;
   acknowledgedTerms: boolean;
-  /** MONCASH or NATCASH when the customer pays outside the store. Omitted for reservation only. */
-  paymentMethod?: "MONCASH" | "NATCASH";
+  /** The chosen way to pay. Omitted for cash at pickup. */
+  paymentMethod?: "STRIPE_CHECKOUT" | "MONCASH" | "NATCASH" | "CASH_ON_DELIVERY";
+  /** Present for home delivery. `expectedFee` is the fee the customer was SHOWN: the server computes the fee itself and refuses the order if they differ. */
+  delivery?: { department: string; commune: string; locality?: string; street: string; directions?: string; expectedFee: string };
 }
+
+export const getDelivery = (o: Opts = {}) => publicCall((c) => c.get<DeliveryDto>("/api/v1/store/delivery", undefined, o));
+
+/** `POST /store/checkout-quote`: what this cart costs, to this destination (or at pickup), and how it may be paid. Nothing is stored or reserved. */
+export const quoteCheckout = (
+  body: { lines: ReservationRequest["lines"]; delivery?: { department: string; commune: string; locality?: string } },
+  o: Opts = {},
+) => publicCall((c) => c.post<CheckoutQuoteDto>("/api/v1/store/checkout-quote", body, o));
+
+/** `POST /reservations/{reference}/payment-method`: another way to pay the same order (for example after a failed card payment). Never creates a second order. */
+export const changePaymentMethod = (reference: string, phone: string, method: string, o: Opts = {}) =>
+  publicCall((c) => c.post<ReservationViewDto>(`/api/v1/reservations/${encodeURIComponent(reference)}/payment-method`, { phone, method }, o));
 
 /**
  * `POST /reservations`. `idempotencyKey` is generated ONCE per submit attempt by the caller and reused for every retry of that attempt, so a

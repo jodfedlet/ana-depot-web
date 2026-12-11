@@ -13,6 +13,7 @@ export const siteConfig: {
 /** Information pages. Policy pages are full drafts. Pickup and contact show the live store settings. */
 export const infoPages = {
   "how-it-works": { key: "info.howItWorks", kind: "how" },
+  delivery: { key: "info.delivery", kind: "delivery" },
   pickup: { key: "info.pickup", kind: "pickup" },
   contact: { key: "info.contact", kind: "pickup" },
   terms: { key: "info.terms", kind: "policy", article: "terms" },

@@ -1,4 +1,5 @@
 
+import { useStatusName } from "./order-labels";
 import { useState } from "react";
 import { AdminErrorState } from "@/components/ui/admin-error";
 import { Skeleton } from "@/components/ui/states";
@@ -32,6 +33,7 @@ const CurrencyHeads = ({ label }: { label: string }) => <>{SUPPORTED_CURRENCIES.
 
 export function ReportsView() {
   const t = useT();
+  const statusName = useStatusName();
   const fmt = useFormat();
   const url = useUrlState("/admin/reports");
   const tab = (TABS.find((x) => x === url.get("tab")) ?? "sales") as Tab;
@@ -136,7 +138,7 @@ export function ReportsView() {
                             const key = method.toLowerCase();
                             return (
                               <tr key={method}>
-                                <th scope="row" className="py-2.5 pr-3 font-normal">{key === "cash_at_pickup" || key === "stripe_checkout" || key === "moncash" || key === "natcash" ? t(`paymentMethod.${key}`) : t("paymentMethod.other")}</th>
+                                <th scope="row" className="py-2.5 pr-3 font-normal">{key === "cash_at_pickup" || key === "cash_on_delivery" || key === "stripe_checkout" || key === "moncash" || key === "natcash" ? t(`paymentMethod.${key}`) : t("paymentMethod.other")}</th>
                                 {SUPPORTED_CURRENCIES.map((c) => <td key={c} className="text-price px-2 py-2.5 text-right">{amounts[c] !== undefined ? money(amounts[c], c) : "—"}</td>)}
                               </tr>
                             );
@@ -165,7 +167,7 @@ export function ReportsView() {
               <div className="grid gap-px bg-line md:grid-cols-2">
                 <div className="bg-surface p-5">
                   <h3 className="text-label font-semibold">{t("adminDash.byStatus")} <span className="font-normal text-ink-soft">· {t("adminDash.reservationsTotal")} : {result.data.total}</span></h3>
-                  <dl className="mt-3 space-y-1.5">{Object.entries(result.data.byStatus).map(([s, n]) => <div key={s} className="flex justify-between gap-3"><dt className="text-label font-normal text-ink-soft">{t(`status.${s.toLowerCase() as "confirmed"}`)}</dt><dd className="tabular-nums">{n}</dd></div>)}</dl>
+                  <dl className="mt-3 space-y-1.5">{Object.entries(result.data.byStatus).map(([s, n]) => <div key={s} className="flex justify-between gap-3"><dt className="text-label font-normal text-ink-soft">{statusName(s.toLowerCase() as "confirmed")}</dt><dd className="tabular-nums">{n}</dd></div>)}</dl>
                 </div>
                 <div className="bg-surface p-5">
                   <h3 className="text-label font-semibold">{t("adminDash.rejectionReasons")}</h3>

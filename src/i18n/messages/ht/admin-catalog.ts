@@ -298,7 +298,7 @@ export const adminCatalog: typeof frAdminCatalog = {
       title: "Istwa mouvman yo",
       empty: "Pa gen mouvman anrejistre.",
     },
-    movementTypes: { initial: "Stòk inisyal", add: "Ajoute", reduce: "Retire", recount: "Nouvo kont", sale: "Kòmand yo pran" },
+    movementTypes: { initial: "Stòk inisyal", add: "Ajoute", reduce: "Retire", recount: "Nouvo kont", sale: "Kòmand remèt" },
     reasons: {
       reception: "Resepsyon machandiz",
       return: "Retou kliyan",
@@ -306,7 +306,7 @@ export const adminCatalog: typeof frAdminCatalog = {
       loss: "Pèt oswa vòl",
       correction: "Korije yon erè",
       count: "Envantè fizik",
-      sale: "Kòmand yo pran",
+      sale: "Kòmand remèt",
       other: "Lòt",
     },
     errors: {

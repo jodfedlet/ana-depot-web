@@ -62,11 +62,15 @@ export type ReservationStatus = "PENDING_REVIEW" | "CONFIRMED" | "PREPARING" | "
 export type PaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
 export interface AdminContact { firstName: string; lastName: string; dialCode: string; phone: string; email: string | null }
 export interface AdminBalance { currency: string; total: string; paid: string; due: string }
-export interface AdminReservationSummary { id: string; reference: string; status: ReservationStatus; paymentStatus: PaymentStatus; createdAt: string; contact: AdminContact; lineCount: number; unitCount: number; balances: AdminBalance[] }
+export type FulfillmentMethodDto = "PICKUP" | "DELIVERY";
+export type FulfillmentStatusDto = "NOT_STARTED" | "PREPARING" | "READY_FOR_PICKUP" | "READY_FOR_DISPATCH" | "OUT_FOR_DELIVERY" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
+/** The destination and fee the SERVER recorded on the order; a later zone change never alters it. */
+export interface AdminOrderDelivery { zoneId: string; zoneName: string; currency: string; fee: string; department: string; commune: string; locality: string | null; street: string; directions: string | null; minDays: number | null; maxDays: number | null; dispatchedAt: string | null }
+export interface AdminReservationSummary { id: string; reference: string; status: ReservationStatus; paymentStatus: PaymentStatus; createdAt: string; contact: AdminContact; lineCount: number; unitCount: number; balances: AdminBalance[]; fulfillmentMethod?: FulfillmentMethodDto; fulfillmentStatus?: FulfillmentStatusDto; paymentMethod?: string | null; deliveryZoneName?: string | null }
 export interface AdminLine { id: string; productId: string; variantId: string | null; name: string; sku: string; variantLabel: string | null; unit: string; quantity: number; currency: string; unitPrice: string; pricingKind: string; tierMinQuantity: number | null; lineTotal: string }
 export interface AdminChange { from: ReservationStatus | null; to: ReservationStatus; reasonCode: string | null; reasonNote: string | null; at: string; actor: Who }
 export interface AdminNote { id: string; visibility: "INTERNAL" | "CUSTOMER_VISIBLE"; body: string; at: string; author: Who }
-export type AllowedAction = "ACCEPT" | "REJECT" | "START_PREPARING" | "MARK_READY" | "COLLECT" | "CANCEL" | "ADD_NOTE";
+export type AllowedAction = "ACCEPT" | "REJECT" | "START_PREPARING" | "MARK_READY" | "DISPATCH" | "DELIVERY_FAILED" | "COLLECT" | "CANCEL" | "ADD_NOTE";
 export interface AdminReservation {
   id: string; reference: string; status: ReservationStatus; paymentStatus: PaymentStatus; locale: string; createdAt: string; readyAt: string | null; expiresAt: string | null; customerId: string | null;
   contact: AdminContact; lines: AdminLine[]; balances: AdminBalance[]; pickup: Record<string, unknown> | null; terms: { version: string | null; acceptedAt: string } | null;
@@ -75,6 +79,7 @@ export interface AdminReservation {
   refundDue: { currency: string; amount: string }[];
   /** Already refunded in the Stripe dashboard, as Stripe reported it (observed only; the ledger is untouched). */
   refundedInProvider: { currency: string; amount: string }[];
+  fulfillmentMethod?: FulfillmentMethodDto; fulfillmentStatus?: FulfillmentStatusDto; paymentMethod?: string | null; delivery?: AdminOrderDelivery | null;
 }
 
 // ---- payments ----
@@ -115,7 +120,7 @@ export interface StockReport { stock: StockCounts; activeProducts: number }
 
 // ---- customer e-mail notifications ----
 export type NotificationStatusDto = "PENDING" | "PROCESSING" | "RETRY" | "SENT" | "DEAD" | "CAPTURED" | "SKIPPED_NO_RECIPIENT" | "SKIPPED_INVALID_RECIPIENT" | "SKIPPED_THROTTLED" | "SUPERSEDED" | "EXPIRED";
-export type NotificationTypeDto = "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
+export type NotificationTypeDto = "RESERVATION_OUT_FOR_DELIVERY" | "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
   | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED" | "RESERVATION_PREPARING" | "RESERVATION_EXPIRING" | "RESERVATION_CANCELLED_BY_CUSTOMER"
   | "MANUAL_PAYMENT_INSTRUCTIONS" | "MANUAL_PAYMENT_RECEIPT_SUBMITTED" | "MANUAL_PAYMENT_UNDER_REVIEW" | "MANUAL_PAYMENT_REJECTED" | "MANUAL_PAYMENT_RESUBMISSION_REQUESTED"
   | "CUSTOMER_WELCOME" | "STAFF_WELCOME" | "ADMIN_WELCOME" | "ACCOUNT_INVITATION";
@@ -151,3 +156,14 @@ export interface UploadTicket { uploadId: string; productId: string; contentType
 /** The caller's own recovery codes. `codes` exist only in the answer to a generation: shown once, never stored. */
 export interface RecoveryCodesIssuedDto { codes: string[]; generatedAt: string; remaining: number }
 export interface RecoveryCodesStatusDto { remaining: number; generatedAt: string | null }
+
+// ---- home delivery and checkout settings ----
+export type ZoneStatusDto = "ACTIVE" | "PAUSED" | "INACTIVE";
+export interface ZoneAreaDto { department: string; commune: string | null; locality: string | null }
+export interface ZoneRateDto { currency: string; fee: string; minimumOrder: string | null }
+export interface ZoneRequest { version?: number; name: string; status: ZoneStatusDto; areas: ZoneAreaDto[]; rates: ZoneRateDto[]; minDays: number | null; maxDays: number | null; deliveryDays: string[]; notes: Record<string, string> }
+export interface AdminZone extends Omit<ZoneRequest, "version"> { id: string; version: number; createdAt: string; updatedAt: string; openOrders: number; totalOrders: number }
+export interface AdminZones { deliveryEnabled: boolean; zones: AdminZone[] }
+export interface CheckoutSettingsRequest { deliveryEnabled: boolean; cashAtPickup: boolean; cashOnDelivery: boolean; version: number | null }
+/** `card` is reported by the server's environment: it cannot be switched on from here. */
+export interface CheckoutSettingsDto extends CheckoutSettingsRequest { updatedAt: string | null; card: { status: "AVAILABLE" | "DISABLED" | "TEMPORARILY_UNAVAILABLE"; currencies: string[] } }

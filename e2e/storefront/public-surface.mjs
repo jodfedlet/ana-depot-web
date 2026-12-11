@@ -99,20 +99,23 @@ await run("links", async () => {
 await run("policies", async () => {
   section("3. Legal and policy pages: complete, truthful, in both languages");
   const { ctx, page } = await newPage(browser);
-  const facts = { fr: { text48: /48 heures/, pickupPay: /payez au magasin|paiement.{0,40}retrait|au retrait/i, noMobile: /MonCash et NatCash ne sont pas acceptés/ }, ht: { text48: /48 èdtan/, pickupPay: /peye nan magazen|peman|retrè/i, noMobile: /MonCash/ } };
+  // Changed expectation (online store, owner 2026-12-10): the terms no longer say payment happens only at pickup or that the store never delivers. They say the customer
+  // chooses an offered method, an order is paid only once the payment is confirmed, a mobile-money receipt confirms nothing, and delivery is limited to published zones.
+  const facts = { fr: { text48: /48 heures/, choice: /moyens de paiement proposés au moment de commander/, confirmed: /n'est payée que lorsque le paiement est confirmé/, receipt: /envoyer le reçu ne confirme pas le paiement/ },
+    ht: { text48: /48 èdtan/, choice: /mwayen peman yo ofri lè w ap kòmande/, confirmed: /peye sèlman lè peman an konfime/, receipt: /voye resi a pa konfime peman an/ } };
   for (const locale of ["fr", "ht"]) {
     for (const slug of ["terms", "privacy", "returns", "reservation-policy", "cookies", "pickup"]) {
       await page.goto(inLanguage(`/info/${slug}`, locale), { waitUntil: "domcontentloaded" });
       await page.locator("main h1").waitFor(); // the app renders after the document: reading earlier reads an empty shell
       const t = norm(await page.locator("body").innerText());
       check(`${locale}/${slug}: real content, not a placeholder`, t.length > 600 && !/coming soon|à rédiger|à compléter|a ranpli|lorem ipsum|TODO|\[.*à définir.*\]/i.test(t), `${t.length} chars`);
-      check(`${locale}/${slug}: no delivery claim, no invented street address, no payment method that does not exist`, !/nous livrons|livraison à domicile|nou livre|\d{2,} (rue|avenue|rit).{0,40}(Port-au-Prince|Pétion|Delmas)/i.test(t) && !/Stripe/.test(t));
+      check(`${locale}/${slug}: no delivery claim, no invented street address, no payment method that does not exist`, !/nous livrons(?! uniquement)|livraison à domicile|nou livre(?! sèlman)|\d{2,} (rue|avenue|rit).{0,40}(Port-au-Prince|Pétion|Delmas)/i.test(t) && !/Stripe/.test(t));
     }
     await page.goto(inLanguage("/info/terms", locale), { waitUntil: "domcontentloaded" });
     const t = norm(await page.locator("body").innerText());
     check(`${locale}/terms: the 48-hour pending expiry is stated`, facts[locale].text48.test(t));
-    check(`${locale}/terms: payment at pickup is stated`, facts[locale].pickupPay.test(t));
-    check(`${locale}/terms: MonCash and NatCash are not offered as accepted payment`, facts[locale].noMobile.test(t) && !/(accepte|aksepte)[^.]{0,40}MonCash/i.test(t));
+    check(`${locale}/terms: the customer chooses among offered methods, and only a confirmed payment counts`, facts[locale].choice.test(t) && facts[locale].confirmed.test(t));
+    check(`${locale}/terms: a mobile-money receipt is not presented as a payment`, facts[locale].receipt.test(t) && !/(accepte|aksepte)[^.]{0,40}MonCash/i.test(t));
   }
   const fr = norm(await (async () => { await page.goto(inLanguage("/info/privacy", "fr")); return page.locator("body").innerText(); })());
   const ht = norm(await (async () => { await page.goto(inLanguage("/info/privacy", "ht")); return page.locator("body").innerText(); })());

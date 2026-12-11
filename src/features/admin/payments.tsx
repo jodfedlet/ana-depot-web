@@ -12,6 +12,8 @@ import { useAdminResource } from "@/lib/api/admin/hooks";
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
 import { PaymentAttemptsView } from "./payment-attempts";
 import { RefreshButton, useMoneyText, useUrlState } from "./common";
+import { usePaymentMethodName } from "./order-labels";
+import { CHECKOUT_METHODS, methodLabelKey } from "@/lib/payments/methods";
 
 const field = "text-label min-h-11 rounded-control border border-line-strong bg-surface px-3";
 
@@ -38,6 +40,7 @@ function CashAndCardPayments() {
   const fmt = useFormat();
   const money = useMoneyText();
   const url = useUrlState("/admin/payments");
+  const methodName = usePaymentMethodName();
   const method = url.get("method"), currency = url.get("currency"), from = url.get("from"), to = url.get("to"), reversed = url.get("reversed");
   const page = Math.max(0, Number(url.get("page")) || 0);
   const res = useAdminResource(`payments:${method}:${currency}:${from}:${to}:${reversed}:${page}`, (signal) => listPayments({ method: method || undefined, currency: currency || undefined, from: from || undefined, to: to || undefined, reversed: reversed || undefined, page, size: 20 }, { signal }));
@@ -46,7 +49,7 @@ function CashAndCardPayments() {
     <div className="space-y-4">
       <p className="text-caption text-ink-soft">{t("admin.payments.note")}</p>
       <form onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-2 lg:grid-cols-6">
-        <div><label htmlFor="pmethod" className="text-caption mb-1 block text-ink-muted">{t("adminPay.filterMethod")}</label><select id="pmethod" value={method} onChange={(e) => url.set({ method: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("adminPay.allMethods")}</option><option value="CASH_AT_PICKUP">{t("adminPay.methodCash")}</option><option value="STRIPE_CHECKOUT">{t("adminPay.methodStripe")}</option><option value="MONCASH">{t("admin.manualPay.method.MONCASH")}</option><option value="NATCASH">{t("admin.manualPay.method.NATCASH")}</option></select></div>
+        <div><label htmlFor="pmethod" className="text-caption mb-1 block text-ink-muted">{t("adminPay.filterMethod")}</label><select id="pmethod" value={method} onChange={(e) => url.set({ method: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("adminPay.allMethods")}</option>{CHECKOUT_METHODS.map((m) => <option key={m} value={m}>{t(methodLabelKey(m))}</option>)}</select></div>
         <div><label htmlFor="pcur" className="text-caption mb-1 block text-ink-muted">{t("admin.payments.filterCurrency")}</label><select id="pcur" value={currency} onChange={(e) => url.set({ currency: e.target.value || undefined })} className={`${field} w-full`}><option value="">{t("admin.payments.allCurrencies")}</option>{SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
         <div><label htmlFor="pfrom" className="text-caption mb-1 block text-ink-muted">{t("admin.list.from")}</label><input id="pfrom" type="date" value={from} onChange={(e) => url.set({ from: e.target.value || undefined })} className={`${field} w-full`} /></div>
         <div><label htmlFor="pto" className="text-caption mb-1 block text-ink-muted">{t("admin.list.to")}</label><input id="pto" type="date" value={to} onChange={(e) => url.set({ to: e.target.value || undefined })} className={`${field} w-full`} /></div>
@@ -69,7 +72,7 @@ function CashAndCardPayments() {
                       <td className="whitespace-nowrap px-3 py-3 text-ink-soft">{fmt.dateTime(p.receivedAt)}</td>
                       <th scope="row" className="px-3 py-3 text-left font-semibold" translate="no"><Link href={`/admin/reservations/${p.reservationReference}`} className="hover:underline">{p.reservationReference}</Link></th>
                       <td className={`px-3 py-3 text-right tabular-nums ${p.reversed ? "text-ink-muted line-through" : "font-semibold"}`}>{money(p.amount, p.currency)}</td>
-                      <td className="px-3 py-3"><Badge tone={p.method === "STRIPE_CHECKOUT" ? "info" : "neutral"}>{p.method === "STRIPE_CHECKOUT" ? t("adminPay.methodStripe") : p.method === "MONCASH" ? t("admin.manualPay.method.MONCASH") : p.method === "NATCASH" ? t("admin.manualPay.method.NATCASH") : t("adminPay.methodCash")}</Badge></td>
+                      <td className="px-3 py-3"><Badge tone={p.method === "STRIPE_CHECKOUT" ? "info" : "neutral"}>{methodName(p.method)}</Badge></td>
                       <td className="px-3 py-3 font-mono text-xs break-all text-ink-soft">{p.reference ?? "—"}</td>
                       <td className="px-3 py-3">{p.reversed ? <Badge tone="danger">{t("adminRes.reversed")}</Badge> : <Badge tone="success">{t("adminRes.valid")}</Badge>}</td>
                     </tr>

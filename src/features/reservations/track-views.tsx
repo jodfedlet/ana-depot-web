@@ -7,7 +7,7 @@ import { ApiErrorState } from "@/components/ui/api-error";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { OrderLines } from "@/components/ui/order-lines";
-import { MoneyRows } from "@/components/ui/price";
+import { OrderSummary } from "@/features/checkout/order-summary";
 import { Skeleton } from "@/components/ui/states";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/components/navigation/link";
@@ -23,11 +23,13 @@ import { normalizeReference, rememberAccess } from "@/lib/reservations/access-st
 import type { ReservationStatus } from "@/lib/reservations/types";
 import { focusFirstInvalid, isBlank } from "@/lib/validation";
 import { CancelReservation } from "./cancel-reservation";
+import { ChangePaymentMethod } from "./change-payment-method";
+import { Receiving, receivingTitleKey } from "./receiving";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { OnlinePayPanel } from "@/features/payments/online-pay-panel";
 import { usePayerAccess } from "@/lib/api/online-payment-hooks";
 import { ReservationStatusPanel } from "./status-panel";
-import { PaymentBalances, PaymentHistory, PaymentStatusBadge, PickupInfoFor, ReservationStatusBadge, SectionCard, Timeline, orderLinesOf, useCustomerTimeline } from "./shared";
+import { PaymentBalances, PaymentHistory, PaymentStatusBadge, ReservationStatusBadge, SectionCard, Timeline, orderLinesOf, useCustomerTimeline } from "./shared";
 
 /** Nothing more will happen to these: the page offers where to go next. */
 const FINISHED: ReservationStatus[] = ["collected", "rejected", "cancelled", "expired"];
@@ -128,7 +130,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
   const { outcome, loading, error, reload, verify } = useTrackedReservation(ref, mineId);
   const payAccess = usePayerAccess(ref, !!mineId);
   const view = outcome?.kind === "ready" ? outcome.view : null;
-  const timeline = useCustomerTimeline(view?.events ?? []);
+  const timeline = useCustomerTimeline(view?.events ?? [], view?.order?.method === "delivery");
 
   if (error != null) {
     return isSessionProblem(error) && mineId
@@ -146,7 +148,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
         <Link href={session ? "/account/reservations" : "/reservations"} className="text-label inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4">← {session ? t("track.detail.allReservations") : t("track.detail.back")}</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-h1 break-words" translate="no">{t("track.detail.title", { reference: view.reference })}</h1>
-          <ReservationStatusBadge status={view.status} />
+          <ReservationStatusBadge status={view.status} order={view.order} />
         </div>
         <p className="text-body mt-1 text-ink-soft">{t("track.detail.submittedOn", { date: fmt.date(view.createdAt) })}</p>
       </div>
@@ -158,7 +160,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
           <ButtonLink href="/info/contact" variant="outline">{t("product.closedContact")}</ButtonLink>
         </div>
       )}
-      {view.expiresAt && view.status === "ready_for_pickup" && <Alert tone="info">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</Alert>}
+      {view.expiresAt && view.status === "ready_for_pickup" && view.order?.method !== "delivery" && <Alert tone="info">{t("track.detail.expiresOn", { date: fmt.date(view.expiresAt) })}</Alert>}
 
       {view.canCancel && (
         <section aria-labelledby="cancel-title" className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
@@ -178,7 +180,7 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
         <div className="space-y-6">
           <SectionCard title={t("track.detail.items")}>
             <OrderLines lines={orderLinesOf(view)} />
-            <MoneyRows label={t("track.detail.total")} totals={view.totals} className="text-label mt-4 border-t border-line pt-3" valueClassName="text-h3" />
+            <OrderSummary className="mt-4 border-t border-line pt-3" subtotal={view.order?.itemsSubtotal[0] ?? view.totals[0]} fee={view.order?.delivery?.fee ?? null} total={view.totals[0]} />
           </SectionCard>
           <SectionCard title={t("track.detail.timeline")}>
             <Timeline entries={timeline} label={t("track.detail.timeline")} storeMessageLabel={t("events.storeMessage")} />
@@ -194,10 +196,14 @@ export function CustomerReservationDetail({ reference }: { reference: string }) 
               <h3 className="text-label mb-2 font-semibold">{t("track.detail.paymentsTitle")}</h3>
               <PaymentHistory payments={view.payments} />
             </div>
-            <div className="mt-3 space-y-3"><ManualPaymentPanel reference={view.reference} access={payAccess} /><OnlinePayPanel view={view} access={payAccess} /></div>
+            <div className="mt-3 space-y-3">
+              <ManualPaymentPanel reference={view.reference} access={payAccess} />
+              <OnlinePayPanel view={view} access={payAccess} />
+              <ChangePaymentMethod view={view} onDone={reload} />
+            </div>
           </SectionCard>
-          <SectionCard title={t("pickup.title")}>
-            <PickupInfoFor view={view} />
+          <SectionCard title={t(receivingTitleKey(view))}>
+            <Receiving view={view} />
           </SectionCard>
           <SectionCard title={t("track.detail.contact")}>
             <p className="text-label">{view.customer.name}</p>

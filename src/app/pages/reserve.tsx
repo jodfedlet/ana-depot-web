@@ -1,6 +1,6 @@
 import { Seo } from "@/components/seo/seo";
 import { PageHeader } from "@/components/ui/page-header";
-import { ReserveFlow } from "@/features/reservations/reserve-flow";
+import { CheckoutFlow } from "@/features/checkout/checkout-flow";
 import { useT } from "@/i18n/provider";
 
 export function Component() {
@@ -10,7 +10,7 @@ export function Component() {
       <Seo title={t("reserve.title")} noindex nofollow />
       <PageHeader size="sm" crumbs={[{ label: t("catalog.home"), href: "/" }, { label: t("cart.title"), href: "/cart" }, { label: t("reserve.title") }]} title={t("reserve.title")} />
       <div className="container-page py-6 sm:py-10">
-        <ReserveFlow />
+        <CheckoutFlow />
       </div>
     </>
   );

@@ -35,8 +35,8 @@ export const adminNotif = {
       RESERVATION_SUBMITTED: "Commande reçue",
       RESERVATION_CONFIRMED: "Commande confirmée",
       RESERVATION_REJECTED: "Commande refusée",
-      RESERVATION_READY_FOR_PICKUP: "Prête à retirer",
-      RESERVATION_COLLECTED: "Retrait enregistré",
+      RESERVATION_READY_FOR_PICKUP: "Commande prête",
+      RESERVATION_COLLECTED: "Commande remise",
       RESERVATION_CANCELLED: "Commande annulée",
       RESERVATION_EXPIRED: "Commande expirée",
       PAYMENT_RECEIVED: "Paiement reçu",
@@ -54,6 +54,7 @@ export const adminNotif = {
       STAFF_WELCOME: "Bienvenue dans l'équipe",
       ADMIN_WELCOME: "Bienvenue (administrateur)",
       ACCOUNT_INVITATION: "Invitation à créer un compte",
+      RESERVATION_OUT_FOR_DELIVERY: "En cours de livraison",
     },
     problem: {
       smtp_unavailable: "Serveur d'e-mail injoignable",

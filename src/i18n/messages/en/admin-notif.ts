@@ -37,8 +37,8 @@ export const adminNotif: typeof fr = {
       RESERVATION_SUBMITTED: "Order received",
       RESERVATION_CONFIRMED: "Order confirmed",
       RESERVATION_REJECTED: "Order declined",
-      RESERVATION_READY_FOR_PICKUP: "Ready for pickup",
-      RESERVATION_COLLECTED: "Pickup recorded",
+      RESERVATION_READY_FOR_PICKUP: "Order ready",
+      RESERVATION_COLLECTED: "Order handed over",
       RESERVATION_CANCELLED: "Order cancelled",
       RESERVATION_EXPIRED: "Order expired",
       PAYMENT_RECEIVED: "Payment received",
@@ -56,6 +56,7 @@ export const adminNotif: typeof fr = {
       STAFF_WELCOME: "Welcome to the team",
       ADMIN_WELCOME: "Welcome (administrator)",
       ACCOUNT_INVITATION: "Account invitation",
+      RESERVATION_OUT_FOR_DELIVERY: "Out for delivery",
     },
     problem: {
       smtp_unavailable: "Email server unreachable",

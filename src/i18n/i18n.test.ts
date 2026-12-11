@@ -67,16 +67,24 @@ describe("home positioning: Ana Dépôt is a general-merchandise store, not a sp
     expect(copy(fr)).not.toMatch(MARKETPLACE.fr);
     expect(copy(ht)).not.toMatch(MARKETPLACE.ht);
   });
-  it("states ordering, store confirmation and pickup, and explains quantity pricing with the products", () => {
+  // Business model corrected by the owner on 2026-12-10: an ecommerce store with delivery and pickup, not a reservation waiting for the store's confirmation.
+  it("states ordering, paying and receiving, never a store confirmation to wait for, and explains quantity pricing with the products", () => {
     expect(fr.home.hero.title).toMatch(/commandez en ligne/i);
     expect(fr.home.hero.description).toMatch(/commande/i);
-    expect(fr.home.hero.description).toMatch(/confirme/i);
+    for (const k of ["title", "titleDelivery", "description", "descriptionDelivery"] as const) {
+      expect(fr.home.hero[k], k).not.toMatch(/confirm/i);
+      expect(ht.home.hero[k], k).not.toMatch(/konfim/i);
+    }
+    // delivery is only announced by the variants shown while the store delivers
+    expect(fr.home.hero.descriptionDelivery).toMatch(/chez vous/i);
+    expect(fr.home.hero.descriptionDelivery).toMatch(/magasin/i);
+    expect(`${fr.home.hero.title} ${fr.home.hero.description}`).not.toMatch(/livr|chez vous/i);
+    expect(`${ht.home.hero.title} ${ht.home.hero.description}`).not.toMatch(/livr|lakay/i);
     expect(fr.home.hero.description).toMatch(/payez/i);
     expect(fr.home.hero.description).toMatch(/retir/i);
     expect(fr.home.promo.title).toMatch(/unit[ée]|quantit[ée]/i);
     expect(ht.home.hero.title).toMatch(/k[òo]mand/i);
     expect(ht.home.hero.description).toMatch(/k[òo]mand/i);
-    expect(ht.home.hero.description).toMatch(/konfime/i);
     expect(ht.home.hero.description).toMatch(/peye/i);
     expect(ht.home.hero.description).toMatch(/pran/i);
     expect(ht.home.promo.title).toMatch(/detay|kantite|gwo/i);
@@ -135,57 +143,37 @@ describe("date formatting", () => {
   });
 });
 
-describe("payment messaging: Stripe card payment is part of the product, but is only mentioned when the backend says it is available", () => {
-  // keys whose text is shown when the card is NOT offered (pay at pickup only, card off, provider unreachable, unknown): they must be true whatever the provider does
-  const PICKUP_ONLY = ["announcement.message", "home.benefits.payTitle", "home.benefits.payText", "home.benefits.reserveText", "cart.noOnlinePayment", "product.payAtStore", "reserve.pickup.payIntro", "reserve.review.t4",
-    "reserve.confirmation.n4", "track.detail.payAtStore", "info.howSteps.s2", "info.howSteps.s5", "info.howSteps.payments", "statusDescription.ready_for_pickup", "onlinePay.atPickupText", "seo.infoHowDescription"];
-  // keys shown only when the card is offered: they must name BOTH ways of paying
-  const BOTH = PICKUP_ONLY.filter((k) => k !== "statusDescription.ready_for_pickup" && k !== "onlinePay.atPickupText" && k !== "seo.infoHowDescription" && k !== "info.howSteps.s2" && k !== "home.benefits.reserveText")
-    .map((k) => (k === "home.benefits.payTitle" ? "home.benefits.payTitleBoth" : k === "home.benefits.payText" ? "home.benefits.payTextBoth" : k === "announcement.message" ? "announcement.messageBoth" : `${k}Both`));
-  const CARD = { fr: /carte|Stripe/i, ht: /\bkat\b|Stripe/i };
-  const STORE = { fr: /magasin/i, ht: /magazen/i };
+describe("payment messaging: a way to pay is named only when the backend lists it, and no sentence presents the store as pay-at-pickup only", () => {
+  // Sentences shown whatever the store has enabled: they must be true with any set of methods, so they name none. The enabled ones are listed at run time (payNotice.methods).
+  const GENERAL = /^(announcement\.message|site\.description|payNotice\.generic|seo\.|home\.(hero|points|strip|receiving|delivery|pickup)\.|info\.howSteps\.|cart\.(note|reserve|guest)|product\.(buyNow|closedTitle|closedText|deliveryInfo|pickupAndPayment)|reserve\.confirmation\.|reserve\.review\.t)/;
+  const METHOD = { fr: /\bcarte\b|Stripe|MonCash|NatCash|espèces/i, ht: /\bkat\b|Stripe|MonCash|NatCash|lajan kach/i, en: /\bcard\b|Stripe|MonCash|NatCash|\bcash\b/i };
 
-  for (const [lang, flat] of [["fr", frFlat], ["ht", htFlat]] as const) {
-    it(`${lang}: wording used when no card is offered never advertises one (and never claims cash is the only way)`, () => {
-      for (const k of PICKUP_ONLY) {
-        expect(flat[k], `${lang} ${k} exists`).toBeTruthy();
-        expect(flat[k], `${lang} ${k} must not mention a card`).not.toMatch(CARD[lang]);
-        expect(flat[k], `${lang} ${k} must not say online payment is not requested/impossible`).not.toMatch(lang === "fr" ? /Aucun paiement en ligne n'est demandé|uniquement|seulement|en espèces, au magasin/i : /Yo pa mande w peye sou entènèt|sèlman|an lajan kach nan magazen an/i);
-      }
+  for (const [lang, flat] of [["fr", frFlat], ["ht", htFlat], ["en", enFlat]] as const) {
+    it(`${lang}: general wording names no payment method`, () => {
+      const keys = Object.keys(flat).filter((k) => GENERAL.test(k));
+      expect(keys.length).toBeGreaterThan(30);
+      for (const k of keys) expect(flat[k], `${lang} ${k}`).not.toMatch(METHOD[lang]);
+      expect(flat["payNotice.methods"]).toContain("{list}");
     });
-    it(`${lang}: wording used when the card is offered names both the card and paying at the store`, () => {
-      for (const k of BOTH.filter((x) => x !== "home.benefits.payTitleBoth")) {   // the title is dictated and generic; its description names both ways
-        expect(flat[k], `${lang} ${k} exists`).toBeTruthy();
-        expect(flat[k], `${lang} ${k} mentions the card`).toMatch(CARD[lang]);
-        expect(flat[k], `${lang} ${k} still offers the store`).toMatch(STORE[lang]);
-      }
-    });
-    it(`${lang}: a card payment is never described as cash, and a cash payment is never described as a card`, () => {
-      const method = lang === "fr" ? { cash: flat["paymentMethod.cash_at_pickup"], card: flat["paymentMethod.stripe_checkout"] } : { cash: flat["paymentMethod.cash_at_pickup"], card: flat["paymentMethod.stripe_checkout"] };
-      expect(method.card).toMatch(CARD[lang]);
-      expect(method.card).not.toMatch(lang === "fr" ? /espèces/i : /lajan kach/i);
-      expect(method.cash).not.toMatch(CARD[lang]);
+    it(`${lang}: card, cash at pickup and cash on delivery are three different things`, () => {
+      const card = flat["paymentMethod.stripe_checkout"];
+      const pickup = flat["paymentMethod.cash_at_pickup"];
+      const delivery = flat["paymentMethod.cash_on_delivery"];
+      expect(new Set([card, pickup, delivery]).size).toBe(3);
+      expect(card).toMatch(lang === "fr" ? /carte/i : lang === "ht" ? /\bkat\b/i : /\bcard\b/i);
+      expect(card).not.toMatch(lang === "fr" ? /espèces/i : lang === "ht" ? /lajan kach/i : /\bcash\b/i);
+      for (const cash of [pickup, delivery]) expect(cash).not.toMatch(lang === "fr" ? /carte/i : lang === "ht" ? /\bkat\b/i : /\bcard\b/i);
     });
   }
 
-  it("fr: the exact agreed wording is used where it was dictated", () => {
-    expect(frFlat["announcement.messageBoth"]).toBe("Commandez en ligne, payez par carte ou au magasin lors du retrait, selon les options disponibles.");
-    expect(frFlat["home.benefits.reserveTitle"]).toBe("Commandez en ligne");
-    expect(frFlat["home.benefits.reserveText"]).toBe("Choisissez vos produits et envoyez votre commande en quelques clics.");
-    expect(frFlat["home.benefits.payTitleBoth"]).toBe("Payez comme vous le souhaitez");
-    expect(frFlat["home.benefits.payTextBoth"]).toBe("Payez en ligne par carte ou au magasin lors du retrait, selon les options proposées.");
-    expect(frFlat["home.benefits.wholesaleTitle"]).toBe("Prix dégressifs");
-    expect(frFlat["home.benefits.wholesaleText"]).toBe("Profitez de prix avantageux selon les quantités pour les produits concernés.");
-    expect(frFlat["home.benefits.trackTitle"]).toBe("Suivez votre commande");
-    expect(frFlat["home.benefits.trackText"]).toBe("Consultez le statut de votre commande à tout moment.");
-  });
-
-  it("the three phrases reported as misleading no longer exist anywhere in the customer catalogs (fr and ht)", () => {
-    const all = Object.entries({ ...frFlat, ...htFlat }).filter(([k]) => !k.startsWith("admin.") && !k.startsWith("adminPay.") && !k.startsWith("adminDash."));
-    for (const [k, v] of all) {
-      expect(v, k).not.toMatch(/Aucun paiement en ligne n'est demandé/);
-      expect(v, k).not.toMatch(/Le paiement se fait en espèces, au magasin/);
-      expect(v, k).not.toMatch(/Yo pa mande w peye sou entènèt\./);
+  it("the phrases reported as misleading no longer exist anywhere in the customer catalogs", () => {
+    const customerFacing = ([k]: [string, string]) => !k.startsWith("admin");
+    for (const [k, v] of [...Object.entries(frFlat), ...Object.entries(htFlat)].filter(customerFacing)) {
+      for (const gone of [
+        /Aucun paiement en ligne n'est demandé/, /Le paiement se fait en espèces, au magasin/, /Yo pa mande w peye sou entènèt\./,
+        /La commande en ligne n'est pas encore ouverte/i, /préparer votre panier/i, /confirme votre commande avant le retrait/i,
+        /Vous payez au magasin, au moment du retrait/i, /Aucun paiement (n'est demandé )?à la commande/i, /Rien n'est payé maintenant/i, /Retirez au magasin\./i,
+      ]) expect(v, k).not.toMatch(gone);
     }
   });
 });

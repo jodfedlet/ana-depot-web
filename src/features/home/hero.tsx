@@ -10,6 +10,7 @@ import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
 import { HOME_QUERY } from "@/lib/catalog-query";
 import type { Product } from "@/lib/catalog-types";
 import { inCurrency } from "@/lib/catalog/offers";
+import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
 import { cn } from "@/lib/cn";
 import { useDisplayCurrency } from "@/lib/currency/display-currency";
 import { displayPrice } from "@/lib/product";
@@ -24,10 +25,11 @@ export function Hero() {
   const currency = useDisplayCurrency();
   const latest = useCatalogPage(HOME_QUERY);
   const { categories } = useCategories();
+  const delivers = usePaymentCapabilities().deliveryOpen === true; // delivery is announced only while the store says it delivers
   const photographed = (latest.result?.products ?? []).map((p) => inCurrency(p, currency)).filter((p): p is Product => p !== null && p.images[0].src !== PLACEHOLDER_IMAGE);
   const wall = photographed.length >= PHOTOS_FOR_WALL;
-  // "Order online. Collect at the store.": each sentence gets its own line. The text itself is the dictionary's, unchanged.
-  const [first, ...rest] = t("home.hero.title").split(". ");
+  // Each sentence of the headline gets its own line. The text itself is the dictionary's, unchanged.
+  const [first, ...rest] = t(delivers ? "home.hero.titleDelivery" : "home.hero.title").split(". ");
 
   return (
     <>
@@ -38,7 +40,7 @@ export function Hero() {
             <h1 id="hero-title" className="enter text-display mt-3 text-balance text-white [animation-delay:60ms] lg:text-[clamp(3rem,4.6vw,4.25rem)]">
               {rest.length ? <><span className="inline-block">{first}.</span> <span className="inline-block text-ochre-300">{rest.join(". ")}</span></> : first}
             </h1>
-            <p className="enter text-body mt-4 max-w-md text-pretty text-brand-100 [animation-delay:120ms] lg:mt-6 lg:text-lg">{t("home.hero.description")}</p>
+            <p className="enter text-body mt-4 max-w-md text-pretty text-brand-100 [animation-delay:120ms] lg:mt-6 lg:text-lg">{t(delivers ? "home.hero.descriptionDelivery" : "home.hero.description")}</p>
             <div className="enter mt-6 flex flex-col gap-1 [animation-delay:180ms] sm:flex-row sm:items-center sm:gap-6 lg:mt-8">
               <ButtonLink href="/products" size="lg" variant="inverse">{t("home.hero.primary")}<ArrowRight aria-hidden className="size-4" /></ButtonLink>
               {categories.length > 1 && (
@@ -48,7 +50,7 @@ export function Hero() {
               )}
             </div>
             <ul aria-label={t("home.points.label")} className="enter text-label mt-8 flex flex-col gap-1.5 border-t border-white/20 pt-4 font-medium text-brand-100 [animation-delay:240ms] sm:flex-row sm:flex-wrap sm:gap-x-5">
-              {(["noPayment", "noAccount", "pickup"] as const).map((point) => (
+              {([delivers ? "delivery" : "pickup", "noAccount", "wholesale"] as const).map((point) => (
                 <li key={point} className="flex items-center gap-1.5"><Check aria-hidden className="size-4 shrink-0 text-ochre-300" />{t(`home.points.${point}`)}</li>
               ))}
             </ul>

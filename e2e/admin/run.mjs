@@ -59,7 +59,7 @@ await run("dashboard", async () => {
   await page.goto(`${env.WEB}/admin`);
   await settle(page, 1200);
   let t = await bodyText(page);
-  check("dashboard shows the server's open-now counts", t.includes("En cours en ce moment") && new RegExp(`En attente de validation\\s*\\n?\\s*${ov.openNow.PENDING_REVIEW ?? 0}`).test(t), JSON.stringify(ov.openNow));
+  check("dashboard shows the server's open-now counts", t.includes("En cours en ce moment") && new RegExp(`Reçue\\s*\\n?\\s*${ov.openNow.PENDING_REVIEW ?? 0}`).test(t), JSON.stringify(ov.openNow));
   check("money is shown per currency with ISO codes, HTG and USD apart", /HTG/.test(t) && /USD/.test(t) && /Paiements reçus \(net\)/.test(t) && /Valeur des commandes retirées/.test(t));
   check("received money and reservation value are different, labelled figures", /pas de l'argent reçu|pas encaisser|n'est pas de l'argent/i.test(t));
   check("the missing outstanding-balance aggregate is stated, not invented", /ne fournit pas de total des soldes/.test(t));
@@ -70,7 +70,7 @@ await run("dashboard", async () => {
   await page.goto(`${env.WEB}/admin/dashboard?from=2020-01-01&to=2020-12-31`);
   await settle(page, 1000);
   t = await bodyText(page);
-  check("a date filter re-queries the server (empty past period)", /2020-01-01/.test(t) && /Aucune vente retirée/.test(t));
+  check("a date filter re-queries the server (empty past period)", /2020-01-01/.test(t) && /Aucune vente terminée/.test(t));
   await page.goto(`${env.WEB}/admin/dashboard?from=2026-12-31&to=2026-01-01`);
   await settle(page, 1000);
   check("an invalid period shows the server's translated validation message", /date de fin doit être postérieure|Vérifiez les informations/.test(await bodyText(page)));
@@ -488,9 +488,11 @@ await run("reservations", async () => {
   await gp.getByRole("button", { name: "Ajouter au panier" }).first().click(); await settleAll();
   await gp.goto(`${env.WEB}/reserve`); await settle(gp, 1000);
   await gp.getByLabel("Prénom").fill("Gaëlle"); await gp.getByLabel("Nom", { exact: true }).fill("Invitée"); await gp.getByLabel("Téléphone").fill(phone);
-  await gp.getByRole("button", { name: "Continuer vers le retrait" }).click();
-  await gp.getByRole("button", { name: "Continuer vers la vérification" }).click();
-  await gp.getByRole("checkbox", { name: /J'ai lu et je comprends/ }).check();
+  await gp.getByRole("button", { name: "Continuer vers la réception" }).click();
+  await gp.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await gp.locator('label:has(input[name="payment-method"])').filter({ hasText: "Espèces au retrait" }).click();
+  await gp.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await gp.getByRole("checkbox", { name: /lu et j.accepte/ }).check();
   await gp.getByRole("button", { name: "Passer la commande" }).click();
   await gp.waitForURL(/confirmation\/ANA-/, { timeout: 15000 });
   await settle(gp, 800);
@@ -702,7 +704,7 @@ await run("customers", async () => {
   // show the collected HTG under HTG and NO USD amount (a dash), never one total. The two-currency rendering is covered by src/features/admin/common.test.tsx.
   const sumBox = page.locator("dl").filter({ hasText: "HTG" }).filter({ hasText: "USD" }).first();
   const sumText = (await sumBox.innerText()).replace(/\s+/g, " ");
-  check("the per-currency summary shows collected HTG under HTG and nothing invented for USD (never one total)", /Valeur des commandes retirées/.test(dt) && Object.keys(c.summary.collectedByCurrency).join() === "HTG"
+  check("the per-currency summary shows collected HTG under HTG and nothing invented for USD (never one total)", /Valeur des commandes remises/.test(dt) && Object.keys(c.summary.collectedByCurrency).join() === "HTG"
     && sumText.includes(money(Number(c.summary.collectedByCurrency.HTG), "HTG").replace(/\s+/g, " ")) && /USD —/.test(sumText) && !/\d\s*USD/.test(sumText), `${JSON.stringify(c.summary.collectedByCurrency)} | ${sumText}`);
   check("the reservation history lists the reservation with its status", dt.includes(state.mainRef) && /Retirée/.test(dt));
   await shot(page, "admin-12-customer-1280");
