@@ -146,10 +146,14 @@ export const store: typeof frStore = {
     emptyText: "Pwodwi yo ap disponib talè konsa. Tounen vin wè nou byento.",
     viewAll: "Wè tout",
     allProducts: "Tout pwodwi yo",
+    viewAllProducts: "Wè tout pwodwi yo",
+    browse: { kicker: "Tout katalòg la", title: "Gade tout boutik la" },
+    collection: { cta: "Wè kategori a" },
+    more: { title: "Plis pwodwi pou w dekouvri", text: "Lòt pwodwi nan katalòg la, depi sa ki pi nouvo yo." },
     offers: {
       eyebrow: "Pri ki bese",
       title: "Pwodui ak pri bese kounye a",
-      text: "Pami dènye pwodui ki antre nan katalòg la.",
+      text: "Pri ki bese sou kèk pwodwi nan katalòg la.",
     },
     promo: {
       eyebrow: "Moun òdinè ak pwofesyonèl",

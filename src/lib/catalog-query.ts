@@ -12,6 +12,12 @@ export const DEFAULT_PAGE_SIZE = 12;
 
 /** The one product query the home page shows: the latest published products (the server renders the same one, see app/[locale]/(store)/page.tsx). */
 export const HOME_QUERY: CatalogQuery = { sort: "newest", pageSize: 8 };
+/**
+ * The home page's one "newest" read, shared by the hero, the new arrivals (first 8) and "more to discover" (the next ones): one request, never one per section.
+ */
+export const HOME_DISCOVERY_QUERY: CatalogQuery = { sort: "newest", pageSize: 24 };
+/** One category's newest products: the key shared by the home category tiles (picture fallback) and the category collections, so they make one request. */
+export const homeCategoryQuery = (slug: string): CatalogQuery => ({ category: slug, sort: "newest", pageSize: 8 });
 
 type RawParams = Record<string, string | string[] | undefined>;
 

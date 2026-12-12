@@ -75,7 +75,7 @@ only single-object pages (ticket, account, confirmation) are centred.
   product page, never a "photo coming soon" promise and never a borrowed picture. On the product page a picture-less article gets a short frame (`stage`: a 16:9
   band on phones, 5:4 beside the purchase column), not a portrait-sized empty rectangle.
 - **Editorial photographs** (`src/assets/editorial/`, named only in `src/features/home/editorial.ts`, credits in `CREDITS.md`) are lifestyle and place pictures for the
-  hero, "how ordering works", wholesale (`supplies`, drainage pipes), pickup and the banners of the new-arrivals and wholesale collections. They are decorative (`alt=""`), never stand for a
+  hero, "how ordering works", wholesale (`supplies`, drainage pipes), pickup and the empty-catalog home page. They are decorative (`alt=""`), never stand for a
   product and never appear where a product is expected. A small share shows building and home-improvement supplies (`supplies`, `paint`, `workshop`):
   that is one part of general merchandise, never the identity of the store; every category keeps its own photographs, and photographs with a stock-site
   watermark or a third-party brand are not used. They are public-domain placeholders: replace them with the store's own photographs (same names and
@@ -98,7 +98,7 @@ only single-object pages (ticket, account, confirmation) are centred.
 | Dropdown / popover | admin top bar; no tooltip component: labels are visible, `title` only repeats an accessible name |
 | `useToast` | polite live region |
 | `Breadcrumbs`, pagination, filters | `PageHeader` + `Breadcrumbs`; numbered pagination; ruled filter sidebar on `lg`, drawer below; active filters as removable chips |
-| `ProductCard` | photo-first, borderless: a 4:5 portrait photograph (second photo on hover when there is one, gentle zoom), badges top-left (sale %, new, sold out), ONE action chip on the photo (add, choose options, or "buy in USD/HTG" when the selected currency has no price; none when sold out), then category kicker, name (stretched link), price, ochre wholesale line, low-stock dot. `ProductGrid` is always a grid, never wide rows, and its columns follow the NUMBER of products as well as the width: 1–2 → two generous columns capped at `max-w-3xl` (`capped={false}` when the page already sizes the column), 3 → three, more → up to four full-width or three beside the catalog filters (`density="aside"`); `variant="rail"` scrolls sideways on phones from four products |
+| `ProductCard` | photo-first, borderless: a square photograph (second photo on hover when there is one, gentle zoom), badges top-left (sale %, new, sold out), ONE action chip on the photo (add, choose options, or "buy in USD/HTG" when the selected currency has no price; none when sold out), then category kicker, name (stretched link), price, ochre wholesale line, the API's availability with a dot (in stock, low stock, preorder; sold out is on the photograph). `ProductGrid` is always a grid, never wide rows, and its columns follow the NUMBER of products as well as the width: 1–2 → two generous columns capped at `max-w-3xl` (`capped={false}` when the page already sizes the column), 3 → three, more → 2 / 3 / 4 columns full-width or 2 / 3 beside the catalog filters (`density="aside"`); `trim` (home shelves only) hides the last cards that would leave a row half empty at the current width |
 | Product gallery | thumbnails beside the picture on `lg`, below it otherwise; full width on phones |
 | `Price`, `MoneyText` `MoneyTotals` `MoneyRows` | always an ISO code; one line per currency, never a sum or a conversion |
 | `PriceTiersTable`, `QuantityStepper`, `OrderLines` | quantity pricing with the active row marked |
@@ -107,15 +107,21 @@ only single-object pages (ticket, account, confirmation) are centred.
 ## Page anatomy
 - **Header**: optional announcement · utility strip on `lg` (order tracking, currency, language; kept before the brand row so language is reached early by
   keyboard) · mark, wide search, account, cart · departments row (all, new, wholesale in ochre, categories). Phones: brand row scrolls away; menu, search and cart stay.
-- **Home** (a shop, not an explainer): deep-teal hero beside four department windows (home, kitchen, workshop, plumbing and renovation; a short strip on phones)
-  with one real new product → departments in arches → newest products (a sideways rail on phones; one to three products get their own composition: the heading and "all products" in a column beside large cards) → reductions (a real product photograph or none) → most
-  ordered (only with four or more) → wholesale on deep teal with real quantity prices → the editorial department wall → one collection per category → one slim
-  store band (pickup address, delivery zones, how to pay — each only while the server offers it). No ordering explainer and no availability notice on the home
-  page: a way of receiving or paying that is off is simply not presented, and the checkout offers what is available.
+- **Home** (a shop, not an explainer; redesigned 2026-12-11 for product discovery): a short deep-teal hero (message, "shop now", wholesale) beside three of the
+  newest products with a photograph, each a link with its price (the four editorial department windows only while fewer than three exist; a short strip on
+  phones) → shop by category (small arches + an "all products" arch; from two categories) → new arrivals (up to 8, 2 / 3 / 4 columns) → most ordered (API
+  `popular`, ranked 1–4; four or more, not all already shown) → offers (reduced prices among the products the page already received; the API has no sale
+  filter, so the copy says "a selection" and there is no "see all") → category collections (the largest categories with four or more products; banner beside
+  four cards on desktop, a row above them below `lg`; only when the catalog is larger than the new arrivals) → more to discover (the next newest, four or
+  more) → wholesale (deep-teal panel with a real quantity price table beside up to three wholesale products) → one slim store band. Every shelf comes from
+  `HOME_DISCOVERY_QUERY` (one newest page shared with the hero), `popular`, `wholesale` or `homeCategoryQuery` (shared with the category tiles), and hides
+  itself when the catalog cannot fill it. Rows are trimmed (`trimClass`) so none ends half empty; a shelf of one to three products ends with the deep-teal
+  "whole catalog" panel filling the row (`Spotlight`). The editorial wall is only shown while the catalog is empty. No ordering explainer and no availability
+  notice on the home page: a way of receiving or paying that is off is simply not presented, and the checkout offers what is available.
 - **Footer**: brand and store address → payment methods (online / on receipt, as offered) and delivery/pickup → shop, orders, help links → language.
 - **Collections** (`/products?sort=newest`, `/products?wholesale=1`, `/products?sort=popular`) and a category open on a banner (photograph beside the title).
-  "Most ordered" is the API's `popular` sort (only products ordered in the last 90 days in orders that stood, most units first); the home "Popular" band hides
-  itself when fewer than four such products are left after "newest".
+  "Most ordered" is the API's `popular` sort (only products ordered in the last 90 days in orders that stood, most units first); the home "Popular" shelf needs
+  four such products and hides itself when all four are already in "new arrivals".
 - **Catalog**: title on a rule → filters beside the grid. **Product**: gallery and purchase column from `md`; "Add to cart" (primary) and "Buy now" (`ink`) together, repeated in the sticky bar on phones (not for a sold-out article); a product without a photograph gets a short frame on phones (`stage` ratio); a block saying how to pay
   and how to receive (only what the server offers); description and specifications below.
 - **Cart / checkout**: ledger lines or form steps beside a ticket summary; the cart never carries a store-availability notice and leads to checkout. Checkout offers only the ways of receiving and paying the server lists (one way is preselected); with none, the receiving step says so in one neutral line and nothing can be sent. **Account**: one column with tabs; orders show their progress.

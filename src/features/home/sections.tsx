@@ -9,9 +9,10 @@ import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { useCatalogPage, useCategories } from "@/lib/api/catalog-hooks";
 import { usePickupView } from "@/lib/api/pickup-hooks";
-import { HOME_QUERY } from "@/lib/catalog-query";
-import { Collections, NewArrivals, Offers, Popular, Wholesale } from "./merchandising";
-import { DepartmentArches, Departments } from "./storefront";
+import { HOME_DISCOVERY_QUERY } from "@/lib/catalog-query";
+import type { CatalogQuery } from "@/lib/catalog-types";
+import { CategoryCollections, MoreToDiscover, NEW_ARRIVALS, NewArrivals, Offers, Popular, Wholesale } from "./merchandising";
+import { CategoryNav, Departments } from "./storefront";
 
 export { CategoryGrid } from "./category-grid";
 export { Hero } from "./hero";
@@ -94,29 +95,44 @@ function CatalogInPreparation() {
   );
 }
 
-/** Home merchandising from the API: the categories, the latest published products (no "featured" flag exists), reductions, collections and quantity pricing. */
+/** The most ordered products (API `popular`) and the products with quantity pricing (API `wholesale`), newest first. */
+const POPULAR_QUERY: CatalogQuery = { sort: "popular", pageSize: 12 };
+const WHOLESALE_QUERY: CatalogQuery = { wholesaleOnly: true, sort: "newest", pageSize: 4 };
+
+/**
+ * The home page's shelves, in a shopper's order: categories, new arrivals, best sellers, offers, category collections, more products, wholesale, then the
+ * store's practical facts. Every shelf comes from the API (one newest page shared with the hero, the popular order, the wholesale filter, one page per
+ * collection) and each hides itself when the catalog cannot fill it; nothing is ranked, invented or searched in the browser.
+ */
 export function HomeCatalogSections() {
   const t = useT();
   const cats = useCategories();
-  const latest = useCatalogPage(HOME_QUERY);
+  const discovery = useCatalogPage(HOME_DISCOVERY_QUERY);
+  const popular = useCatalogPage(POPULAR_QUERY);
+  const wholesale = useCatalogPage(WHOLESALE_QUERY);
   // fulfilment and service facts come last and small: the home page is for products
-  const receiving = <div className="mt-20 pb-6 sm:mt-28"><ReceivingSection /></div>;
-  const loading = (cats.loading && !cats.categories.length) || (latest.loading && !latest.result);
-  if (loading) return <div className="container-page mt-14" role="status" aria-label={t("common.loading")}><Skeleton className="h-9 w-64" /><div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="aspect-square" />)}</div></div>;
+  const receiving = <div className="mt-16 pb-6 sm:mt-24"><ReceivingSection /></div>;
+  const loading = (cats.loading && !cats.categories.length) || (discovery.loading && !discovery.result);
+  if (loading) return <div className="container-page mt-12" role="status" aria-label={t("common.loading")}><Skeleton className="h-9 w-64" /><div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className={i >= 4 ? "aspect-square max-md:hidden" : "aspect-square"} />)}</div></div>;
   if (cats.error != null && !cats.categories.length) return <div className="container-page mt-14"><ApiErrorState error={cats.error} onRetry={cats.reload} /></div>;
-  const products = latest.result?.products ?? [];
+  const products = discovery.result?.products ?? [];
+  const total = discovery.result?.total ?? products.length;
   if (!cats.categories.length && !products.length) return <><CatalogInPreparation /><Departments />{receiving}</>;
+  const latest = products.slice(0, NEW_ARRIVALS);
+  const shownIds = new Set(latest.map((p) => p.id));
+  const popularProducts = popular.result?.products ?? [];
+  const wholesaleProducts = wholesale.result?.products ?? [];
   return (
     <>
-      <DepartmentArches categories={cats.categories} />
-      {products.length > 0 ? <NewArrivals products={products} />
-        : latest.error != null ? <div className="container-page mt-16"><ApiErrorState error={latest.error} onRetry={latest.reload} /></div>
+      <CategoryNav categories={cats.categories} products={products} total={total} />
+      {latest.length > 0 ? <NewArrivals products={latest} total={total} categories={cats.categories} />
+        : discovery.error != null ? <div className="container-page mt-16"><ApiErrorState error={discovery.error} onRetry={discovery.reload} /></div>
         : <CatalogInPreparation />}
-      <Offers products={products} />
-      <Popular shown={products} />
-      <Wholesale shown={products} />
-      <Departments />
-      <Collections categories={cats.categories} shown={products} total={latest.result?.total ?? products.length} />
+      <Popular products={popularProducts} shownIds={shownIds} />
+      <Offers candidates={[...products, ...popularProducts, ...wholesaleProducts]} total={total} categories={cats.categories} />
+      <CategoryCollections categories={cats.categories} shownIds={shownIds} total={total} />
+      <MoreToDiscover products={products.slice(NEW_ARRIVALS)} />
+      <Wholesale products={wholesaleProducts} />
       {receiving}
     </>
   );

@@ -143,10 +143,14 @@ export const store = {
     emptyText: "Les produits seront bientôt disponibles. Revenez nous voir très vite.",
     viewAll: "Tout voir",
     allProducts: "Tous les produits",
+    viewAllProducts: "Voir tous les produits",
+    browse: { kicker: "Tout le catalogue", title: "Parcourez toute la boutique" },
+    collection: { cta: "Voir la catégorie" },
+    more: { title: "Encore plus à découvrir", text: "D'autres produits du catalogue, des plus récents aux plus anciens." },
     offers: {
       eyebrow: "Prix réduits",
       title: "En ce moment à prix réduit",
-      text: "Parmi les derniers produits ajoutés au catalogue.",
+      text: "Des prix réduits sur une sélection de produits du catalogue.",
     },
     promo: {
       eyebrow: "Particuliers et professionnels",

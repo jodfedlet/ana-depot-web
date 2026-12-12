@@ -64,8 +64,15 @@ describe("every translated API code is actually used (regression: guest_pending_
     const unused = Object.keys(fr.apiErrors).filter((code) => !KNOWN_CODES.includes(code) && !(FALLBACK_KEYS as readonly string[]).includes(code));
     expect(unused).toEqual([]);
   });
-  it.each(["guest_pending_limit", "guest_quantity_limit", "mixed_currency", "not_staff", "owner_protected", "role_forbidden"])("%s gets its own message", (code) => {
+  it.each(["guest_pending_limit", "guest_quantity_limit", "customer_quantity_limit", "customer_pending_limit", "order_quantity_limit", "mixed_currency", "not_staff", "owner_protected", "role_forbidden"])("%s gets its own message", (code) => {
     const e = new ApiError({ status: code === "not_staff" || code === "role_forbidden" ? 403 : 422, code, title: "", correlationId: "x" } as never);
+    expect(apiErrorKey(e)).toBe(`apiErrors.${code}`);
+  });
+});
+
+describe("SEC-001 / SEC-002 codes get their own message, never the generic fallback", () => {
+  it.each([["upload_dimensions", 422], ["image_processing_busy", 503]] as const)("%s", (code, status) => {
+    const e = new ApiError({ status, code, title: "", correlationId: "x" } as never);
     expect(apiErrorKey(e)).toBe(`apiErrors.${code}`);
   });
 });

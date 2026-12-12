@@ -144,10 +144,14 @@ export const store: typeof fr = {
     emptyText: "Products will be available soon. Please come back shortly.",
     viewAll: "See all",
     allProducts: "All products",
+    viewAllProducts: "View all products",
+    browse: { kicker: "The whole catalog", title: "Browse the whole store" },
+    collection: { cta: "Shop this category" },
+    more: { title: "More to discover", text: "More products from the catalog, newest first." },
     offers: {
       eyebrow: "Reduced prices",
       title: "Reduced right now",
-      text: "Among the latest products added to the catalog.",
+      text: "Reduced prices on a selection of products from the catalog.",
     },
     promo: {
       eyebrow: "Households and businesses",
