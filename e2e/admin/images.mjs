@@ -65,16 +65,20 @@ try {
   check("'set as primary' is saved by the backend", imgs[0].id === second, imgs.map((x) => x.id).join(","));
 
   // storage failure: the browser sees only a network error (this is what a bucket without this site's origin in its CORS rule produces)
-  await page.route(/59000\/ana-e2e\/product-images\//, (r) => r.abort("failed"));
+  // any presigned PUT of a product image, whichever object store the stack uses (MinIO locally, R2 against a real bucket)
+  const storagePut = /\/product-images\/[^?]+\?[^#]*X-Amz-Signature=/;
+  await page.route(storagePut, (r) => r.abort("failed"));
   await page.locator("section#sec-images input[type=file]").setInputFiles(d);
   await page.locator("section#sec-images [role=alert]").first().waitFor({ timeout: 20000 });
   const err = await page.locator("section#sec-images [role=alert]").first().innerText();
   check("a blocked storage is reported as a STORAGE problem (CORS), not as 'check your Internet connection'", /stockage/i.test(err) && /CORS/.test(err) && !/Internet/i.test(err), err);
   check("nothing was attached by the failed attempt", (await images(id)).length === 2);
-  await page.unroute(/59000\/ana-e2e\/product-images\//);
+  await page.unroute(storagePut);
   await page.locator("section#sec-images").getByRole("button", { name: "Réessayer" }).click();
-  await settle(page, 2500);
-  check("'Try again' completes the same file once the storage accepts it", (await images(id)).length === 3);
+  // a real object store takes longer than a local one (ticket, PUT, then completion reads, re-encodes and writes): wait for the result, bounded
+  let afterRetry = 0;
+  for (let i = 0; i < 40 && afterRetry !== 3; i++) { await settle(page, 500); afterRetry = (await images(id)).length; }
+  check("'Try again' completes the same file once the storage accepts it", afterRetry === 3, String(afterRetry));
 
   // remove one
   await page.locator("section#sec-images [data-testid=image-list] > li").last().getByRole("button", { name: "Retirer l'image" }).click();
