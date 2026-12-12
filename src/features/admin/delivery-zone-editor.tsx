@@ -19,7 +19,10 @@ import { orderInfo } from "@/lib/admin/order-info";
 import { announceAdminChange } from "@/lib/api/admin/signals";
 import { fieldErrorKey, fieldProblems, problemOf } from "@/lib/api/errors";
 import { type ZoneErrors, type ZoneForm, emptyArea, emptyZoneForm, serverZoneErrors, validateZone, zoneRequest, zoneToForm } from "@/lib/admin/zone-form";
-import { departmentNames, departments, weekdays } from "@/lib/delivery/types";
+import { Combobox } from "@/components/ui/combobox";
+import { useHaitiDivisions } from "@/lib/api/geo-hooks";
+import { departmentDatasetIds, departmentNames, departments, isDepartment, weekdays } from "@/lib/delivery/types";
+import { communesOf, searchKey } from "@/lib/geo/haiti";
 import { focusFirstInvalid } from "@/lib/validation";
 import { useAdminSession } from "./admin-identity";
 import { useUnsavedChanges } from "./admin-shell";
@@ -77,6 +80,7 @@ function ZoneFormView({ zone, reload }: { zone?: AdminZone; reload?: () => void 
   useUnsavedChanges(dirty);
 
   const patch = (p: Partial<ZoneForm>) => setForm((f) => ({ ...f, ...p }));
+  const geo = useHaitiDivisions(true); // communes are chosen from the dataset, never typed
   const error = (key: string) => (errors[key] ? t(fieldErrorKey(errors[key])) : undefined);
   const showErrors = (next: ZoneErrors) => {
     setErrors(next);
@@ -151,20 +155,35 @@ function ZoneFormView({ zone, reload }: { zone?: AdminZone; reload?: () => void 
 
             <Section id="z-coverage" title={t("adminDelivery.form.coverage")} hint={t("adminDelivery.form.coverageHint")}>
               {error("areas") && <Alert tone="danger">{error("areas")}</Alert>}
+              {geo.error != null && (
+                <Alert tone="danger" live="polite" title={t("address.placesErrorTitle")}>
+                  <p>{t("address.placesError")}</p>
+                  <Button type="button" size="sm" variant="outline" className="mt-3" onClick={geo.reload}>{t("address.retry")}</Button>
+                </Alert>
+              )}
               <ol className="space-y-3">
                 {form.areas.map((a, i) => {
                   const set = (p: Partial<typeof a>) => patch({ areas: form.areas.map((x, n) => (n === i ? { ...x, ...p } : x)) });
+                  const choices = isDepartment(a.department) ? communesOf(geo.divisions, departmentDatasetIds[a.department]) : [];
+                  // an area typed before the dataset: found by name when it is one of this department's communes, otherwise staff are asked to choose
+                  const communeId = a.communeId || choices.find((c) => searchKey(c.name) === searchKey(a.commune))?.id || "";
+                  const legacy = !communeId && a.commune.trim() !== "";
                   return (
                     <li key={i}>
                       <fieldset className="rounded-control border border-line p-3">
                         <legend className="text-caption px-1 text-ink-muted">{t("adminDelivery.form.area", { number: i + 1 })}</legend>
                         <div className="grid items-start gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
-                          <SelectField label={t("adminDelivery.form.department")} value={a.department} error={error(`areas[${i}].department`)} onChange={(e) => set({ department: e.target.value })}>
+                          <SelectField label={t("adminDelivery.form.department")} value={a.department} error={error(`areas[${i}].department`)} onChange={(e) => set({ department: e.target.value, communeId: "", commune: "", locality: "" })}>
                             <option value="">{t("adminDelivery.form.chooseDepartment")}</option>
                             {departments.map((d) => <option key={d} value={d}>{departmentNames[d]}</option>)}
                           </SelectField>
-                          <TextField label={t("adminDelivery.form.commune")} hint={t("adminDelivery.form.communeHint")} value={a.commune} maxLength={80} error={error(`areas[${i}].commune`)} onChange={(e) => set({ commune: e.target.value })} />
-                          <TextField label={t("adminDelivery.form.locality")} optional value={a.locality} maxLength={80} onChange={(e) => set({ locality: e.target.value })} />
+                          <Combobox label={t("adminDelivery.form.commune")} optional disabled={!isDepartment(a.department) || !geo.divisions}
+                            placeholder={!isDepartment(a.department) ? t("address.communeWaiting") : geo.divisions ? t("address.communePlaceholder") : geo.error != null ? t("address.placesErrorTitle") : t("common.loading")}
+                            hint={legacy ? t("adminDelivery.form.communeLegacy", { name: a.commune }) : t("adminDelivery.form.communeHint")}
+                            options={choices.map((c) => ({ value: c.id, label: c.name }))} value={communeId} noResults={t("address.noResults")}
+                            error={error(`areas[${i}].communeId`) ?? error(`areas[${i}].commune`)}
+                            onChange={(id) => set({ communeId: id, commune: choices.find((c) => c.id === id)?.name ?? "", ...(id ? {} : { locality: "" }) })} />
+                          <TextField label={t("adminDelivery.form.locality")} optional disabled={!communeId && !legacy} value={a.locality} maxLength={80} onChange={(e) => set({ locality: e.target.value })} />
                           <Button type="button" variant="ghost" className="sm:mt-7" disabled={form.areas.length === 1} aria-label={t("adminDelivery.form.removeArea", { number: i + 1 })} onClick={() => patch({ areas: form.areas.filter((_, n) => n !== i) })}><Trash2 aria-hidden className="size-4" /></Button>
                         </div>
                       </fieldset>

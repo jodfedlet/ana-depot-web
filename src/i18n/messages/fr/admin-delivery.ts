@@ -57,6 +57,7 @@ export const adminDelivery = {
       chooseDepartment: "Choisir",
       commune: "Commune",
       communeHint: "Vide : tout le département.",
+      communeLegacy: "Saisie d'origine « {name} » : choisissez la commune dans la liste.",
       locality: "Quartier ou localité",
       addArea: "Ajouter un lieu",
       removeArea: "Retirer le lieu {number}",

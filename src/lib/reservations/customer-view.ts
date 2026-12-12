@@ -1,7 +1,8 @@
 import type { Locale } from "@/i18n/config";
 import type { UnitId } from "../catalog/model";
 import type { PriceKind } from "../catalog/pricing";
-import type { Department, FulfillmentMethod, FulfillmentStatus } from "../delivery/types";
+import type { FulfillmentMethod, FulfillmentStatus } from "../delivery/types";
+import type { AddressView } from "../geo/address";
 import type { CheckoutMethod } from "../payments/methods";
 import type { Money } from "../money";
 import type { PickupInstructions, PickupLocation } from "../pickup/types";
@@ -47,7 +48,9 @@ export interface CustomerOrderInfo {
   method: FulfillmentMethod;
   status: FulfillmentStatus;
   delivery?: {
-    zoneName: string; fee: Money; department?: Department; commune: string; locality?: string; street: string; directions?: string;
+    zoneName: string; fee: Money;
+    /** Where it goes, as recorded on the order (country, place names, street, landmark, instructions). */
+    address: AddressView;
     minDays?: number; maxDays?: number; dispatchedAt?: string;
   };
   paymentMethod?: CheckoutMethod;

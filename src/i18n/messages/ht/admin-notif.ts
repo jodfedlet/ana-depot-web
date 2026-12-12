@@ -55,6 +55,7 @@ export const adminNotif: typeof import("../fr/admin-notif").adminNotif = {
       ADMIN_WELCOME: "Byenveni (administratè)",
       ACCOUNT_INVITATION: "Envitasyon pou kreye yon kont",
       RESERVATION_OUT_FOR_DELIVERY: "An livrezon",
+      RESERVATION_DELIVERY_FAILED: "Livrezon an pa reyisi",
     },
     problem: {
       smtp_unavailable: "Sèvè imèl la pa disponib",

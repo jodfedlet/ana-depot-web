@@ -58,10 +58,17 @@ const contact = async (page, last, phone) => {
   await click(page, "Continuer vers la réception");
 };
 const choose = async (page, group, text) => { await page.locator(`label:has(input[name="${group}"])`).filter({ hasText: text }).first().click(); await settle(page); };
+/** A searchable list (country, département, commune): type, then choose the exact entry; Haitian places come from the API's dataset. */
+const pick = async (page, label, text) => {
+  await page.getByRole("combobox", { name: label }).first().fill(text);
+  await page.getByRole("option", { name: text, exact: true }).first().click();
+};
 const address = async (page, department, commune) => {
-  await page.getByLabel("Département").selectOption({ label: department });
-  await page.getByLabel("Commune ou ville").fill(commune);
-  await page.getByLabel("Rue et détails de l'adresse").fill("12, rue des Essais");
+  await pick(page, "Pays", "Haïti");
+  await pick(page, "Département", department);
+  await pick(page, "Commune", commune);
+  await page.getByLabel("Localité / Quartier").fill("Centre-ville");
+  await page.getByLabel("Adresse / Rue").fill("12, rue des Essais");
   await until(async () => (await page.getByTestId("delivery-available").count()) + (await page.getByTestId("delivery-unavailable").count()) > 0, { timeout: 15000 });
 };
 const methodsShown = async (page) => { await page.locator('input[name="payment-method"]').first().waitFor(); return (await page.locator('label:has(input[name="payment-method"])').allInnerTexts()).join(" | "); };
@@ -93,7 +100,7 @@ await scenario("H. Staff creates a zone and opens delivery", async () => {
   await settle(staff);
   await staff.getByLabel("Nom de la zone").fill("Port-au-Prince centre");
   await staff.getByLabel("Département").selectOption({ label: "Ouest" });
-  await staff.getByLabel("Commune").first().fill("Port-au-Prince");
+  await pick(staff, "Commune", "Port-au-Prince");
   for (const [currency, fee] of [["HTG", "250"], ["USD", "5"]]) {
     const box = staff.getByRole("checkbox", { name: `Livrer les commandes en ${currency}` });
     if (!(await box.isChecked())) await box.check();

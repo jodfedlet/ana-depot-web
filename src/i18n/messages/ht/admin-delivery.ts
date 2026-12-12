@@ -57,6 +57,7 @@ export const adminDelivery = {
       chooseDepartment: "Chwazi",
       commune: "Komin",
       communeHint: "Vid : tout depatman an.",
+      communeLegacy: "Sa ki te ekri a : « {name} ». Chwazi komin nan nan lis la.",
       locality: "Katye oswa lokalite",
       addArea: "Ajoute yon kote",
       removeArea: "Retire kote {number}",

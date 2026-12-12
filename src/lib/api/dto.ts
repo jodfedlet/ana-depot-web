@@ -130,14 +130,31 @@ export interface ReservationViewDto {
 }
 
 export interface ReservationDeliveryDto {
-  zoneName: string; currency: string; fee: string; department: string; commune: string; locality: string | null; street: string; directions: string | null;
+  zoneName: string; currency: string; fee: string; department: string | null; commune: string; locality: string | null; street: string; directions: string | null;
   minDays: number | null; maxDays: number | null; dispatchedAt: string | null;
+  /** The structured address (absent on an older API, which only had the flat fields above). */
+  address?: DeliveryAddressDto;
+}
+
+/** An order's address as recorded: ISO country; Haiti = dataset identifiers + names; elsewhere = region/city/district/postal code. */
+export interface DeliveryAddressDto {
+  country: string;
+  departmentId: string | null; departmentName: string | null; communeId: string | null; communeName: string | null; sectionId: string | null; sectionName: string | null;
+  locality: string | null; region: string | null; city: string | null; district: string | null; postalCode: string | null;
+  street: string | null; addressLine2: string | null; landmark: string | null; directions: string | null; phone: string | null;
+}
+
+/** `GET /store/geo/haiti`: departments → communes → communal sections of the dataset the API ships. */
+export interface HaitiDivisionsDto {
+  country: string;
+  source: { name: string; url: string; license: string; attribution: string; revision: string; retrieved: string };
+  departments: { id: string; name: string; communes: { id: string; name: string; sections: { id: string; name: string }[] }[] }[];
 }
 
 export interface DeliveryZoneDto {
   name: string;
   paused: boolean;
-  areas: { department: string; commune: string | null; locality: string | null }[];
+  areas: { department: string; communeId?: string | null; commune: string | null; locality: string | null }[];
   rates: { currency: string; fee: string; minimumOrder: string | null }[];
   minDays: number | null;
   maxDays: number | null;

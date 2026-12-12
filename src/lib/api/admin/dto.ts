@@ -1,4 +1,4 @@
-import type { LTextDto, PageDto } from "../dto";
+import type { DeliveryAddressDto, LTextDto, PageDto } from "../dto";
 import type { StaffRole } from "@/lib/auth/authorization";
 
 /**
@@ -65,7 +65,8 @@ export interface AdminBalance { currency: string; total: string; paid: string; d
 export type FulfillmentMethodDto = "PICKUP" | "DELIVERY";
 export type FulfillmentStatusDto = "NOT_STARTED" | "PREPARING" | "READY_FOR_PICKUP" | "READY_FOR_DISPATCH" | "OUT_FOR_DELIVERY" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
 /** The destination and fee the SERVER recorded on the order; a later zone change never alters it. */
-export interface AdminOrderDelivery { zoneId: string; zoneName: string; currency: string; fee: string; department: string; commune: string; locality: string | null; street: string; directions: string | null; minDays: number | null; maxDays: number | null; dispatchedAt: string | null }
+/** `address`: the structured address recorded with the order (absent on an older API); the flat place fields are kept for it. */
+export interface AdminOrderDelivery { zoneId: string; zoneName: string; currency: string; fee: string; department: string | null; commune: string; locality: string | null; street: string; directions: string | null; minDays: number | null; maxDays: number | null; dispatchedAt: string | null; address?: DeliveryAddressDto }
 export interface AdminReservationSummary { id: string; reference: string; status: ReservationStatus; paymentStatus: PaymentStatus; createdAt: string; contact: AdminContact; lineCount: number; unitCount: number; balances: AdminBalance[]; fulfillmentMethod?: FulfillmentMethodDto; fulfillmentStatus?: FulfillmentStatusDto; paymentMethod?: string | null; deliveryZoneName?: string | null }
 export interface AdminLine { id: string; productId: string; variantId: string | null; name: string; sku: string; variantLabel: string | null; unit: string; quantity: number; currency: string; unitPrice: string; pricingKind: string; tierMinQuantity: number | null; lineTotal: string }
 export interface AdminChange { from: ReservationStatus | null; to: ReservationStatus; reasonCode: string | null; reasonNote: string | null; at: string; actor: Who }
@@ -120,7 +121,7 @@ export interface StockReport { stock: StockCounts; activeProducts: number }
 
 // ---- customer e-mail notifications ----
 export type NotificationStatusDto = "PENDING" | "PROCESSING" | "RETRY" | "SENT" | "DEAD" | "CAPTURED" | "SKIPPED_NO_RECIPIENT" | "SKIPPED_INVALID_RECIPIENT" | "SKIPPED_THROTTLED" | "SUPERSEDED" | "EXPIRED";
-export type NotificationTypeDto = "RESERVATION_OUT_FOR_DELIVERY" | "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
+export type NotificationTypeDto = "RESERVATION_OUT_FOR_DELIVERY" | "RESERVATION_DELIVERY_FAILED" | "RESERVATION_SUBMITTED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_READY_FOR_PICKUP" | "RESERVATION_COLLECTED" | "RESERVATION_CANCELLED"
   | "RESERVATION_EXPIRED" | "PAYMENT_RECEIVED" | "PAYMENT_FAILED" | "CHECKOUT_EXPIRED" | "RESERVATION_PREPARING" | "RESERVATION_EXPIRING" | "RESERVATION_CANCELLED_BY_CUSTOMER"
   | "MANUAL_PAYMENT_INSTRUCTIONS" | "MANUAL_PAYMENT_RECEIPT_SUBMITTED" | "MANUAL_PAYMENT_UNDER_REVIEW" | "MANUAL_PAYMENT_REJECTED" | "MANUAL_PAYMENT_RESUBMISSION_REQUESTED"
   | "CUSTOMER_WELCOME" | "STAFF_WELCOME" | "ADMIN_WELCOME" | "ACCOUNT_INVITATION";
@@ -159,7 +160,8 @@ export interface RecoveryCodesStatusDto { remaining: number; generatedAt: string
 
 // ---- home delivery and checkout settings ----
 export type ZoneStatusDto = "ACTIVE" | "PAUSED" | "INACTIVE";
-export interface ZoneAreaDto { department: string; commune: string | null; locality: string | null }
+/** `communeId`: the commune chosen from the administrative dataset (null for an area typed before it). */
+export interface ZoneAreaDto { department: string; communeId?: string | null; commune: string | null; locality: string | null }
 export interface ZoneRateDto { currency: string; fee: string; minimumOrder: string | null }
 export interface ZoneRequest { version?: number; name: string; status: ZoneStatusDto; areas: ZoneAreaDto[]; rates: ZoneRateDto[]; minDays: number | null; maxDays: number | null; deliveryDays: string[]; notes: Record<string, string> }
 export interface AdminZone extends Omit<ZoneRequest, "version"> { id: string; version: number; createdAt: string; updatedAt: string; openOrders: number; totalOrders: number }

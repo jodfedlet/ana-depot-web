@@ -57,6 +57,7 @@ export const adminNotif: typeof fr = {
       ADMIN_WELCOME: "Welcome (administrator)",
       ACCOUNT_INVITATION: "Account invitation",
       RESERVATION_OUT_FOR_DELIVERY: "Out for delivery",
+      RESERVATION_DELIVERY_FAILED: "Delivery not completed",
     },
     problem: {
       smtp_unavailable: "Email server unreachable",

@@ -2,7 +2,8 @@ import { type CatalogQuery, type SortKey } from "../catalog-types";
 import { currencyDigits } from "../money";
 import { anonymousApiClient } from "./client";
 import { apiNotConfigured } from "./base-url";
-import type { CategoryDto, CheckoutQuoteDto, DeliveryDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
+import type { DeliveryAddressRequest, QuoteDestination } from "../geo/address";
+import type { CategoryDto, CheckoutQuoteDto, DeliveryDto, HaitiDivisionsDto, MeDto, PageDto, PickupDto, PreferencesDto, ProductDto, ProfileDto, ReservationViewDto } from "./dto";
 import { ApiError, newIdempotencyKey } from "./http";
 import { signedInClient } from "./session-client";
 
@@ -82,14 +83,17 @@ export interface ReservationRequest {
   /** The chosen way to pay. Omitted for cash at pickup. */
   paymentMethod?: "STRIPE_CHECKOUT" | "MONCASH" | "NATCASH" | "CASH_ON_DELIVERY";
   /** Present for home delivery. `expectedFee` is the fee the customer was SHOWN: the server computes the fee itself and refuses the order if they differ. */
-  delivery?: { department: string; commune: string; locality?: string; street: string; directions?: string; expectedFee: string };
+  delivery?: DeliveryAddressRequest & { expectedFee: string };
 }
+
+/** `GET /store/geo/haiti`: Haiti's departments, communes and communal sections (static reference data, cacheable). */
+export const getHaitiDivisions = (o: Opts = {}) => publicCall((c) => c.get<HaitiDivisionsDto>("/api/v1/store/geo/haiti", undefined, o));
 
 export const getDelivery = (o: Opts = {}) => publicCall((c) => c.get<DeliveryDto>("/api/v1/store/delivery", undefined, o));
 
 /** `POST /store/checkout-quote`: what this cart costs, to this destination (or at pickup), and how it may be paid. Nothing is stored or reserved. */
 export const quoteCheckout = (
-  body: { lines: ReservationRequest["lines"]; delivery?: { department: string; commune: string; locality?: string } },
+  body: { lines: ReservationRequest["lines"]; delivery?: QuoteDestination },
   o: Opts = {},
 ) => publicCall((c) => c.post<CheckoutQuoteDto>("/api/v1/store/checkout-quote", body, o));
 

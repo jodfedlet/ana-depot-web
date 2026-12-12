@@ -31,7 +31,7 @@ describe("delivery zone form", () => {
 
   it("refuses a locality without its commune, a malformed fee and a reversed delay", () => {
     const form = zoneToForm(zone);
-    form.areas = [{ department: "OUEST", commune: " ", locality: "Delmas 33" }];
+    form.areas = [{ department: "OUEST", communeId: "", commune: " ", locality: "Delmas 33" }];
     form.rates = form.rates.map((r) => (r.currency === "HTG" ? { ...r, fee: "-5" } : r));
     form.minDays = "5";
     form.maxDays = "2";
