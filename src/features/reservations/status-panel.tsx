@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ReservationProgress, ReservationStatusBadge } from "@/features/reservations/shared";
 import { useT } from "@/i18n/provider";
-import { departmentNames } from "@/lib/delivery/types";
+import { placeLine } from "@/lib/geo/address";
 import type { CustomerReservation } from "@/lib/reservations/customer-view";
 import { PaymentState } from "./payment-state";
 
@@ -46,7 +46,7 @@ export function ReservationStatusPanel({ view, action }: {
             <dt className={term}>{t("statusPanel.receive")}</dt>
             <dd className="text-label mt-1.5 font-normal">
               {delivery
-                ? t("statusPanel.byDelivery", { place: [delivery.locality, delivery.commune, delivery.department && departmentNames[delivery.department]].filter(Boolean).join(", ") })
+                ? t("statusPanel.byDelivery", { place: placeLine(delivery.address) })
                 : t("statusPanel.byPickup")}
             </dd>
           </div>

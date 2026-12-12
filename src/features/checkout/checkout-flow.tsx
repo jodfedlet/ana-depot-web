@@ -22,7 +22,9 @@ import { newIdempotencyKey, submitReservation, type ReservationRequest } from "@
 import { useTermsPolicy } from "@/lib/api/terms-hooks";
 import { loginPath } from "@/lib/auth/paths";
 import { useSession } from "@/lib/auth/use-session";
-import { departmentNames, type FulfillmentMethod } from "@/lib/delivery/types";
+import type { FulfillmentMethod } from "@/lib/delivery/types";
+import { useHaitiDivisions } from "@/lib/api/geo-hooks";
+import { addressErrors as checkAddress, addressLines, deliveryAddressRequest, draftView, isHaiti, placeKnown as addressPlaceKnown, quoteDestination, serverAddressErrors } from "@/lib/geo/address";
 import { byPaymentTiming, isPayLater, methodLabelKey, offeredMethods, orderPaymentField, selectedMethod, type CheckoutMethod } from "@/lib/payments/methods";
 import { useOnline } from "@/lib/pwa/store";
 import { rememberAccess, rememberSubmitted } from "@/lib/reservations/access-store";
@@ -99,10 +101,11 @@ export function CheckoutFlow() {
   const requestLines: ReservationRequest["lines"] = lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity, currency: l.unitPrice.currency }));
   const subtotals = cartSubtotals(lines);
   const mixedCurrency = subtotals.length > 1;
-  const placeKnown = address.department !== "" && !isBlank(address.commune);
+  const placeKnown = addressPlaceKnown(address);
+  const divisions = useHaitiDivisions(isHaiti(address)).divisions; // the same cached answer the form uses: names for the review step
   const askable = lines.length > 0 && !mixedCurrency && !placed && (fulfillment === "pickup" || (fulfillment === "delivery" && placeKnown));
   const priced = useCheckoutQuote(askable
-    ? { lines: requestLines, ...(fulfillment === "delivery" ? { delivery: { department: address.department, commune: address.commune.trim(), locality: address.locality.trim() || undefined } } : {}) }
+    ? { lines: requestLines, ...(fulfillment === "delivery" ? { delivery: quoteDestination(address) } : {}) }
     : null);
   const quote = priced.quote;
   const methods = fulfillment && quote ? offeredMethods(quote.paymentMethods, fulfillment) : [];
@@ -130,9 +133,10 @@ export function CheckoutFlow() {
     setContact((c) => ({ ...c, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-  const editAddress = (patch: Partial<AddressDraft>) => {
-    setAddress((a) => ({ ...a, ...patch }));
-    setAddressErrors((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])) }));
+  const editAddress = (next: AddressDraft) => {
+    // a field that changed (or was cleared because a choice above it changed) loses its error mark
+    setAddressErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => next[k as keyof AddressDraft] === address[k as keyof AddressDraft])));
+    setAddress(next);
   };
   const issues = Object.keys(check.issues).length > 0;
 
@@ -152,10 +156,7 @@ export function CheckoutFlow() {
 
   const continueFulfillment = () => {
     if (fulfillment === "delivery") {
-      const next: AddressErrors = {};
-      if (!address.department) next.department = t("validation.department");
-      if (isBlank(address.commune)) next.commune = t("validation.commune");
-      if (isBlank(address.street)) next.street = t("validation.street");
+      const next: AddressErrors = checkAddress(address);
       setAddressErrors(next);
       if (Object.keys(next).length) { window.setTimeout(() => focusFirstInvalid(addressRef.current)); return; }
     }
@@ -181,7 +182,7 @@ export function CheckoutFlow() {
       acknowledgedTerms: terms !== null && acknowledged,
       ...orderPaymentField(method),
       ...(fulfillment === "delivery" && quote.delivery?.fee
-        ? { delivery: { department: address.department, commune: address.commune.trim(), locality: address.locality.trim() || undefined, street: address.street.trim(), directions: address.directions.trim() || undefined, expectedFee: minorToDecimal(quote.delivery.fee.amount, quote.delivery.fee.currency) } }
+        ? { delivery: { ...deliveryAddressRequest(address), expectedFee: minorToDecimal(quote.delivery.fee.amount, quote.delivery.fee.currency) } }
         : {}),
     };
     // One key per attempt, reused if the SAME request is sent again after an uncertain outcome (see lib/reservations/pending-submit.ts).
@@ -209,7 +210,7 @@ export function CheckoutFlow() {
       if (fields["contact.email"]) mapped.email = t("validation.email");
       if (fields.acknowledgedTerms) { setAckError(true); policy.reload(); } // the store published terms after this page loaded: ask for them now
       if (Object.keys(mapped).length) { setErrors(mapped); setStep("contact"); }
-      else if (DELIVERY_CODES.has(code) || Object.keys(fields).some((f) => f.startsWith("delivery."))) { delivery.reload(); pickup.reload(); priced.reload(); setStep("fulfillment"); }
+      else if (DELIVERY_CODES.has(code) || Object.keys(fields).some((f) => f.startsWith("delivery."))) { setAddressErrors(serverAddressErrors(fields)); delivery.reload(); pickup.reload(); priced.reload(); setStep("fulfillment"); }
       else if (PAYMENT_CODES.has(code)) { priced.reload(); setStep("payment"); }
       setSubmitError(problemOf(e)?.status === 401 ? t("apiErrors.session_expired") : t(apiErrorKey(e)));
       if (code === "insufficient_stock" || code === "product_unavailable") check.reload();
@@ -316,8 +317,8 @@ export function CheckoutFlow() {
                     <h3 id="address-title" className="text-h3">{t("reserve.fulfillment.addressTitle")}</h3>
                     <p className="text-caption mt-1 text-ink-soft">{t("reserve.fulfillment.recipient", { name: `${contact.firstName} ${contact.lastName}`.trim(), phone: `${contact.dialCode} ${contact.phone}` })}</p>
                   </div>
-                  <DeliveryForm address={address} errors={addressErrors} onChange={editAddress} zones={delivery.info?.zones ?? []} />
-                  <DeliveryVerdict quote={quote} loading={priced.loading} error={priced.error} reload={priced.reload} ready={placeKnown} zones={delivery.info?.zones ?? []} onUsePickup={pickupOpen ? () => setFulfillmentChoice("pickup") : undefined} />
+                  <DeliveryForm address={address} errors={addressErrors} onChange={editAddress} zones={delivery.info?.zones ?? []} contactPhone={`${contact.dialCode} ${contact.phone}`.trim()} />
+                  {address.country !== "" && <DeliveryVerdict quote={quote} loading={priced.loading} error={priced.error} reload={priced.reload} ready={placeKnown} abroad={!isHaiti(address)} zones={delivery.info?.zones ?? []} onUsePickup={pickupOpen ? () => setFulfillmentChoice("pickup") : undefined} />}
                 </section>
               )}
 
@@ -369,11 +370,12 @@ export function CheckoutFlow() {
                 <p className="text-label font-normal text-ink-soft">{contact.dialCode} {contact.phone}{contact.email && <> · {contact.email}</>}</p>
               </SectionCard>
               <SectionCard title={t(fulfillment === "delivery" ? "reserve.review.delivery" : "reserve.review.pickup")} action={<button type="button" onClick={() => setStep("fulfillment")} className={linkButton}>{t("common.edit")}</button>}>
-                {fulfillment === "delivery" && address.department && (
+                {fulfillment === "delivery" && address.country && (
                   <>
-                    <p className="text-label font-semibold">{address.street}</p>
-                    <p className="text-label font-normal text-ink-soft">{[address.locality, address.commune, departmentNames[address.department]].filter(Boolean).join(", ")}</p>
+                    {addressLines(draftView(address, divisions), locale).map((line, i) => <p key={i} className={i === 0 ? "text-label font-semibold" : "text-label font-normal text-ink-soft"}>{line}</p>)}
+                    {address.landmark && <p className="text-caption mt-1 text-ink-soft">{t("address.landmark")} : {address.landmark}</p>}
                     {address.directions && <p className="text-caption mt-1 text-ink-soft">{address.directions}</p>}
+                    {address.phone && <p className="text-caption mt-1 text-ink-soft">{t("address.phone")} : {address.phone}</p>}
                     {quote?.delivery?.zoneName && <p className="text-caption mt-2 text-ink-muted">{t("reserve.fulfillment.available", { zone: quote.delivery.zoneName })}</p>}
                   </>
                 )}

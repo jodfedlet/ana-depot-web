@@ -10,7 +10,7 @@ import { ReservationMessages } from "./notifications";
 import { PaymentStatusBadge, PickupInfo, ReservationProgress, ReservationStatusBadge, SectionCard } from "@/features/reservations/shared";
 import { useFormat } from "@/i18n/format";
 import { Link } from "@/components/navigation/link";
-import { useT } from "@/i18n/provider";
+import { useLocale, useT } from "@/i18n/provider";
 import type { Locale } from "@/i18n/config";
 import type { AdminReservation } from "@/lib/api/admin/dto";
 import { useAdminReservation } from "@/lib/api/admin/reservation-hooks";
@@ -23,7 +23,8 @@ import { usePaymentMethodName, useStaffStatusText } from "./order-labels";
 import { orderInfo } from "@/lib/admin/order-info";
 import { statusLabelKey } from "@/lib/reservations/stage";
 import { dayRange } from "@/lib/delivery/places";
-import { departmentNames, isDepartment } from "@/lib/delivery/types";
+import { toAddressView } from "@/lib/api/map-checkout";
+import { addressLines } from "@/lib/geo/address";
 import { useAdminSession } from "./admin-identity";
 import { PaymentPanel } from "./payment-panel";
 import { type DialogKind, ReservationActionDialog } from "./reservation-actions";
@@ -51,6 +52,7 @@ export function ReservationDetail({ reference }: { reference: string }) {
 
 function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => void; loading: boolean }) {
   const t = useT();
+  const locale = useLocale();
   const { permissions } = useAdminSession();
   const fmt = useFormat();
   const money = useMoneyText();
@@ -58,6 +60,7 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
   const methodName = usePaymentMethodName();
   const info = orderInfo(r);
   const delivery = r.delivery ?? null;
+  const address = delivery ? toAddressView(delivery) : null;
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const allowed = new Set(r.allowedActions);
   const customerNotes = r.notes.filter((n) => n.visibility === "CUSTOMER_VISIBLE");
@@ -196,8 +199,10 @@ function Detail({ r, reload, loading }: { r: AdminReservation; reload: () => voi
               <p className="text-caption mb-3 text-ink-soft">{t("adminDelivery.order.snapshotNote")}</p>
               <dl className="text-label font-normal">
                 <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.zone")}</dt><dd className="text-right">{permissions.includes("RESERVATIONS") ? <Link href={`/admin/delivery/${delivery.zoneId}`} className="font-semibold text-brand-700 underline">{delivery.zoneName}</Link> : delivery.zoneName}</dd></div>
-                <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.address")}</dt><dd className="min-w-0 break-words text-right">{delivery.street}<br />{[delivery.locality, delivery.commune, isDepartment(delivery.department) ? departmentNames[delivery.department] : delivery.department].filter(Boolean).join(", ")}</dd></div>
-                {delivery.directions && <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.directions")}</dt><dd className="min-w-0 break-words text-right">{delivery.directions}</dd></div>}
+                <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.address")}</dt><dd className="min-w-0 break-words text-right" data-testid="order-address">{addressLines(address!, locale).map((line, i) => <span key={i} className="block">{line}</span>)}</dd></div>
+                {address?.landmark && <div className={row}><dt className="text-ink-soft">{t("address.landmark")}</dt><dd className="min-w-0 break-words text-right">{address.landmark}</dd></div>}
+                {address?.directions && <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.directions")}</dt><dd className="min-w-0 break-words text-right">{address.directions}</dd></div>}
+                {address?.phone && <div className={row}><dt className="text-ink-soft">{t("address.phone")}</dt><dd className="min-w-0 break-words text-right"><a href={`tel:${address.phone.replace(/[^+\d]/g, "")}`} className="font-semibold text-brand-700 underline">{address.phone}</a></dd></div>}
                 <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.fee")}</dt><dd className="tabular-nums">{money(delivery.fee, delivery.currency)}</dd></div>
                 {dayRange(delivery.minDays ?? undefined, delivery.maxDays ?? undefined) && <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.estimate")}</dt><dd>{t("adminDelivery.list.dayCount", { days: dayRange(delivery.minDays ?? undefined, delivery.maxDays ?? undefined) })}</dd></div>}
                 {delivery.dispatchedAt && <div className={row}><dt className="text-ink-soft">{t("adminDelivery.order.dispatchedAt")}</dt><dd>{fmt.dateTime(delivery.dispatchedAt)}</dd></div>}

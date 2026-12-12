@@ -23,8 +23,10 @@ export const putWithXhr: PutFn = (ticket, file, onProgress, signal) =>
     for (const [k, v] of Object.entries(ticket.upload.headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError({ status: xhr.status, code: xhr.status === 403 ? "upload_storage_denied" : "upload_put_failed" })));
-    // A browser reports a refused CORS preflight (the store's address is not allowed by the bucket; R2 answers 403 "CORS not configured for this bucket") only as a
-    // network error, never as a status. The API call before this PUT succeeded, so this is the storage rule, not the customer's Internet connection.
+    // The browser reports a storage refusal only as a network error, never as a status, in two cases: a refused CORS preflight (the store's address is not in the
+    // bucket's CORS rule), and ANY error answer of R2 to the PUT itself (403 AccessDenied from a key without write permission, 403 SignatureDoesNotMatch, expired
+    // link...), because R2 error answers carry no Access-Control-Allow-Origin header. The API call before this PUT succeeded, so it is the storage, not the
+    // Internet connection; the message names both settings to check (docs/admin-integration.md, "403 on upload").
     xhr.onerror = () => reject(new ApiError({ status: 0, code: "upload_storage_unreachable" }));
     xhr.ontimeout = () => reject(new ApiError({ status: 0, code: "timeout" }));
     xhr.onabort = () => reject(new ApiError({ status: 0, code: "upload_aborted" }));

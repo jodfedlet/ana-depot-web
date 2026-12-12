@@ -60,7 +60,7 @@ describe("delivery zones", () => {
 describe("the order part of a customer reservation", () => {
   const v = toCustomerReservation(delivery)!;
   it("maps delivery, payment method and the products' subtotal from the server", () => {
-    expect(v.order).toMatchObject({ method: "delivery", status: "out_for_delivery", paymentMethod: "CASH_ON_DELIVERY", itemsSubtotal: [{ amount: 15000000, currency: "HTG" }], delivery: { zoneName: "Delmas", fee: { amount: 25000, currency: "HTG" }, street: "Rue 3, n° 4" }, canPayOnline: false });
+    expect(v.order).toMatchObject({ method: "delivery", status: "out_for_delivery", paymentMethod: "CASH_ON_DELIVERY", itemsSubtotal: [{ amount: 15000000, currency: "HTG" }], delivery: { zoneName: "Delmas", fee: { amount: 25000, currency: "HTG" }, address: { street: "Rue 3, n° 4" } }, canPayOnline: false });
   });
   it("adds only `order` to the customer view, and nothing internal", () => {
     expect(Object.keys(v).sort()).toEqual(["balances", "canCancel", "createdAt", "customer", "events", "expiresAt", "id", "lines", "locale", "order", "payment", "payments", "pickup", "readyAt", "reference", "status", "totals"]);

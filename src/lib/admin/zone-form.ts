@@ -6,7 +6,8 @@ import { SUPPORTED_CURRENCIES } from "@/lib/money";
  * The delivery-zone form: what staff type, the checks that can be made before asking the server, and the request. Whether a place is already taken by another
  * zone, and every price a customer is charged, are the SERVER's rules.
  */
-export interface AreaRow { department: string; commune: string; locality: string }
+/** `communeId` is the commune chosen from the administrative dataset; `commune` its name (an area typed before the dataset has a name only). Both empty = the whole department. */
+export interface AreaRow { department: string; communeId: string; commune: string; locality: string }
 export interface RateRow { currency: string; enabled: boolean; fee: string; minimumOrder: string }
 export interface ZoneForm {
   name: string;
@@ -22,7 +23,7 @@ export interface ZoneForm {
 /** Field → error code (`fieldErrors.*`). Rates are keyed by currency (`rates.HTG.fee`), areas by row (`areas[0].commune`). */
 export type ZoneErrors = Record<string, string>;
 
-export const emptyArea = (): AreaRow => ({ department: "", commune: "", locality: "" });
+export const emptyArea = (): AreaRow => ({ department: "", communeId: "", commune: "", locality: "" });
 
 const rows = (rates: AdminZone["rates"] = []): RateRow[] =>
   SUPPORTED_CURRENCIES.map((currency) => {
@@ -35,7 +36,7 @@ export const emptyZoneForm = (): ZoneForm => ({ name: "", status: "ACTIVE", area
 export const zoneToForm = (zone: AdminZone): ZoneForm => ({
   name: zone.name,
   status: zone.status,
-  areas: zone.areas.map((a) => ({ department: a.department, commune: a.commune ?? "", locality: a.locality ?? "" })),
+  areas: zone.areas.map((a) => ({ department: a.department, communeId: a.communeId ?? "", commune: a.commune ?? "", locality: a.locality ?? "" })),
   rates: rows(zone.rates),
   minDays: zone.minDays == null ? "" : String(zone.minDays),
   maxDays: zone.maxDays == null ? "" : String(zone.maxDays),
@@ -55,7 +56,7 @@ export function validateZone(form: ZoneForm): ZoneErrors {
   if (form.areas.length === 0) errors.areas = "required";
   form.areas.forEach((a, i) => {
     if (!isDepartment(a.department)) errors[`areas[${i}].department`] = "required";
-    if (a.locality.trim() && !a.commune.trim()) errors[`areas[${i}].commune`] = "required";
+    if (a.locality.trim() && !a.communeId && !a.commune.trim()) errors[`areas[${i}].commune`] = "required";
   });
   const enabled = form.rates.filter((r) => r.enabled);
   if (enabled.length === 0) errors.rates = "required";
@@ -80,7 +81,7 @@ export function zoneRequest(form: ZoneForm, version?: number): ZoneRequest {
     ...(version === undefined ? {} : { version }),
     name: form.name.trim(),
     status: form.status,
-    areas: form.areas.map((a) => ({ department: a.department, commune: a.commune.trim() || null, locality: a.locality.trim() || null })),
+    areas: form.areas.map((a) => ({ department: a.department, ...(a.communeId ? { communeId: a.communeId } : {}), commune: a.commune.trim() || null, locality: a.locality.trim() || null })),
     rates: form.rates.filter((r) => r.enabled).map((r) => ({ currency: r.currency, fee: amount(r.fee), minimumOrder: amount(r.minimumOrder) || null })),
     minDays: form.minDays.trim() ? Number(form.minDays) : null,
     maxDays: form.maxDays.trim() ? Number(form.maxDays) : null,

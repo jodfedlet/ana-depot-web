@@ -34,7 +34,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium-desktop", use: { ...devices["Desktop Chrome"], ...desktop }, testIgnore: spaIgnore },
-    { name: "chromium-mobile", use: { ...devices["Pixel 7"] }, testMatch: /(routing|a11y)\.spec/ },
+    { name: "chromium-mobile", use: { ...devices["Pixel 7"] }, testMatch: /(routing|a11y|delivery-address)\.spec/ },
     // Optional engines (GAP-2): `node testing/run.mjs e2e --browser firefox` (or webkit); install with `npx playwright install firefox webkit`.
     { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], ...desktop }, testIgnore: spaIgnore },
     { name: "webkit-desktop", use: { ...devices["Desktop Safari"], ...desktop }, testIgnore: spaIgnore },

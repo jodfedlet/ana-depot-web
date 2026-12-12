@@ -3,7 +3,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/cn";
 
-const control =
+export const control =
   "w-full min-h-11 rounded-control border bg-surface px-3 text-body text-ink transition-[border-color,box-shadow] placeholder:text-ink-muted " +
   "hover:border-ink-muted focus-visible:border-brand-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-600/20 " +
   "read-only:bg-sand-50 disabled:bg-sand-50 disabled:text-ink-muted";
@@ -13,15 +13,18 @@ interface FieldShellProps {
   hint?: string;
   error?: string;
   optional?: boolean;
+  /** Shows a visible "*" after the label (and `aria-required` on the control): the field must be filled. */
+  requiredMark?: boolean;
   className?: string;
 }
 
-function Shell({
+export function Shell({
   id,
   label,
   hint,
   error,
   optional,
+  requiredMark,
   className,
   children,
 }: FieldShellProps & { id: string; children: ReactNode }) {
@@ -29,7 +32,7 @@ function Shell({
   return (
     <div className={className}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-label font-semibold text-ink">{label}</label>
+        <label htmlFor={id} className="text-label font-semibold text-ink">{label}{requiredMark && <span aria-hidden="true" className="ml-0.5 text-danger-fg">*</span>}</label>
         {optional && <span id={`${id}-optional`} className="text-caption text-ink-muted">{t("common.optional")}</span>}
       </div>
       {children}
@@ -47,7 +50,7 @@ function Shell({
   );
 }
 
-const describedBy = (id: string, hint?: string, error?: string, optional?: boolean) =>
+export const describedBy = (id: string, hint?: string, error?: string, optional?: boolean) =>
   [optional && `${id}-optional`, error ? `${id}-error` : hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
 
 export function TextField({
@@ -55,6 +58,7 @@ export function TextField({
   hint,
   error,
   optional,
+  requiredMark,
   className,
   id: idProp,
   ...props
@@ -62,9 +66,10 @@ export function TextField({
   const auto = useId();
   const id = idProp ?? auto;
   return (
-    <Shell {...{ id, label, hint, error, optional, className }}>
+    <Shell {...{ id, label, hint, error, optional, requiredMark, className }}>
       <input
         id={id}
+        aria-required={requiredMark || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error, optional)}
         className={cn(control, error ? "border-danger-fg" : "border-line-strong")}
@@ -79,15 +84,17 @@ export function SelectField({
   hint,
   error,
   optional,
+  requiredMark,
   className,
   children,
   ...props
 }: FieldShellProps & Omit<ComponentProps<"select">, "className">) {
   const id = useId();
   return (
-    <Shell {...{ id, label, hint, error, optional, className }}>
+    <Shell {...{ id, label, hint, error, optional, requiredMark, className }}>
       <select
         id={id}
+        aria-required={requiredMark || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error, optional)}
         className={cn(control, error ? "border-danger-fg" : "border-line-strong")}
@@ -127,13 +134,14 @@ export function TextAreaField({
   hint,
   error,
   optional,
+  requiredMark,
   className,
   rows = 3,
   ...props
 }: FieldShellProps & Omit<ComponentProps<"textarea">, "className">) {
   const id = useId();
   return (
-    <Shell {...{ id, label, hint, error, optional, className }}>
+    <Shell {...{ id, label, hint, error, optional, requiredMark, className }}>
       <textarea
         id={id}
         rows={rows}

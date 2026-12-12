@@ -57,6 +57,7 @@ export const adminDelivery = {
       chooseDepartment: "Choose",
       commune: "Commune",
       communeHint: "Empty: the whole department.",
+      communeLegacy: "Originally typed as “{name}”: choose the commune from the list.",
       locality: "Neighbourhood or locality",
       addArea: "Add a place",
       removeArea: "Remove place {number}",

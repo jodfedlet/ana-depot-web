@@ -1,9 +1,10 @@
-import { isDepartment, weekdays, type CheckoutQuote, type DeliveryInfo, type DeliveryZoneView, type FulfillmentStatus, type QuoteStatus, type Weekday } from "../delivery/types";
+import { departmentNames, isDepartment, weekdays, type CheckoutQuote, type DeliveryInfo, type DeliveryZoneView, type FulfillmentStatus, type QuoteStatus, type Weekday } from "../delivery/types";
 import type { Money } from "../money";
 import { isCheckoutMethod } from "../payments/methods";
 import type { CustomerOrderInfo } from "../reservations/customer-view";
 import { decimalToMinor } from "./decimal";
-import type { CheckoutQuoteDto, DeliveryDto, ReservationViewDto } from "./dto";
+import type { AddressView } from "../geo/address";
+import type { CheckoutQuoteDto, DeliveryAddressDto, DeliveryDto, ReservationDeliveryDto, ReservationViewDto } from "./dto";
 
 const money = (value: string | null | undefined, currency: string): Money | null => {
   if (value === null || value === undefined) return null;
@@ -16,7 +17,7 @@ export function toDeliveryInfo(dto: DeliveryDto): DeliveryInfo {
   const zones: DeliveryZoneView[] = (dto.zones ?? []).map((z) => ({
     name: z.name,
     paused: z.paused === true,
-    areas: (z.areas ?? []).flatMap((a) => (isDepartment(a.department) ? [{ department: a.department, commune: a.commune ?? undefined, locality: a.locality ?? undefined }] : [])),
+    areas: (z.areas ?? []).flatMap((a) => (isDepartment(a.department) ? [{ department: a.department, communeId: a.communeId ?? undefined, commune: a.commune ?? undefined, locality: a.locality ?? undefined }] : [])),
     rates: (z.rates ?? []).flatMap((r) => {
       const fee = money(r.fee, r.currency);
       return fee ? [{ currency: r.currency, fee, minimumOrder: money(r.minimumOrder, r.currency) ?? undefined }] : [];
@@ -75,8 +76,8 @@ export function toOrderInfo(dto: ReservationViewDto): CustomerOrderInfo | null |
     const fee = d ? money(d.fee, d.currency) : null;
     if (!d || !fee) return null;
     delivery = {
-      zoneName: d.zoneName, fee, department: isDepartment(d.department) ? d.department : undefined, commune: d.commune,
-      locality: d.locality ?? undefined, street: d.street, directions: d.directions ?? undefined, minDays: d.minDays ?? undefined, maxDays: d.maxDays ?? undefined, dispatchedAt: d.dispatchedAt ?? undefined,
+      zoneName: d.zoneName, fee, address: toAddressView(d),
+      minDays: d.minDays ?? undefined, maxDays: d.maxDays ?? undefined, dispatchedAt: d.dispatchedAt ?? undefined,
     };
   }
   const itemsSubtotal: Money[] = [];
@@ -95,3 +96,28 @@ export function toOrderInfo(dto: ReservationViewDto): CustomerOrderInfo | null |
     canChangePayment: dto.canChangePayment === true,
   };
 }
+
+const u = (v: string | null | undefined) => (v == null || v === "" ? undefined : v);
+
+/**
+ * An order's address for display: the structured one when the API sends it; otherwise the flat fields of an older API (a Haitian department code, the commune and
+ * street as typed), shown as they are.
+ */
+export function toAddressView(d: ReservationDeliveryDto | AdminDeliveryLike): AddressView {
+  const a = d.address;
+  if (a) {
+    return {
+      country: a.country, departmentName: u(a.departmentName), communeName: u(a.communeName), sectionName: u(a.sectionName), locality: u(a.locality),
+      region: u(a.region), city: u(a.city), district: u(a.district), postalCode: u(a.postalCode),
+      street: u(a.street), addressLine2: u(a.addressLine2), landmark: u(a.landmark), directions: u(a.directions), phone: u(a.phone),
+    };
+  }
+  return {
+    country: "HT", departmentName: d.department && isDepartment(d.department) ? departmentNames[d.department] : u(d.department), communeName: u(d.commune),
+    locality: u(d.locality), street: u(d.street), directions: u(d.directions),
+  };
+}
+
+/** The flat fields both the customer's and the staff's order views carry. */
+export interface AdminDeliveryLike { department: string | null; commune: string; locality: string | null; street: string; directions: string | null; address?: DeliveryAddressDto }
+

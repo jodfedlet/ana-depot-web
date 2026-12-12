@@ -1,46 +1,132 @@
 import { Store, Truck } from "lucide-react";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { Alert } from "@/components/ui/alert";
 import { ApiErrorState } from "@/components/ui/api-error";
 import { Button } from "@/components/ui/button";
-import { SelectField, TextAreaField, TextField } from "@/components/ui/field";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { TextAreaField, TextField } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/states";
 import { Link } from "@/components/navigation/link";
 import { useLocale, useT } from "@/i18n/provider";
+import { useHaitiDivisions } from "@/lib/api/geo-hooks";
 import { dayRange, placeSuggestions } from "@/lib/delivery/places";
-import { departmentNames, departments, isDepartment, type CheckoutQuote, type Department, type DeliveryZoneView } from "@/lib/delivery/types";
+import { departmentOfDatasetId, type CheckoutQuote, type DeliveryZoneView } from "@/lib/delivery/types";
+import { isHaiti, withCommune, withCountry, withDepartment, withSection, type AddressDraft, type AddressErrorCode, type AddressErrors } from "@/lib/geo/address";
+import { countries, HAITI } from "@/lib/geo/countries";
+import { communesOf, departmentsOf, findCommune, sectionsOf } from "@/lib/geo/haiti";
 import { formatMoney } from "@/lib/money";
 
-export interface AddressDraft { department: Department | ""; commune: string; locality: string; street: string; directions: string }
-export const emptyAddress: AddressDraft = { department: "", commune: "", locality: "", street: "", directions: "" };
-export type AddressErrors = Partial<Record<"department" | "commune" | "street", string>>;
+export { emptyAddress, type AddressDraft, type AddressErrors } from "@/lib/geo/address";
 
-export function DeliveryForm({ address, errors, onChange, zones }: { address: AddressDraft; errors: AddressErrors; onChange: (patch: Partial<AddressDraft>) => void; zones: DeliveryZoneView[] }) {
+/**
+ * Where the order goes, revealed step by step: country → (Haiti) département → commune → section communale → address details; (elsewhere) the address as that
+ * country writes it. Haitian places are chosen from the dataset the API serves, never typed; each choice clears the choices below it (lib/geo/address.ts).
+ * `contactPhone` is the order's contact number, shown so the customer knows a second one is not needed.
+ */
+export function DeliveryForm({ address, errors, onChange, zones, contactPhone }: {
+  address: AddressDraft; errors: AddressErrors; onChange: (next: AddressDraft) => void; zones: DeliveryZoneView[]; contactPhone: string;
+}) {
   const t = useT();
-  const communes = useId();
+  const locale = useLocale();
   const localities = useId();
-  const suggest = placeSuggestions(zones, address.department, address.commune);
+  const haiti = isHaiti(address);
+  const geo = useHaitiDivisions(haiti);
+  const set = (patch: Partial<AddressDraft>) => onChange({ ...address, ...patch });
+  const message = (code?: AddressErrorCode) => (code ? t(`address.errors.${code}`) : undefined);
+
+  const countryOptions = useMemo<ComboboxOption[]>(() => countries(locale).map((c) => ({ value: c.code, label: c.name, prefix: c.flag })), [locale]);
+  const departmentOptions = useMemo<ComboboxOption[]>(() => departmentsOf(geo.divisions).map((d) => ({ value: d.id, label: d.name })), [geo.divisions]);
+  const communeOptions = useMemo<ComboboxOption[]>(() => communesOf(geo.divisions, address.departmentId).map((c) => ({ value: c.id, label: c.name })), [geo.divisions, address.departmentId]);
+  const sectionOptions = useMemo<ComboboxOption[]>(() => sectionsOf(geo.divisions, address.departmentId, address.communeId).map((s) => ({ value: s.id, label: s.name })),
+    [geo.divisions, address.departmentId, address.communeId]);
+
+  // neighbourhoods the store's zones name in this commune: typing help only, the server decides
+  const department = departmentOfDatasetId(address.departmentId);
+  const commune = findCommune(geo.divisions, address.departmentId, address.communeId);
+  const suggestions = department && commune ? placeSuggestions(zones, department, commune.name).localities : [];
+
+  const details = (
+    <>
+      <TextField label={t("address.street")} requiredMark hint={t("address.streetHint")} autoComplete="address-line1" maxLength={200} className="sm:col-span-2"
+        value={address.street} error={message(errors.street)} onChange={(e) => set({ street: e.target.value })} />
+      {!haiti && (
+        <TextField label={t("address.addressLine2")} optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2"
+          value={address.addressLine2} error={message(errors.addressLine2)} onChange={(e) => set({ addressLine2: e.target.value })} />
+      )}
+      <TextField label={t("address.landmark")} optional hint={t("address.landmarkHint")} maxLength={200} className="sm:col-span-2"
+        value={address.landmark} error={message(errors.landmark)} onChange={(e) => set({ landmark: e.target.value })} />
+      <TextAreaField label={t("address.directions")} optional hint={t("address.directionsHint")} rows={2} maxLength={500} className="sm:col-span-2"
+        value={address.directions} error={message(errors.directions)} onChange={(e) => set({ directions: e.target.value })} />
+      <TextField label={t("address.phone")} optional type="tel" inputMode="tel" autoComplete="tel" maxLength={32} className="sm:col-span-2"
+        hint={t("address.phoneHint", { phone: contactPhone })} value={address.phone} error={message(errors.phone)} onChange={(e) => set({ phone: e.target.value })} />
+    </>
+  );
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField label={t("reserve.fulfillment.department")} value={address.department} error={errors.department} autoComplete="address-level1"
-        onChange={(e) => onChange({ department: isDepartment(e.target.value) ? e.target.value : "" })}>
-        <option value="">{t("reserve.fulfillment.departmentPlaceholder")}</option>
-        {departments.map((d) => <option key={d} value={d}>{departmentNames[d]}</option>)}
-      </SelectField>
-      <TextField label={t("reserve.fulfillment.commune")} list={communes} autoComplete="address-level2" maxLength={80} value={address.commune} error={errors.commune} onChange={(e) => onChange({ commune: e.target.value })} />
-      <datalist id={communes}>{suggest.communes.map((c) => <option key={c} value={c} />)}</datalist>
-      <TextField label={t("reserve.fulfillment.locality")} optional list={localities} autoComplete="address-level3" maxLength={80} className="sm:col-span-2" value={address.locality} onChange={(e) => onChange({ locality: e.target.value })} />
-      <datalist id={localities}>{suggest.localities.map((l) => <option key={l} value={l} />)}</datalist>
-      <TextField label={t("reserve.fulfillment.street")} hint={t("reserve.fulfillment.streetHint")} autoComplete="street-address" maxLength={160} className="sm:col-span-2" value={address.street} error={errors.street} onChange={(e) => onChange({ street: e.target.value })} />
-      <TextAreaField label={t("reserve.fulfillment.directions")} hint={t("reserve.fulfillment.directionsHint")} optional rows={2} maxLength={300} className="sm:col-span-2" value={address.directions} onChange={(e) => onChange({ directions: e.target.value })} />
+    <div className="space-y-4" data-testid="delivery-form">
+      <p className="text-caption text-ink-muted">{t("address.requiredNote")}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Combobox label={t("address.country")} requiredMark className="sm:col-span-2" name="country" autoComplete="country"
+          placeholder={t("address.countryPlaceholder")} options={countryOptions} value={address.country} noResults={t("address.noResults")}
+          error={message(errors.country)} onChange={(code) => onChange(withCountry(address, code))} />
+
+        {haiti && geo.error != null && (
+          <Alert tone="danger" live="polite" className="sm:col-span-2" title={t("address.placesErrorTitle")}>
+            <p>{t("address.placesError")}</p>
+            <Button size="sm" variant="outline" className="mt-3" onClick={geo.reload}>{t("address.retry")}</Button>
+          </Alert>
+        )}
+        {haiti && geo.error == null && !geo.divisions && (
+          <div role="status" aria-label={t("address.loadingPlaces")} className="space-y-2 sm:col-span-2">
+            <p className="text-label font-normal text-ink-soft">{t("address.loadingPlaces")}</p>
+            <Skeleton className="h-11 w-full" />
+          </div>
+        )}
+        {haiti && geo.divisions && (
+          <>
+            <Combobox label={t("address.department")} requiredMark name="department" placeholder={t("address.departmentPlaceholder")}
+              options={departmentOptions} value={address.departmentId} noResults={t("address.noResults")} error={message(errors.departmentId)}
+              onChange={(id) => onChange(withDepartment(address, id))} />
+            <Combobox label={t("address.commune")} requiredMark name="commune" disabled={!address.departmentId}
+              placeholder={address.departmentId ? t("address.communePlaceholder") : t("address.communeWaiting")}
+              options={communeOptions} value={address.communeId} noResults={t("address.noResults")} error={message(errors.communeId)}
+              onChange={(id) => onChange(withCommune(address, id))} />
+            <Combobox label={t("address.section")} optional name="section" className="sm:col-span-2" disabled={!address.communeId}
+              placeholder={address.communeId ? t("address.sectionPlaceholder") : t("address.sectionWaiting")} hint={t("address.sectionHint")}
+              options={sectionOptions} value={address.sectionId} noResults={t("address.noResults")} error={message(errors.sectionId)}
+              onChange={(id) => onChange(withSection(address, id))} />
+            {address.communeId && (
+              <>
+                <TextField label={t("address.locality")} requiredMark hint={t("address.localityHint")} list={suggestions.length ? localities : undefined} maxLength={80}
+                  className="sm:col-span-2" value={address.locality} error={message(errors.locality)} onChange={(e) => set({ locality: e.target.value })} />
+                {suggestions.length > 0 && <datalist id={localities}>{suggestions.map((l) => <option key={l} value={l} />)}</datalist>}
+                {details}
+              </>
+            )}
+          </>
+        )}
+
+        {address.country !== "" && address.country !== HAITI && (
+          <>
+            <TextField label={t("address.city")} requiredMark autoComplete="address-level2" maxLength={80} value={address.city} error={message(errors.city)} onChange={(e) => set({ city: e.target.value })} />
+            <TextField label={t("address.region")} optional autoComplete="address-level1" maxLength={80} value={address.region} error={message(errors.region)} onChange={(e) => set({ region: e.target.value })} />
+            <TextField label={t("address.district")} optional autoComplete="address-level3" maxLength={80} value={address.district} error={message(errors.district)} onChange={(e) => set({ district: e.target.value })} />
+            <TextField label={t("address.postalCode")} optional autoComplete="postal-code" maxLength={16} value={address.postalCode} error={message(errors.postalCode)} onChange={(e) => set({ postalCode: e.target.value })} />
+            {details}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 /** What the store answered about this destination: the fee and estimate, or why it cannot deliver there, with pickup offered instead. */
-export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePickup, zones = [] }: {
+export function DeliveryVerdict({ quote, loading, error, reload, ready, abroad, onUsePickup, zones = [] }: {
   quote: CheckoutQuote | undefined; loading: boolean; error: unknown; reload: () => void;
-  /** Department and commune are filled in, so the question can be asked. */
+  /** The place is chosen, so the question can be asked. */
   ready: boolean;
+  /** A country other than Haiti is chosen (the prompt asks for the city instead of the department and commune). */
+  abroad?: boolean;
   /** Absent when pickup is not open. */
   onUsePickup?: () => void;
   /** The store's published zones: the days a zone delivers on are theirs to state (the quote answers with the fee and the estimate only). */
@@ -48,7 +134,7 @@ export function DeliveryVerdict({ quote, loading, error, reload, ready, onUsePic
 }) {
   const t = useT();
   const locale = useLocale();
-  if (!ready) return <p className="text-label font-normal text-ink-soft">{t("reserve.fulfillment.enterPlace")}</p>;
+  if (!ready) return <p className="text-label font-normal text-ink-soft">{t(abroad ? "address.enterPlaceAbroad" : "address.enterPlace")}</p>;
   if (error != null) return <ApiErrorState className="py-4" error={error} onRetry={reload} />;
   const answer = quote?.delivery;
   if (loading || !quote || !answer) return <p role="status" className="text-label font-normal text-ink-soft">{t("reserve.fulfillment.checking")}</p>;

@@ -55,6 +55,7 @@ export const adminNotif = {
       ADMIN_WELCOME: "Bienvenue (administrateur)",
       ACCOUNT_INVITATION: "Invitation à créer un compte",
       RESERVATION_OUT_FOR_DELIVERY: "En cours de livraison",
+      RESERVATION_DELIVERY_FAILED: "Livraison non effectuée",
     },
     problem: {
       smtp_unavailable: "Serveur d'e-mail injoignable",

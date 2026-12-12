@@ -5,7 +5,7 @@ import { quoteCheckout, type ReservationRequest } from "./public";
 import { useApiResource } from "./use-resource";
 import type { CheckoutQuote } from "../delivery/types";
 
-export interface QuoteDestination { department: string; commune: string; locality?: string }
+import type { QuoteDestination } from "../geo/address";
 
 /**
  * The server's price for the lines being bought, to a destination (null = pickup). The destination is typed by hand, so asking waits for a short pause.
