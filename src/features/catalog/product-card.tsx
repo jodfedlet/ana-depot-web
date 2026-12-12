@@ -13,12 +13,12 @@ import { displayPrice, hasVariants } from "@/lib/product";
 import { useCatalogIsLive } from "@/lib/pwa/store";
 import { QuickAdd, shelfAction } from "./quick-add";
 
-export const CARD_IMAGE_SIZES = "(min-width:1280px) 22vw, (min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw";
+export const CARD_IMAGE_SIZES = "(min-width:1360px) 320px, (min-width:1024px) 24vw, (min-width:768px) 32vw, 50vw";
 
 /**
- * A product on the shelf. The photograph leads (4:5, the same frame for every card so a row lines up), the purchase action sits ON the photograph — a
+ * A product on the shelf. The photograph leads (square, the same frame for every card so a row lines up), the purchase action sits ON the photograph — a
  * shopper sees how to buy without reading — and below it the facts in the order a shopper reads them: department, name, price, then only what changes the
- * decision (quantity price, low stock). Every optional field may be absent; the whole card is one stretched link to the product page.
+ * decision (quantity price), then the availability the API states (in stock, low, preorder; sold out is said on the photograph). Every optional field may be absent; the whole card is one stretched link to the product page.
  */
 export function ProductCard({ product: sold, priority = false }: { product: Product; priority?: boolean }) {
   const t = useT();
@@ -33,13 +33,13 @@ export function ProductCard({ product: sold, priority = false }: { product: Prod
   const soldOut = sold.availability === "out_of_stock";
   const catalogLive = useCatalogIsLive();
   const second = sold.images[1] && hasPhoto(sold.images[1]) && hasPhoto(sold.images[0]) ? sold.images[1] : undefined;
-  const flag = sold.availability === "low_stock" || sold.availability === "preorder";
+  const dot = sold.availability === "in_stock" ? "bg-success-fg" : sold.availability === "low_stock" ? "bg-warning-fg" : "bg-info-fg";
 
   return (
     <article className="group relative flex h-full flex-col">
       <div className="relative">
         <div className="relative overflow-hidden rounded-card">
-          <ProductImage image={sold.images[0]} ratio="portrait" sizes={CARD_IMAGE_SIZES} priority={priority}
+          <ProductImage image={sold.images[0]} ratio="square" sizes={CARD_IMAGE_SIZES} priority={priority}
             imgClassName={cn("transition-[transform,opacity] duration-700 ease-out group-hover:scale-[1.035]", second && "group-hover:opacity-0", soldOut && "opacity-60 grayscale-[35%]")} />
           {/* a second photograph, shown on hover: another view of the same article, never a different one */}
           {second && <Image src={second.src} alt="" fill sizes={CARD_IMAGE_SIZES} loading="lazy" className="object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100" />}
@@ -78,9 +78,9 @@ export function ProductCard({ product: sold, priority = false }: { product: Prod
           <div className="mt-1 flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1">
             {firstTier && product && <span className="text-caption font-semibold text-ochre-800">{t("pricing.wholesaleFrom", { qty: firstTier.minQty, unit: unitLabel(product.unit, firstTier.minQty) })}</span>}
             {!catalogLive && <span className="text-caption font-medium text-ink-soft" data-testid="availability-unchecked">{t("pwa.availabilityUnchecked")}</span>}
-            {catalogLive && flag && (
-              <span className="text-caption inline-flex items-center gap-1.5 font-semibold text-warning-fg">
-                <span aria-hidden className={cn("size-1.5 rounded-full", sold.availability === "low_stock" ? "bg-warning-fg" : "bg-info-fg")} />{t(`availability.${sold.availability}`)}
+            {catalogLive && !soldOut && (
+              <span className={cn("text-caption inline-flex items-center gap-1.5 font-semibold", sold.availability === "in_stock" ? "text-success-fg" : sold.availability === "low_stock" ? "text-warning-fg" : "text-info-fg")}>
+                <span aria-hidden className={cn("size-1.5 rounded-full", dot)} />{t(`availability.${sold.availability}`)}
               </span>
             )}
           </div>
@@ -91,31 +91,34 @@ export function ProductCard({ product: sold, priority = false }: { product: Prod
 }
 
 /**
- * The shelf: a real product grid whose column count follows the width (2 → 3 → 4), whatever the number of products — a short shelf stays a shelf, never a
- * list of wide rows. `variant="rail"` scrolls sideways on phones (home page shelves) and becomes the same grid from `sm` up.
+ * Which cards a row-based shelf hides at each width so that no row ends half empty: 2 columns on phones, 3 from `md`, 4 from `lg`. A shelf shorter than one
+ * row keeps all its cards (that case gets its own composition, see the home page's `Spotlight`).
  */
+export function trimClass(index: number, count: number): string {
+  const keep = (cols: number) => (count < cols ? count : count - (count % cols));
+  return cn(index >= keep(2) && "max-md:hidden", index >= keep(3) && "md:max-lg:hidden", index >= keep(4) && "lg:hidden");
+}
+
+/** The shelf's columns: 2 on phones, 3 on tablets, 4 from `lg` on a full-width page, 3 beside the catalog filters (`aside`). */
+export const shelfColumns = { wide: "grid-cols-2 md:grid-cols-3 lg:grid-cols-4", aside: "grid-cols-2 md:grid-cols-3" } as const;
+export const shelfGap = "gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10";
+
 /**
  * The shelf. Its columns follow the number of products as well as the width, so two products are two generous cards rather than two small ones at the start
- * of an empty row: 1–2 products → two columns capped in width; 3 → three; more → up to four on a full-width page (`wide`) or three beside the filters
- * (`aside`); `capped={false}` lets one or two cards fill a column already sized by the page. `rail` scrolls sideways on phones when there are enough products for a rail; with fewer it is the same grid.
+ * of an empty row: 1–2 products → two columns capped in width; 3 → three; more → 2 / 3 / 4 columns on a full-width page (`wide`) or 2 / 3 beside the filters
+ * (`aside`). `capped={false}` lets one or two cards fill a column already sized by the page. `trim` hides the last cards that would leave a row half
+ * empty at the current width (home shelves; never the catalog, where every result must stay reachable).
  */
-export function ProductGrid({ products, priorityCount = 0, variant = "grid", density = "wide", capped = true, className }: { products: Product[]; priorityCount?: number; variant?: "grid" | "rail"; density?: "wide" | "aside"; capped?: boolean; className?: string }) {
+export function ProductGrid({ products, priorityCount = 0, density = "wide", capped = true, trim = false, className }: { products: Product[]; priorityCount?: number; density?: "wide" | "aside"; capped?: boolean; trim?: boolean; className?: string }) {
   const n = products.length;
-  const rail = variant === "rail" && n >= 4;
   const columns =
     n <= 2 ? cn("grid-cols-2", capped && "max-w-3xl")
-    : n === 3 ? "grid-cols-2 sm:grid-cols-3"
-    : density === "aside" ? "grid-cols-2 md:grid-cols-3"
-    : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
+    : n === 3 ? "grid-cols-2 md:grid-cols-3"
+    : shelfColumns[density];
   return (
-    <ul className={cn(
-      rail
-        ? "no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:gap-x-6 sm:gap-y-12 sm:overflow-visible sm:px-0 lg:grid-cols-4"
-        : cn("grid gap-x-3 gap-y-9 sm:gap-x-6 sm:gap-y-12", columns),
-      className,
-    )}>
+    <ul className={cn("grid", shelfGap, columns, className)}>
       {products.map((p, i) => (
-        <li key={p.id} className={cn("flex flex-col", rail && "w-[44vw] max-w-56 shrink-0 snap-start sm:w-auto sm:max-w-none")}>
+        <li key={p.id} className={cn("flex flex-col", trim && n > 3 && trimClass(i, n))}>
           <ProductCard product={p} priority={i < priorityCount} />
         </li>
       ))}

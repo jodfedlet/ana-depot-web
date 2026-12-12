@@ -4,9 +4,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Link } from "@/components/navigation/link";
 import { useT } from "@/i18n/provider";
 import { useCatalogPage } from "@/lib/api/catalog-hooks";
-import { PLACEHOLDER_IMAGE } from "@/lib/api/map-catalog";
+import { hasPhoto } from "@/components/ui/product-image";
+import { homeCategoryQuery } from "@/lib/catalog-query";
 import { usePaymentCapabilities } from "@/lib/api/payment-capabilities";
-import type { Category } from "@/lib/catalog-types";
+import type { Category, Product } from "@/lib/catalog-types";
 import { cn } from "@/lib/cn";
 import { byPaymentTiming } from "@/lib/payments/methods";
 import { hasOwnPicture } from "./category-grid";
@@ -18,44 +19,59 @@ import { Reveal } from "./reveal";
 const SIGNS = ["bg-brand-700 text-white", "bg-ochre-100 text-ink", "bg-accent-600 text-white", "bg-sand-200 text-ink"];
 
 /**
- * The departments, each behind the depot's arched door (the brand mark's shape): the store's own category picture, else the newest photograph among its
- * products — always something the department really holds. A rail that scrolls on phones and fills the width on large screens.
+ * Shop by category: each category behind the depot's arched door (the brand mark's shape), small enough that a row of them is a navigation bar rather than a
+ * gallery, then an arch for the whole catalog. The picture is the store's own category picture, else the newest photograph among its products already
+ * received for this page, else (only then) one request for that category — the same request its home collection makes. A rail that scrolls when the
+ * categories do not fit.
  */
-export function DepartmentArches({ categories }: { categories: Category[] }) {
+export function CategoryNav({ categories, products, total }: { categories: Category[]; products: Product[]; total: number }) {
   const t = useT();
   if (categories.length < 2) return null;
   return (
-    <section id="categories" aria-labelledby="departments-title" className="container-page mt-16 scroll-mt-32 sm:mt-20">
-      <div className="mb-6 flex items-end justify-between gap-6">
-        <h2 id="departments-title" className="text-h2">{t("home.categories")}</h2>
-        <Link href="/products" className="text-label group inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold underline decoration-line-strong decoration-2 underline-offset-8 hover:decoration-ink">
-          {t("home.allProducts")}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
-        </Link>
-      </div>
-      <ul className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-6 sm:px-0 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] lg:overflow-visible">
-        {categories.map((c, i) => <Arch key={c.slug} category={c} index={i} />)}
+    <section id="categories" aria-labelledby="departments-title" className="container-page mt-10 scroll-mt-32 sm:mt-14">
+      <h2 id="departments-title" className="text-h2 mb-5">{t("home.categories")}</h2>
+      <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:gap-5 sm:px-0">
+        {categories.map((c, i) => <Arch key={c.slug} category={c} index={i} known={products.find((p) => p.categorySlug === c.slug && hasPhoto(p.images[0]))?.images[0].src} />)}
+        <li className="w-26 shrink-0 snap-start sm:w-32 lg:w-36">
+          <Link href="/products" className="group block text-center">
+            <span className="relative grid aspect-[4/5] place-items-center rounded-t-full rounded-b-card bg-brand-900 text-white">
+              <ArrowRight aria-hidden className="size-7 transition-transform group-hover:translate-x-1" />
+            </span>
+            <span className="text-label mt-2.5 block font-semibold underline-offset-4 group-hover:underline">{t("home.allProducts")}</span>
+            <span className="text-caption block text-ink-muted">{t("catalog.count", { count: total })}</span>
+          </Link>
+        </li>
       </ul>
     </section>
   );
 }
 
-function Arch({ category, index }: { category: Category; index: number }) {
+function Arch({ category, index, known }: { category: Category; index: number; known?: string }) {
   const t = useT();
-  const own = hasOwnPicture(category);
-  const page = useCatalogPage({ category: category.slug, sort: "newest", pageSize: 4 });
-  const src = own ? category.image.src : page.result?.products.map((p) => p.images[0].src).find((s) => s !== PLACEHOLDER_IMAGE);
+  const own = hasOwnPicture(category) ? category.image.src : known;
   return (
-    <li className="w-32 shrink-0 snap-start sm:w-40 lg:w-auto">
+    <li className="w-26 shrink-0 snap-start sm:w-32 lg:w-36">
       <Link href={`/products?category=${category.slug}`} className="group block text-center">
-        <span className={cn("relative block aspect-[4/5] overflow-hidden rounded-t-full rounded-b-card", src ? "bg-sand-100" : SIGNS[index % SIGNS.length])}>
-          {src
-            ? <Image src={src} alt="" fill sizes="(min-width:1024px) 14vw, 40vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
-            : <span aria-hidden className="font-display absolute inset-0 grid place-items-center text-5xl">{[...category.name.trim()][0]?.toLocaleUpperCase()}</span>}
-        </span>
-        <span className="text-label mt-3 block font-semibold underline-offset-4 group-hover:underline">{category.name}</span>
+        {own ? <ArchFrame src={own} index={index} name={category.name} /> : <ArchFromCategory slug={category.slug} index={index} name={category.name} />}
+        <span className="text-label mt-2.5 block font-semibold leading-snug underline-offset-4 group-hover:underline">{category.name}</span>
         {category.productCount !== undefined && <span className="text-caption block text-ink-muted">{t("catalog.count", { count: category.productCount })}</span>}
       </Link>
     </li>
+  );
+}
+
+function ArchFromCategory({ slug, index, name }: { slug: string; index: number; name: string }) {
+  const page = useCatalogPage(homeCategoryQuery(slug));
+  return <ArchFrame src={page.result?.products.map((p) => p.images[0]).find(hasPhoto)?.src} index={index} name={name} />;
+}
+
+function ArchFrame({ src, index, name }: { src?: string; index: number; name: string }) {
+  return (
+    <span className={cn("relative block aspect-[4/5] overflow-hidden rounded-t-full rounded-b-card", src ? "bg-sand-100" : SIGNS[index % SIGNS.length])}>
+      {src
+        ? <Image src={src} alt="" fill sizes="144px" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
+        : <span aria-hidden className="font-display absolute inset-0 grid place-items-center text-4xl">{[...name.trim()][0]?.toLocaleUpperCase()}</span>}
+    </span>
   );
 }
 
