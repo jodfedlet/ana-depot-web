@@ -92,6 +92,12 @@ export interface AppEnv {
   oauthProviders: string;
   apiDebug: boolean;
   checkoutTestOrigin: string;
+  /** Where errors go (Sentry's public DSN); empty = nowhere. */
+  sentryDsn: string;
+  /** The deployment, as every report says it. Anything that does not say `production` is `development`: a build mode says nothing about it. */
+  environment: "development" | "production";
+  /** The commit this build was made from. */
+  release: string;
   /** The Vite dev server (`MODE === "development"`): not a production build, not the unit-test runner (`MODE === "test"`). */
   development: boolean;
   production: boolean;
@@ -112,6 +118,9 @@ export function readEnv(raw: RawEnv): AppEnv {
     oauthProviders: str(raw.VITE_AUTH_OAUTH_PROVIDERS),
     apiDebug: flag(raw.VITE_API_DEBUG),
     checkoutTestOrigin: str(raw.VITE_CHECKOUT_TEST_ORIGIN),
+    sentryDsn: str(raw.VITE_SENTRY_DSN),
+    environment: /^prod(uction)?$/i.test(str(raw.VITE_APP_ENV)) ? "production" : "development",
+    release: str(raw.VITE_APP_RELEASE),
     development: raw.MODE === "development",
     production,
   };

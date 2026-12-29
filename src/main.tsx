@@ -7,8 +7,10 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { ConfigError } from "./app/config-error";
 import { appEnv } from "./core/config/env";
+import { startErrorReporting } from "./lib/observability/sentry";
 
 const env = appEnv();
+startErrorReporting(env);
 const root = createRoot(document.getElementById("root") as HTMLElement);
 
 if (env.apiProblem) {

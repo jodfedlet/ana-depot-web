@@ -27,6 +27,10 @@ describe("buildCsp", () => {
   it("never opens connect-src wider than the configured origins, even without asset origins", () => {
     expect(directive(buildCsp({ ...base, assetOrigins: undefined }), "connect-src")).toBe("connect-src 'self' https://abc.supabase.co");
   });
+  it("allows error reports to the origin of the DSN, without its key, and nowhere without one", () => {
+    expect(directive(buildCsp({ ...base, sentryDsn: "https://key@o1.ingest.sentry.io/42" }), "connect-src")).toMatch(/ https:\/\/o1\.ingest\.sentry\.io$/);
+    expect(directive(buildCsp({ ...base, sentryDsn: "" }), "connect-src")).not.toContain("sentry");
+  });
   it("allows only the configured API origin in connect-src, not its path", () => {
     const csp = buildCsp({ ...base, apiUrl: "https://api.dev.example.com/api/v1" });
     expect(directive(csp, "connect-src")).toContain("https://api.dev.example.com");

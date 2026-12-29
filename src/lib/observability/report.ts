@@ -1,8 +1,7 @@
 /**
  * Client error reporting: ONE integration point, no vendor dependency.
  *
- * Nothing is sent anywhere until the business picks a monitoring service and registers a sink with `setErrorSink` (a Sentry-style SDK, a
- * log drain...). Until then reports only go to `console.error`. What a report may contain is fixed here, so no sink can receive more than this:
+ * `sentry.ts` registers the sink (`setErrorSink`) in builds with `VITE_SENTRY_DSN`. Without one, reports only go to `console.error`. What a report may contain is fixed here, so no sink can receive more than this:
  *  - the error's class name and a stable `code` (`ApiError.problem.code`) or a short message of OUR OWN code (never an API `detail`, never a response body),
  *  - the HTTP status and the API correlation id (to find the server log line),
  *  - the route PATH (no query string, no hash: they can hold phone numbers or references).

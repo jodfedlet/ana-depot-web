@@ -5,6 +5,7 @@
  *  - `connect-src`: the app itself, the configured Supabase project (Auth), direct Spring Boot API origin and the asset origin(s).
  *    Admin image uploads are a browser `PUT` to a presigned object-store URL, so the object store is in `connect-src` too: `VITE_UPLOAD_ORIGINS`, the EXACT origin(s)
  *    the API presigns for (Cloudflare R2, path-style: `https://<account-id>.r2.cloudflarestorage.com`). No default and no wildcard: a wildcard would allow any R2 account.
+ *    Error reports go to the origin of `VITE_SENTRY_DSN`, when there is one.
  *  - `img-src`: the app, `data:`/`blob:` (seller upload previews) and the configured asset origin(s) (`VITE_ASSET_ORIGINS`, the public R2/CDN domain the API serves
  *    product images from). If no asset origin is configured, production falls back to `https:` (images cannot run code) and the build prints a warning.
  *  - `script-src 'self'` in production: the static build ships NO inline executable script (only `src=` modules, and JSON-LD data blocks that `script-src`
@@ -23,6 +24,8 @@ export interface CspInput {
   assetOrigins?: string;
   /** `VITE_UPLOAD_ORIGINS`: comma-separated origins presigned uploads go to; empty = no upload origin is allowed */
   uploadOrigins?: string;
+  /** `VITE_SENTRY_DSN`: error reports go to its origin; empty = none is allowed */
+  sentryDsn?: string;
   development?: boolean;
   /** The site is served over HTTPS (adds `upgrade-insecure-requests`). Off for plain-http local development. */
   httpsOnly?: boolean;
@@ -62,7 +65,7 @@ export function buildCsp(input: CspInput): string {
   // (without it every product image failed with ERR_FAILED once the worker was active). Read-only public origin(s) the deployment owns.
   // A host name with a `*` is not a configured origin: drop it, so the policy can never be widened to a whole provider by one env value.
   const uploads = assetOriginsOf(input.uploadOrigins).filter((o) => !o.includes("*"));
-  const connect = ["'self'", ...uniq([supabase, api, ...assets, ...uploads]), ...(dev ? ["ws:", "wss:"] : [])];
+  const connect = ["'self'", ...uniq([supabase, api, ...assets, ...uploads, originOf(input.sentryDsn)]), ...(dev ? ["ws:", "wss:"] : [])];
   const img = ["'self'", "data:", "blob:", ...(assets.length ? assets : dev ? [] : ["https:"])];
   // In development the local object store is plain http on loopback: allow loopback images so product photos render.
   if (dev) img.push("http://127.0.0.1:*", "http://localhost:*");

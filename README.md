@@ -224,6 +224,8 @@ npm run serve:static   # wrangler dev on http://127.0.0.1:4173 (static assets on
 | `VITE_SITE_URL` | Build, public | Required in production for canonical URLs, sitemap and robots; set to the local web origin during development. |
 | `VITE_ASSET_ORIGINS` | Build, public | Set in deployments serving product images; comma-separated R2/CDN origins used by CSP and the service worker. |
 | `VITE_AUTH_OAUTH_PROVIDERS` | Build, public | Optional OAuth provider allow-list and order; empty offers every provider Supabase reports enabled. |
+| `VITE_APP_ENV` | Build, public | `development` or `production`: where error reports say they come from. Anything else counts as development. |
+| `VITE_SENTRY_DSN` | Build, public | Optional. Sends error reports to Sentry (`src/lib/observability/sentry.ts`) and allows its host in the CSP; empty = `console.error` only. |
 | `VITE_API_DEBUG` | Build, public | Optional browser diagnostic logging; normally false/unset in production. |
 | `PWA_VERSION` | Build | Optional service-worker cache version; otherwise generated per build. |
 | `PRERENDER_CATALOG` | Build | `auto` (default): product/category pages are prerendered from the PUBLIC API when reachable at build time, skipped with a warning otherwise; `required` fails the build instead; `off` skips it. |

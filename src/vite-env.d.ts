@@ -11,6 +11,9 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_OAUTH_PROVIDERS?: string;
   readonly VITE_API_DEBUG?: string;
   readonly VITE_CHECKOUT_TEST_ORIGIN?: string;
+  readonly VITE_APP_ENV?: string;
+  readonly VITE_APP_RELEASE?: string;
+  readonly VITE_SENTRY_DSN?: string;
   readonly VITE_ALLOW_LOOPBACK_HTTP_API?: string;
 }
 interface ImportMeta {

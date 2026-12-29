@@ -10,6 +10,8 @@ import { anaBuildGuards, anaServiceWorker, anaStaticHosting } from "./vite/plugi
  */
 export default defineConfig(({ mode, isSsrBuild }) => {
   const root = import.meta.dirname;
+  // The release error reports name: the commit, as Cloudflare or GitHub gives it, unless the build says otherwise.
+  process.env.VITE_APP_RELEASE ||= process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || "";
   // VITE_* + the build-only switches (PWA_VERSION, SECURITY_*, EMBED_ALLOWED_ORIGINS, PRERENDER_CATALOG). Only VITE_* reach the bundle.
   const env = { ...loadEnv(mode, root, ""), ...process.env } as Record<string, string | undefined>;
   return {

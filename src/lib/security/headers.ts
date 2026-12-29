@@ -25,7 +25,7 @@ export interface HeaderRule {
 }
 
 const cspInput = (env: BuildEnv, development: boolean) => ({
-  supabaseUrl: env.VITE_SUPABASE_URL, apiUrl: env.VITE_API_BASE_URL, assetOrigins: env.VITE_ASSET_ORIGINS, uploadOrigins: env.VITE_UPLOAD_ORIGINS, development, httpsOnly: flag(env.SECURITY_HTTPS_ONLY),
+  supabaseUrl: env.VITE_SUPABASE_URL, apiUrl: env.VITE_API_BASE_URL, assetOrigins: env.VITE_ASSET_ORIGINS, uploadOrigins: env.VITE_UPLOAD_ORIGINS, sentryDsn: env.VITE_SENTRY_DSN, development, httpsOnly: flag(env.SECURITY_HTTPS_ONLY),
 });
 
 /**
@@ -40,7 +40,7 @@ export function buildMetaCsp(env: BuildEnv): string | null {
 /**
  * The static host's response headers, generated at BUILD time from the environment, as data: each host gets them in its own form (vite/hosting.ts writes
  * Cloudflare's `_headers` and the manifest that scripts/render-configure.mjs applies to Render).
- *  - every response: CSP (`connect-src` = self + Supabase + the ONE Spring Boot API origin + asset and upload origins), nosniff, Referrer-Policy,
+ *  - every response: CSP (`connect-src` = self + Supabase + the ONE Spring Boot API origin + asset and upload origins + Sentry's when configured), nosniff, Referrer-Policy,
  *    Permissions-Policy, COOP, X-Frame-Options DENY, and HSTS when `SECURITY_HTTPS_ONLY=true`;
  *  - `/embed/*`: the CSP and X-Frame-Options are replaced by a policy whose `frame-ancestors` is `'self'` + `EMBED_ALLOWED_ORIGINS`;
  *  - hashed assets: immutable for a year; HTML and the service worker: revalidated on every load, so a deployment is picked up at once;

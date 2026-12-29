@@ -79,6 +79,8 @@ All configuration is **build time** (it is inlined; change = rebuild + deploy). 
 | `VITE_SITE_URL` | `https://dev.anadepot.com` | the production origin |
 | `VITE_ASSET_ORIGINS` | the public R2/CDN image origin | same |
 | `VITE_UPLOAD_ORIGINS` | the exact origin of presigned uploads: `https://<R2 account id>.r2.cloudflarestorage.com` | same form |
+| `VITE_APP_ENV` | `development` | `production` |
+| `VITE_SENTRY_DSN` | the Sentry project's DSN (optional; public) | same |
 | `SECURITY_HTTPS_ONLY` | `true` | `true` |
 | `PRERENDER_CATALOG` | `auto` | `auto` (or `required` to fail the build when the catalog cannot be read) |
 

@@ -42,6 +42,10 @@ The client distinguishes configuration, network, timeout, 401, 403, 429, 5xx and
 
 There is no web server to log: the static host only serves files (Cloudflare request analytics). Supabase calls (sign-in, session refresh, the auth callback exchange, the public auth settings) also go directly from the browser to the Supabase project; they are not business API requests.
 
+## Error reports
+
+`report.ts` fixes what a report contains; `sentry.ts` sends exactly that to Sentry when the build has `VITE_SENTRY_DSN`. The SDK's own collectors are off: no page address with its query, no clicks, no console output, no sessions, no traces and no source maps (the minified location is not sent either: the class, code, path and correlation id find the cause). There is no product analytics.
+
 ## Request optimization
 
 - No prefetch: the SPA has no server render, `Link` ignores `prefetch` (`src/i18n/link.tsx`) and a route's code chunk loads when the visitor navigates. Hovering a link starts no request (verified by `e2e/observability` section 7).
